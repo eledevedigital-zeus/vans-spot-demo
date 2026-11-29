@@ -1290,14 +1290,16 @@
       b.add(patch(band(0.275, 0.335), 0, 5, 0.12, 0.42, tF, 0.0028), { c: shirt, pbr: FAB, uv: redShirt || !lightShirt ? R_VANSW : R_VANSK });   // logo chico al pecho
       if (ch.backPrint !== false) backPrint();
     }
-    if (ch.chain) {       // cadenita dorada
-      var gold = { c: '#e2b64e', pbr: [0.28, 0.55] }, cy = D.neckY;
-      tube(b, [[-0.062, cy + 0.002, -0.02], [-0.068, cy - 0.012, 0.045], [-0.045, cy - 0.055, 0.092], [0, cy - 0.105, 0.112], [0.045, cy - 0.055, 0.092], [0.068, cy - 0.012, 0.045], [0.062, cy + 0.002, -0.02]], 0.0022, gold, 5, 20, false);
-      b.add(ell(0.006, 0.009, 0.003, 8, 6), { c: gold.c, pbr: gold.pbr, p: [0, cy - 0.116, 0.114] });
-    }
     // costuras de los hombros
     if (!hoodie) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[sx * 0.07, D.neckY - 0.006, -0.012], [sx * D.shX * 0.72, D.shY + 0.052, -0.012], [sx * (D.shX + 0.005), D.shY + 0.03, -0.01]], 0.0022, { c: shirtD, pbr: FAB }, 4, 6, false); }
     torso.add(b.mesh('torso'));
+    if (ch.chain) {       // cadenita dorada: cuelga del cuello y se balancea sola
+      var gold = { c: '#e2b64e', pbr: [0.28, 0.55] }, cg = new T.Group(), cbd = new Builder();
+      cg.position.set(0, D.neckY + 0.002, -0.02);
+      tube(cbd, [[-0.062, 0, 0], [-0.068, -0.014, 0.065], [-0.045, -0.057, 0.112], [0, -0.107, 0.132], [0.045, -0.057, 0.112], [0.068, -0.014, 0.065], [0.062, 0, 0]], 0.0022, gold, 5, 20, false);
+      cbd.add(ell(0.006, 0.009, 0.003, 8, 6), { c: gold.c, pbr: gold.pbr, p: [0, -0.118, 0.134] });
+      cg.add(cbd.mesh('chain')); torso.add(cg); H.sway.push({ o: cg, len: 0.12, k: 1.3, torso: true, fwdOnly: true, gain: 0.45 });
+    }
     if (hoodie) {          // cordones de la capucha (se mueven solos)
       for (i = 0; i < 2; i++) {
         sx = i ? -1 : 1;
@@ -1814,7 +1816,7 @@
         S.pop = d.bail ? 0 : (S.prevGrind ? (d.vy > 1.5 ? 2 : 0) : (d.vy > 4.2 && Math.abs(S.prevPitch) < 0.1 ? 1 : 0));
       }
       if (d.air) { S.airT += dt; S.lastAirVy = d.vy; }
-      if (S.prevAir && !d.air && !d.bail) { S.sqv += clamp(-S.lastAirVy / 6.5, 0.15, 1.15) * 8.5; S.landT = 0.75; if (S.airT > 0.3 && !d.grind) S.grinT = 1.2; }
+      if (S.prevAir && !d.air && !d.bail) { S.sqv += clamp(-S.lastAirVy / 6.5, 0.15, 1.15) * 8.5; S.landT = 0.75; S.landHard = clamp((-S.lastAirVy - 7.5) / 5, 0, 1); if (S.airT > 0.3 && !d.grind) S.grinT = 1.2; }
       if (S.landT > 0) S.landT -= dt; if (S.grinT > 0) S.grinT -= dt;
       d.wobL = S.landT > 0 ? wob(S.time * 3.4, S.seedB) * (S.landT / 0.75) : 0;
       d.landK = S.landT > 0 ? Math.sin(PI * clamp(1 - S.landT / 0.75, 0, 1)) : 0;
@@ -1836,7 +1838,7 @@
         S.bailYaw = angDiff(hd, Math.atan2(S.bailDirX, S.bailDirZ));
         var vv = Math.max(sp, d.speedAbs);
         S.bailD = clamp(vv * 0.85, 0.3, 2.4); S.bailFast = vv > 1.5 ? 1 : 0;
-        S.bailSide = rnd() < 0.5 ? -1 : 1;
+        S.bailSide = rnd() < 0.5 ? -1 : 1; S.bailVar = (st.bailVar != null ? st.bailVar : (rnd() < 0.4 ? 1 : 0));
         S.bailAx = x + (S.offX || 0); S.bailAz = z + (S.offZ || 0);
         S.b0y = hips.position.y || 0.85; S.sq = 0; S.sqv = 0;
       }
@@ -2002,18 +2004,20 @@
         if (d.manual) {
           // manual: nose arriba sobre las ruedas de atrás, peso atrás y brazos que corrigen el equilibrio
           var wm2 = wob(tm * 2.2, S.seedB), wm3 = wob(tm * 1.5, S.seedA);
-          t.push = 0; t.hipYaw = 0; t.bpitch = -(0.27 + 0.06 * wm2); bt.tail = 0.6;
-          t.hz = -0.11 + 0.03 * wm2; t.drop = 0.2 - 0.03 * wm2; t.pitch = 0.1 - 0.1 * wm2; t.twist = 0.5; t.roll = 0.06 * wm3;
-          t.lx = 0.4; t.ly = -0.02 + 0.16 * wm2; t.lz = 0.2; t.rx = 0.42; t.ry = -0.1 - 0.16 * wm2; t.rz = -0.06;
-          t.headP = 0.15; t.curlL = t.curlR = 0.1; S.pushOn = 0;
+          S.manS = damp(S.manS || 0, 1, 7, dt); var mL2 = sstep(0.3, 1, S.manS);
+          t.push = 0; t.hipYaw = 0; t.bpitch = -(0.29 + 0.07 * wm2) * mL2; bt.tail = 0.6;
+          t.hz = -0.13 + 0.035 * wm2; t.drop = 0.2 - 0.03 * wm2; t.pitch = 0.1 - 0.1 * wm2; t.twist = 0.5; t.roll = 0.06 * wm3;
+          t.lx = 0.38; t.ly = 0.0 + 0.22 * wm2; t.lz = 0.24 + 0.08 * wm3; t.rx = 0.42; t.ry = -0.1 - 0.22 * wm2; t.rz = -0.1 - 0.08 * wm3;
+          t.hipRoll = 0.05 * wm3; t.ffz = 0.03; t.headP = 0.15; t.curlL = t.curlR = 0.1; S.pushOn = 0;
         }
+        if (!d.manual) S.manS = 0;
         if (d.crouch > 0) { t.drop += 0.22 * d.crouch; t.pitch += 0.15 * d.crouch; }
       }
       if (d.air || d.grind) S.pushOn = 0;
       // aterrizaje: rodillas y brazos absorben
       t.drop += d.sq; t.pitch += 0.55 * d.sq;
       t.ly -= 0.45 * d.sq; t.ry -= 0.45 * d.sq; t.lx += 0.3 * d.sq; t.rx += 0.3 * d.sq; t.headP += 0.5 * d.sq;
-      if (d.landK && !d.air) { t.hz += 0.05 * d.landK; t.twist += 0.08 * d.landK; }
+      if (d.landK && !d.air) { var lh = (S.landHard || 0) * d.landK; t.hz += 0.05 * d.landK; t.twist += 0.08 * d.landK; t.drop += 0.1 * lh; t.pitch += 0.22 * lh; t.ly -= 0.2 * lh; t.ry -= 0.24 * lh; t.lz += 0.1 * lh; t.headP += 0.15 * lh; }
       if (d.wobL && !d.air) { t.hipRoll += 0.07 * d.wobL; t.roll -= 0.12 * d.wobL; t.ly += 0.14 * d.wobL; t.ry -= 0.14 * d.wobL; t.hx += 0.025 * d.wobL; if (!bt.rollOn) bt.roll += 0.035 * d.wobL; }
     }
 
@@ -2115,7 +2119,7 @@
         t.hy -= 0.2 * d.crouch;
       }
       t.hy -= d.sq * 0.75; t.pitch += 0.25 * d.sq; t.headP += 0.4 * d.sq;
-      if (d.landK && !d.air) { t.hz += 0.06 * d.landK; t.bpitch -= 0.04 * d.landK; }
+      if (d.landK && !d.air) { var lh2 = (S.landHard || 0) * d.landK; t.hz += 0.06 * d.landK; t.bpitch -= 0.04 * d.landK; t.hy -= 0.08 * lh2; t.pitch += 0.15 * lh2; }
       if (d.wobL && !d.air) { bt.roll += 0.04 * d.wobL; t.hx += 0.03 * d.wobL; t.steer += 0.14 * d.wobL; t.roll -= 0.08 * d.wobL; }
     }
 
@@ -2134,9 +2138,18 @@
     function bailPose(liveYaw) {
       var u = S.bailU, side = S.bailSide, fast = S.bailFast, i, y0 = S.b0y;
       var pit, hy, bz, bx, rz, ry, tk, tPit;
-      if (fast) {
+      var slideV = fast && S.bailVar === 1;
+      if (slideV) {
+        // resbalón: los pies se van adelante, cae sentado, patina de espaldas con las piernas arriba, se incorpora y se para
+        pit = trk(u, [0, 0, 0.1, -0.45, 0.24, -1.2, 0.34, -1.42, 0.52, -1.3, 0.66, -0.55, 0.8, 0.25, 0.9, 0.3, 1, 0.12]);
+        hy = trk(u, [0, y0, 0.1, y0 - 0.12, 0.24, 0.26, 0.3, 0.2, 0.36, 0.24, 0.52, 0.2, 0.66, 0.3, 0.8, 0.52, 0.9, 0.9, 1, 0.84]);
+        bz = trk(u, [0, 0, 0.2, 0.2, 0.5, 0.1, 0.75, -0.16, 0.88, -0.12, 1, 0]);
+        bx = side * trk(u, [0, 0, 0.3, 0.26, 0.7, 0.46, 0.86, 0.36, 1, 0]);
+        rz = side * 0.22 * bump(u, 0.2, 0.7); ry = side * 0.6 * sstep(0.2, 0.5, u) * (1 - sstep(0.7, 0.95, u));
+        tk = 0; tPit = trk(u, [0, 0.1, 0.14, 0.5, 0.3, 0.2, 0.5, 0.35, 0.68, 0.8, 0.82, 0.5, 1, 0.2]);
+      } else if (fast) {
         pit = trk(u, [0, 0, 0.1, 0.8, 0.22, 1.75, 0.34, 3.2, 0.46, 4.7, 0.58, 5.8, 0.68, 6.5, 0.82, 6.6, 1, 6.45]);
-        hy = trk(u, [0, y0, 0.08, y0 + 0.05, 0.2, 0.52, 0.3, 0.5, 0.37, 0.56, 0.47, 0.36, 0.57, 0.2, 0.68, 0.29, 0.8, 0.5, 1, 0.84]);
+        hy = trk(u, [0, y0, 0.08, y0 + 0.05, 0.2, 0.52, 0.3, 0.5, 0.37, 0.56, 0.47, 0.36, 0.57, 0.2, 0.62, 0.17, 0.68, 0.29, 0.8, 0.52, 0.9, 0.9, 1, 0.84]);
         bz = trk(u, [0, 0, 0.15, 0.12, 0.4, -0.08, 0.7, -0.28, 0.84, -0.2, 1, 0]);
         bx = side * trk(u, [0, 0, 0.3, 0.3, 0.7, 0.5, 0.86, 0.4, 1, 0]);
         rz = side * 0.4 * bump(u, 0.14, 0.7); ry = side * 0.5 * sstep(0.2, 0.55, u) * (1 - sstep(0.72, 0.95, u));
@@ -2153,10 +2166,11 @@
       var yawB = lerp(liveYaw, 0, sstep(0, 0.14, u)) + ry;
       bh.pos.set(bx, hy, bz);
       bh.quat.setFromEuler(eA.set(pit, yawB, rz, 'YXZ'));
-      bh.tp = tPit; bh.tr = 0; bh.hpch = fast ? 0.5 * bump(u, 0.2, 0.7) : -0.3 * bump(u, 0.2, 0.7);
+      bh.tp = tPit; bh.tr = 0; bh.hpch = slideV ? 0.6 * bump(u, 0.12, 0.7) : (fast ? 0.5 * bump(u, 0.2, 0.7) : -0.3 * bump(u, 0.2, 0.7));
       for (i = 0; i < 2; i++) {
         var sg = i === 0 ? 1 : -1, fl = Math.sin(u * 15 + i * 2.4) * (1 - sstep(0.7, 0.9, u));
-        if (fast) v1.set(sg * lerp(0.11, 0.15, tk), lerp(-0.84, -0.36, tk) + 0.07 * fl, lerp(-0.2, 0.34, tk) + 0.08 * fl);
+        if (slideV) { var lg = sstep(0.04, 0.26, u) * (1 - sstep(0.6, 0.8, u)); v1.set(sg * (0.12 + 0.07 * lg), lerp(-0.84, -0.3, lg) + 0.08 * fl * lg, lerp(-0.05, 0.72, lg) + 0.06 * fl); }
+        else if (fast) v1.set(sg * lerp(0.11, 0.15, tk), lerp(-0.84, -0.36, tk) + 0.07 * fl, lerp(-0.2, 0.34, tk) + 0.08 * fl);
         else { var kn = sstep(0.1, 0.32, u) * (1 - sstep(0.62, 0.9, u)); v1.set(sg * 0.12, lerp(-0.82, -0.42, kn), lerp(0.0, -0.52, kn) + 0.05 * fl); }
         v1.applyQuaternion(bh.quat).add(bh.pos);
         if (v1.y < ankL * 0.55) v1.y = ankL * 0.55;
@@ -2165,8 +2179,9 @@
         var reach = sstep(0.02, 0.12, u) * (1 - sstep(0.26, 0.36, u)), sit = fast ? sstep(0.5, 0.6, u) * (1 - sstep(0.76, 0.88, u)) : 0;
         var hold = fast ? 1 - reach - sit : 0;
         if (!fast) reach = sstep(0.04, 0.2, u) * (1 - sstep(0.62, 0.82, u));
+        if (slideV) { reach = 0; sit = sstep(0.1, 0.24, u) * (1 - sstep(0.74, 0.88, u)); hold = 0; }
         var hxT = sg * (SH_X + 0.06 * reach + 0.02 * hold + 0.2 * sit + 0.1 * fl * hold);
-        var hyT = SH_Y + 0.26 * reach - 0.14 * hold - 0.5 * sit, hzT = 0.44 * reach + 0.33 * hold - 0.12 * sit + 0.08 * fl * (1 - sit);
+        var hyT = SH_Y + 0.26 * reach - 0.14 * hold - (slideV ? 0.3 : 0.5) * sit, hzT = 0.44 * reach + 0.33 * hold - (slideV ? 0.26 : 0.12) * sit + 0.08 * fl * (1 - sit);
         bh.hands[i].set(hxT, hyT, hzT);
         bh.handW = clamp(reach + sit + hold, 0, 1);
       }
@@ -2400,7 +2415,8 @@
         var n = Math.max(1, Math.ceil(dt / 0.0125)), h = dt / n;
         for (var j = 0; j < n; j++) { q.vx += (kk * (tx - q.x) - cc * q.vx) * h; q.x += q.vx * h; q.vz += (kk * (tz - q.z) - cc * q.vz) * h; q.z += q.vz * h; }
         if (!S.init) { q.x = tx; q.z = tz; q.vx = q.vz = 0; }
-        s.o.rotation.set(clamp(q.x, -1.4, 1.4), 0, clamp(q.z, -1.2, 1.2));
+        var gq = s.gain || 1;
+        s.o.rotation.set(s.fwdOnly ? clamp(q.x * gq, -0.9, 0.03) : clamp(q.x, -1.4, 1.4), 0, clamp(q.z * gq, -1.2, 1.2));
       }
     }
 

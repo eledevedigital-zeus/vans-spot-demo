@@ -502,6 +502,8 @@ window.VS_World = (() => {
     M.signs = tr(new T.MeshBasicMaterial({ map: tx(signsAtlas()), toneMapped: false }));
     M.promo = tr(new T.MeshBasicMaterial({ map: tx(promoAtlas()), toneMapped: false }));
     nameTex = tx(nameBannerTex()); M.names = tr(new T.MeshBasicMaterial({ map: nameTex, toneMapped: false }));
+    M.vinyl = tr(new T.MeshBasicMaterial({ map: tx(vinylAtlas()), transparent: true, depthWrite: false, toneMapped: false }));
+    M.nomen = tr(new T.MeshLambertMaterial({ map: tx(nomenAtlas()), emissive: '#1a1a1a' }));
     { const ft = tx(facadeClassicTex()); M.facadeC = tr(new T.MeshLambertMaterial({ vertexColors: true, map: ft, bumpMap: ft, bumpScale: 1.2 })); }
     { const ot = tx(obeliscoTex()); M.obelisco = tr(new T.MeshLambertMaterial({ vertexColors: true, map: ot, bumpMap: ot, bumpScale: 1.5 })); }
     { const mt = tx(facadeModernTex()); M.facadeM = tr(new T.MeshPhongMaterial({ vertexColors: true, map: mt, bumpMap: mt, bumpScale: 0.8, shininess: 110, specular: new T.Color('#d2bd98') })); }
@@ -515,7 +517,7 @@ window.VS_World = (() => {
     glow: { mat: 'glow', cast: false, receive: false, phase: true }, signs: { mat: 'signs', cast: false, receive: false }, landmark: { mat: 'solid', cast: true },
     facadeC: { mat: 'facadeC', cast: true }, facadeM: { mat: 'facadeM', cast: true },
     farC: { mat: 'facadeC', cast: false }, obelisco: { mat: 'obelisco', cast: true }, farM: { mat: 'facadeM', cast: false }, farSolid: { mat: 'solid', cast: false },
-    decal: { mat: 'decal', cast: false, renderOrder: 5 }, promo: { mat: 'promo', cast: false, receive: false }, names: { mat: 'names', cast: false, receive: false }, marquee: { mat: 'marquee', cast: false, receive: false },
+    decal: { mat: 'decal', cast: false, renderOrder: 5 }, promo: { mat: 'promo', cast: false, receive: false }, names: { mat: 'names', cast: false, receive: false }, vinyl: { mat: 'vinyl', cast: false, receive: false, renderOrder: 6 }, nomen: { mat: 'nomen', cast: false }, marquee: { mat: 'marquee', cast: false, receive: false },
   };
 
   // Modos de luz por vértice (atributo phase): >=0 persecución (marquesinas), -1 fija, -2 baliza,
@@ -663,7 +665,7 @@ window.VS_World = (() => {
       root.traverse(o => { if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose(); if (o.dispose && o.isInstancedMesh) o.dispose(); });
     }
     disposables.forEach(d => { try { d.dispose(); } catch (e) { /* ya liberado */ } });
-    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; flagSpots = []; life = null; buses = []; jacarandas = [];
+    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; flagSpots = []; life = null; buses = []; jacarandas = [];
     redrawOnFonts.length = 0;
   }
 
@@ -676,7 +678,7 @@ window.VS_World = (() => {
     SITE = siteFor(lv);
     ctx = makeContext(lv);
     const steps = [buildGround, buildGrassTufts, buildMarkings, buildBlocks, buildFiller, buildSkyline, buildFeatures, buildAO, buildHints,
-      buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife];
+      buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife, buildShopShoes, buildNomenclatura, buildScuffs];
     for (const step of steps) { try { step(ctx, lv); } catch (err) { console.error('[VS_World] error en', step.name, err); } }
     ctx.flush();
     root.updateMatrixWorld(true);
@@ -929,18 +931,247 @@ window.VS_World = (() => {
 
   function shopfront(c, lot, fr, base, rnd) {
     const sb = c.b('solid'), F = fr.F, L = fr.L;
-    const kind = rnd(), sg = c.b('signs'), half = L >= 9 ? 1 : 0.5, u0 = rnd() < 0.5 ? 0 : 1 - half;
+    let kind = rnd(); const sg = c.b('signs'), half = L >= 9 ? 1 : 0.5, u0 = rnd() < 0.5 ? 0 : 1 - half;
     box(sb, F, 0, 1.6, 0.04, L - 0.7, 3.1, 0.08, '#1d2328');                                        // marco
+    if ((lot.front === 'W' || lot.front === 'E') && lot.onPlay && avenueShop(c, lot, fr, base, rnd)) kind = 2;
     if (kind < 0.3) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(10, u0, u0 + half, 2)); fquad(sg, F, -Math.min(2.4, L * 0.3), 3.62, Math.min(2.4, L * 0.3), 4.2, 0.13, '#fff', signUV(14, 0, 0.25)); }
     else if (kind < 0.6) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(12, u0, u0 + half, 2)); const q = 1 + Math.floor(rnd() * 3); fquad(sg, F, -Math.min(2.2, L * 0.28), 3.62, Math.min(2.2, L * 0.28), 4.2, 0.13, '#fff', signUV(14, q * 0.25, q * 0.25 + 0.25)); }
     else if (kind < 0.85) box(c.b('glow'), F, 0, 1.6, 0.07, L - 0.9, 3.0, 0.14, pick(rnd, ['#e9b56a', '#f2cf8c', '#d99a55', '#f6e2b8', '#c9dbe6']));
-    else box(sb, F, 0, 1.6, 0.06, L - 0.9, 3.0, 0.14, '#2a333a');
+    else if (kind < 1) box(sb, F, 0, 1.6, 0.06, L - 0.9, 3.0, 0.14, '#2a333a');
     if (lot.h > 9) for (let x = -L / 2 + 1.8; x < L / 2 - 1; x += 3.6) if (rnd() < 0.22) {           // aire acondicionado bajo una ventana
       const f = 1 + Math.floor(rnd() * Math.max(1, (lot.h - 8) / 3.4)), y = 4.4 + (f - 1) * 3.4 + 0.75;
       box(sb, F, x + 0.6, y, 0.28, 0.82, 0.55, 0.5, '#d8d8d4'); box(sb, F, x + 0.6, y, 0.54, 0.6, 0.4, 0.02, '#8d918f');
     }
     for (let x = -L / 2 + 0.45; x <= L / 2 - 0.4; x += 3.6) box(sb, F, x, 2.0, 0.12, 0.35, 4.0, 0.26, base); // pilares
-    if (rnd() < 0.65) box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.1, 1.5, pick(rnd, PALETTE.awnings), 0, 0.28); // toldo
+    if (kind < 1 && rnd() < 0.65) box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.1, 1.5, pick(rnd, PALETTE.awnings), 0, 0.28); // toldo
+  }
+
+  // ---------------------------------------------------------------- locales de la 9 de Julio (vidrieras en 3D)
+  W.shopsCfg = { 'buenos-aires': { flagship: { x: -48, z: -14 }, cycle: ['vans', 'cafe', 'skate', 'farmacia', 'vans', 'libreria', 'kiosco', 'skate'] } };
+  let shopCount = 0, shoeSpots = [], shoeLOD = [], shoeLODt = 0;
+  // LOD: sólo se dibujan las zapatillas de vidriera a menos de 38 m de la cámara (se recalcula 4 veces por segundo).
+  function stepShoes(dt) {
+    if (!shoeLOD.length || (shoeLODt -= dt) > 0) return;
+    shoeLODt = 0.25;
+    const cp = camera.position;
+    for (const L of shoeLOD) {
+      let n = 0;
+      for (const sp of L.spots) if (sp.p.distanceToSquared(cp) < 38 * 38 && n < 48) L.im.setMatrixAt(n++, sp.M);
+      L.im.count = n; L.im.instanceMatrix.needsUpdate = true;
+    }
+  }
+  const SHOE_MODELS = ['old-skool', 'sk8-hi', 'slip-on-checker', 'knu-skool'];
+  function vinUV(kind, i = 0) {
+    const r = (x0, y0, x1, y1) => [[x0 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y0 / 512], [x0 / 1024, 1 - y0 / 512]];
+    if (kind === 'logo') return r(0, 0, 512, 226); if (kind === 'hours') return r(512, 0, 1024, 226);
+    if (kind === 'streak') return r(0, 256, 256, 512); return r(256 + i * 256, 256, 512 + i * 256, 512);
+  }
+  function vinylAtlas() {
+    return canvasTex(1024, 512, (g) => {
+      g.clearRect(0, 0, 1024, 512);
+      drawVansLogo(g, 6, 2, 500);
+      g.fillStyle = 'rgba(255,255,255,.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 52px Arial, sans-serif';
+      g.fillText('LUN A SÁB  10 A 20 H', 768, 70, 480); g.fillText('DOM  12 A 19 H', 768, 140, 480); g.font = 'bold 34px Arial, sans-serif'; g.fillText(SITE, 768, 200, 480);
+      const gr = g.createLinearGradient(0, 256, 256, 512); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,.22)'); gr.addColorStop(0.42, 'rgba(255,255,255,.05)'); gr.addColorStop(0.6, 'rgba(255,255,255,.16)'); gr.addColorStop(0.66, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 256, 256, 256);
+      [['SKATE SHOP', '#D3202F'], ['LIBRERÍA', '#24533a'], ['KIOSCO', '#1f3b73']].forEach(([t, bg], i) => {
+        const x = 256 + i * 256; g.fillStyle = bg; g.fillRect(x + 4, 300, 248, 168); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(x + 14, 310, 228, 148);
+        g.fillStyle = '#fff'; g.font = `56px ${FONT}`; g.fillText(t, x + 128, 386, 220);
+      });
+    }, { text: true });
+  }
+  // Vidriera completa (frente sobre la avenida): fondo iluminado, estantes y plintos con zapatillas 3D (instanciadas),
+  // torsos con remeras, pared de tablas, vinilos con el logo, horarios, reflejo del vidrio y toldo con logo.
+  function avenueShop(c, lot, fr, base, rnd) {
+    const cfg = W.shopsCfg[c.level.id]; if (!cfg) return false;
+    const F = fr.F, L = fr.L, sb = c.b('solid'), gb = c.b('glow'), sg = c.b('signs'), vb = c.b('vinyl'), pb = c.b('promo');
+    const flagship = cfg.flagship && Math.hypot(fr.x - cfg.flagship.x, fr.z - cfg.flagship.z) < L / 2 + 1;
+    const type = flagship ? 'flagship' : cfg.cycle[(shopCount++) % cfg.cycle.length];
+    const Wd = L - 0.9, x0 = -Wd / 2, x1 = Wd / 2, vans = type === 'vans' || type === 'skate' || type === 'flagship';
+    // fondo
+    if (vans) fquad(sg, F, x0, 0.15, x1, 3.1, 0.085, '#fff', signUV(10, 0, Math.min(1, Wd / 10), 2));
+    else if (type === 'cafe') fquad(sg, F, x0, 0.15, x1, 3.1, 0.085, '#fff', signUV(12, 0, Math.min(1, Wd / 10), 2));
+    else box(gb, F, 0, 1.62, 0.07, Wd, 2.95, 0.03, type === 'farmacia' ? '#e9f6ee' : type === 'kiosco' ? '#f6e2b8' : '#f2d8a8');
+    box(gb, F, 0, 3.02, 0.25, Wd - 0.2, 0.05, 0.12, '#fff6de');                              // tira de luz
+    if (vans) {
+      const n = Math.max(2, Math.floor(Wd / 1.7));
+      for (let i = 0; i < n; i++) {                                                         // plintos con una zapatilla cada uno
+        const x = x0 + (i + 0.5) * Wd / n, hP = 0.35 + (i % 2) * 0.3;
+        box(sb, F, x, hP / 2 + 0.15, 0.3, 0.55, hP, 0.36, '#f2f0ea');
+        shoeSpots.push({ model: SHOE_MODELS[(i + shopCount) % 4], M: place(F, x, hP + 0.15, 0.3, 1, 1, 1, (i % 2 ? 1 : -1) * Math.PI / 2 + (rnd() - 0.5) * 0.4) });
+      }
+      for (const y of [1.45, 2.15]) {                                                       // estantes de vidrio con zapatillas
+        box(sb, F, 0, y, 0.27, Wd - 0.4, 0.03, 0.32, '#cfe3ea');
+        for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) shoeSpots.push({ model: SHOE_MODELS[Math.floor(rnd() * 4)], M: place(F, x, y + 0.016, 0.27, 1, 1, 1, Math.PI / 2 + (rnd() - 0.5) * 0.3) });
+      }
+      // torsos con remeras / buzos Vans
+      for (const tx of [x0 + 0.55, x1 - 0.55]) {
+        const tee = rnd() < 0.5 ? '#111111' : '#f4f1ea';
+        rod(c.b('metal'), F, [tx, 0.15, 0.32], [tx, 1.0, 0.32], 0.02, '#8d9396');
+        box(sb, F, tx, 1.25, 0.32, 0.42, 0.52, 0.22, tee); box(sb, F, tx, 1.53, 0.32, 0.5, 0.08, 0.22, tee);
+        sb.addGeo(G.sphere, place(F, tx, 1.6, 0.32, 0.14, 0.12, 0.14), '#e9e4da');
+        fquad(tee === '#111111' ? vb : sg, F, tx - 0.14, 1.27, tx + 0.14, 1.4, 0.435, '#fff', tee === '#111111' ? vinUV('logo') : signUV(8, 0, LOGO_U));
+      }
+      if (type !== 'vans') for (let k = 0; k < 5; k++) {                                   // pared de tablas
+        const dx = x1 - 1.4 - k * 0.27, col1 = ['#D3202F', '#111', '#f4f1ea', '#1f3b73', '#f2c230'][k];
+        box(sb, F, dx, 2.55, 0.15, 0.21, 0.82, 0.03, col1); box(sb, F, dx, 2.55, 0.17, 0.21, 0.12, 0.01, (k % 2) ? '#f4f1ea' : '#111');
+      }
+      fquad(vb, F, -1.1, 2.35, 1.1, 2.82, 0.5, '#fff', vinUV('logo'));                      // vinilo con el logo
+      fquad(vb, F, x1 - 1.3, 0.35, x1 - 0.2, 0.83, 0.5, '#fff', vinUV('hours'));
+      // toldo negro con faldón impreso
+      box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.08, 1.4, '#111111', 0, 0.28);
+      fquad(sg, F, -L * 0.44, 2.93, L * 0.44, 3.17, 1.4, '#fff', signUV(15));
+      if (type === 'vans' || type === 'flagship') { box(sb, F, 0, 3.92, 0.22, Math.min(L - 0.4, 7.4), 0.72, 0.1, '#0d0d0d'); fquad(pb, F, -Math.min(L - 0.6, 7.2) / 2, 3.6, Math.min(L - 0.6, 7.2) / 2, 4.25, 0.28, '#fff', promoUV('store')); }
+      else { box(sb, F, 0, 3.92, 0.22, 2.8, 0.72, 0.1, '#0d0d0d'); fquad(vb, F, -1.3, 3.6, 1.3, 4.25, 0.28, '#fff', vinUV('name', 0)); }
+      if (type === 'flagship') {                                                            // flagship: pilares de damero y logo gigante
+        for (const sx of [-1, 1]) for (let j = 0; j < 8; j++) box(sb, F, sx * (L / 2 - 0.25), 0.28 + j * 0.52, 0.3, 0.45, 0.52, 0.12, j % 2 ? '#111' : '#f4f1ea');
+        { const lw = Math.min(L - 1.2, 4.4), lh = lw * LOGO_AR; box(sb, F, 0, 4.95 + lh / 2, 0.25, lw + 0.5, lh + 0.4, 0.12, '#0d0d0d'); fquad(vb, F, -lw / 2, 4.95, lw / 2, 4.95 + lh, 0.32, '#fff', vinUV('logo')); }
+        { const p = lp(F, 0, 6.6, 0.6); c.halo(p[0], p[1], p[2], '#ffffff'); }
+      }
+    } else {
+      if (type === 'libreria' || type === 'kiosco') for (const y of [0.9, 1.6, 2.3]) {      // estantes con libros / golosinas
+        box(sb, F, 0, y, 0.22, Wd - 0.3, 0.03, 0.26, '#8a5a3a');
+        for (let x = x0 + 0.25; x < x1 - 0.2; x += 0.09 + rnd() * 0.05) box(sb, F, x, y + 0.13, 0.22, 0.06, 0.2 + rnd() * 0.08, 0.18, pick(rnd, ['#c0392b', '#2471a3', '#d4ac0d', '#1e8449', '#ecf0f1', '#6c3483', '#e67e22']));
+      }
+      if (type === 'farmacia') { const gb2 = c.b('glow'); box(gb2, F, x1 - 0.6, 3.95, 0.35, 0.6, 0.2, 0.06, '#2ecc71'); box(gb2, F, x1 - 0.6, 3.95, 0.35, 0.2, 0.6, 0.06, '#2ecc71'); }
+      const nm = { cafe: [14, 1], farmacia: [14, 2], libreria: ['v', 1], kiosco: ['v', 2] }[type];
+      if (nm && nm[0] === 'v') fquad(vb, F, -1.3, 3.55, 1.3, 4.25, 0.2, '#fff', vinUV('name', nm[1]));
+      else if (nm) fquad(sg, F, -1.6, 3.62, 1.6, 4.2, 0.13, '#fff', signUV(14, nm[1] * 0.25, nm[1] * 0.25 + 0.25));
+      box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.1, 1.5, pick(rnd, PALETTE.awnings), 0, 0.28);
+    }
+    for (let x = x0; x <= x1 + 0.01; x += Wd / Math.max(1, Math.round(Wd / 2.2))) box(sb, F, x, 1.62, 0.5, 0.07, 2.95, 0.06, '#1b1f22');   // carpintería
+    box(sb, F, 0, 0.12, 0.5, Wd + 0.1, 0.12, 0.1, '#1b1f22'); box(sb, F, 0, 3.12, 0.5, Wd + 0.1, 0.08, 0.1, '#1b1f22');
+    fquad(vb, F, x0, 0.18, x1, 3.08, 0.53, '#fff', vinUV('streak'));                       // reflejo del vidrio
+    return true;
+  }
+  // Una malla instanciada por modelo de zapatilla (detalle alto de VS_Riders si está disponible).
+  function shoeGeometry(c, model) {
+    const b = new Builder(), R = window.VS_Riders;
+    let ok = false;
+    if (R && typeof R.buildShoe === 'function') {
+      try {
+        const obj = R.buildShoe(model, { detail: 'high', color: '#141414', accent: '#f4f1ea' });
+        obj.updateMatrixWorld(true);
+        const bb = new T.Box3().setFromObject(obj), size = bb.getSize(V3()), Lm = Math.max(size.x, size.z) || 1, k = 0.3 / Lm;
+        const N = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2));
+        obj.traverse(o => {
+          if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+          let g = o.geometry; const m = Array.isArray(o.material) ? o.material[0] : o.material;
+          if (m && m.map && g.attributes.uv) {                                        // damero: color por vértice desde la UV
+            g = g.clone(); const uv = g.attributes.uv, cc = new Float32Array(uv.count * 3);
+            for (let i = 0; i < uv.count; i++) { const v = ((Math.floor(uv.getX(i) * 8) + Math.floor(uv.getY(i) * 8)) % 2) ? 0.08 : 0.95; cc[i * 3] = cc[i * 3 + 1] = cc[i * 3 + 2] = v; }
+            g.setAttribute('color', new T.BufferAttribute(cc, 3)); b.addGeo(g, new T.Matrix4().multiplyMatrices(N, o.matrixWorld), null); g.dispose();
+          } else b.addGeo(g, new T.Matrix4().multiplyMatrices(N, o.matrixWorld), (m && m.vertexColors && g.attributes.color) ? null : (m && m.color ? m.color : '#888'));
+          ok = true;
+        });
+      } catch (e) { ok = false; }
+    }
+    if (!ok) fallbackShoe(b, place(null, 0, 0, 0, 0.3, 0.3, 0.3), model, /checker/.test(model) ? '#eeeeee' : '#141414', '#f4f1ea');
+    return c.track(b.build(null, {}).geometry);
+  }
+  function buildShopShoes(c) {
+    if (!shoeSpots.length) return;
+    const mat = c.track(new T.MeshLambertMaterial({ vertexColors: true }));
+    for (const model of SHOE_MODELS) {
+      const spots = shoeSpots.filter(sp => sp.model === model); if (!spots.length) continue;
+      const im = new T.InstancedMesh(shoeGeometry(c, model), mat, spots.length);
+      im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(im);
+      spots.forEach(sp => { sp.p = V3().setFromMatrixPosition(sp.M); });
+      shoeLOD.push({ im, spots });
+    }
+    shoeLODt = 1;
+  }
+
+  // ---------------------------------------------------------------- nomenclatura porteña
+  const NOMEN = ['AV. 9 DE JULIO', 'AV. CORRIENTES|900', 'AV. CORRIENTES|1000', 'CARLOS PELLEGRINI|400', 'CERRITO|300', 'LAVALLE|900', 'LAVALLE|1000', 'SARMIENTO|900', 'SARMIENTO|1000', 'TUCUMÁN|1000', '>', '<'];
+  function nomUV(i) { const cx = i % 3, cy = Math.floor(i / 3), x0 = cx * 341 / 1024, x1 = (cx * 341 + 341) / 1024, y0 = 1 - (cy * 85 + 85) / 1024, y1 = 1 - cy * 85 / 1024; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+  function nomenAtlas() {
+    return canvasTex(1024, 1024, (g) => {
+      g.fillStyle = '#111'; g.fillRect(0, 0, 1024, 1024);
+      NOMEN.forEach((t, i) => {
+        const x = (i % 3) * 341, y = Math.floor(i / 3) * 85;
+        g.fillStyle = '#0c0c0c'; g.fillRect(x, y, 341, 85); g.strokeStyle = '#f2f2f2'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, 331, 75);
+        g.fillStyle = '#ffffff'; g.textBaseline = 'middle';
+        if (t === '>' || t === '<') {
+          g.save(); g.translate(x + 170, y + 42); if (t === '<') g.scale(-1, 1);
+          g.fillRect(-110, -7, 180, 14); g.beginPath(); g.moveTo(70, -24); g.lineTo(118, 0); g.lineTo(70, 24); g.fill(); g.restore();
+          return;
+        }
+        const [name, num] = t.split('|');
+        g.textAlign = 'left'; g.font = "bold 36px 'Arial Narrow', Arial, Helvetica, sans-serif"; g.fillText(name, x + 16, y + 44, num ? 230 : 310);
+        if (num) { g.textAlign = 'right'; g.font = "bold 26px Arial, sans-serif"; g.fillText(num, x + 326, y + 46, 80); }
+      });
+    }, { text: true });
+  }
+  // Calles transversales por z (norte = +z) y laterales por lado de la avenida.
+  W.nomenCfg = {
+    'buenos-aires': {
+      lateral: (x) => x > 0 ? 3 : 4,
+      cross: (x, z) => Math.abs(z) < 12 ? (x > 0 ? 1 : 2) : Math.abs(z) < 70 ? (z > 0 ? (x > 0 ? 5 : 6) : (x > 0 ? 7 : 8)) : (z > 0 ? 9 : -1),
+      // postes en las esquinas de Corrientes y 9 de Julio (SÓLIDOS: circle r 0.15, h 3.4)
+      poles: [[45.6, 9.6], [-45.6, 9.6], [45.6, -9.6], [-45.6, -9.6]],
+    },
+  };
+  function plate(b, F, y, i, both = true) {
+    fquad(b, F, -0.62, y, 0.62, y + 0.31, 0.012, '#fff', nomUV(i));
+    if (both) fquad(b, new T.Matrix4().multiplyMatrices(F, new T.Matrix4().makeRotationY(Math.PI)), -0.62, y, 0.62, y + 0.31, 0.012, '#fff', nomUV(i));
+  }
+  function buildNomenclatura(c, lv) {
+    const cfg = W.nomenCfg[lv.id]; if (!cfg) return;
+    const nb = c.b('nomen'), mb = c.b('metal');
+    // placas en esquinas de edificio que dan a la avenida: dos a 90°
+    for (const bl of lv.blocks || []) for (const cx of [bl.x1, bl.x2]) {
+      if (Math.abs(cx) > 60) continue;
+      const nx = cx === bl.x1 ? -1 : 1;
+      for (const cz of [bl.z1, bl.z2]) {
+        if (Math.abs(cz) > 105) continue;
+        const nz = cz === bl.z1 ? -1 : 1, crossI = cfg.cross(cx, cz);
+        const Fa = frameAt(cx + nx * 0.34, cz - nz * 1.0, Math.atan2(nx, 0));
+        box(mb, Fa, 0, 5.36, -0.03, 1.3, 0.38, 0.04, '#0b0b0b'); plate(nb, Fa, 5.2, cfg.lateral(cx), false);
+        if (crossI >= 0) { const Fb = frameAt(cx - nx * 1.0, cz + nz * 0.34, Math.atan2(0, nz)); box(mb, Fb, 0, 5.36, -0.03, 1.3, 0.38, 0.04, '#0b0b0b'); plate(nb, Fb, 5.2, crossI, false); }
+      }
+    }
+    // postes de esquina: AV. 9 DE JULIO + calle que cruza, a 90°, y flecha de mano única
+    for (const [x, z] of cfg.poles || []) {
+      rod(mb, null, [x, 0, z], [x, 3.4, z], 0.05, '#2b2e30'); cyl(mb, null, x, 0.03, z, 0.14, 0.06, '#2b2e30', G.cyl16);
+      const F1 = frameAt(x, z, Math.PI / 2), F2 = frameAt(x, z, 0), crossI = cfg.cross(x, z);
+      box(mb, F1, 0, 3.15, 0, 1.28, 0.33, 0.03, '#0b0b0b'); plate(nb, F1, 3.0, 0);
+      if (crossI >= 0) { box(mb, F2, 0, 2.78, 0, 1.28, 0.33, 0.03, '#0b0b0b'); plate(nb, F2, 2.63, crossI); }
+      box(mb, F1, 0, 2.4, 0, 1.28, 0.33, 0.03, '#0b0b0b'); plate(nb, F1, 2.25, x > 0 ? 10 : 11);
+      c.halo; blob(c.b('decal'), x, z, 0.8, 0.8);
+    }
+  }
+  // Rayones de cera y marcas de ruedas cerca de las líneas de juego.
+  function buildScuffs(c, lv) {
+    const b = c.b('decal'), rnd = rng(hash((lv.id || '') + ':scuff'));
+    for (const f of lv.features || []) {
+      if (f.type === 'rail' || f.type === 'ledge') {
+        const dx = f.x2 - f.x1, dz = f.z2 - f.z1, L = Math.hypot(dx, dz) || 1, rot = Math.atan2(dx, dz);
+        for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) {
+          const t = 0.25 + k * 0.5 + (rnd() - 0.5) * 0.2, off = sd * ((f.w || 0.1) / 2 + 0.35);
+          dquad(b, frameAt(f.x1 + dx * t + Math.cos(rot) * off, f.z1 + dz * t - Math.sin(rot) * off, rot + (rnd() - 0.5) * 0.15), -0.35, -L * 0.18, 0.35, L * 0.18, DEC.tyre, 0.016);
+        }
+      } else if (f.type === 'ramp') {
+        const F = frameAt(f.x, f.z, f.rot || 0);
+        for (const zz of [f.len / 2 + 2.5, f.len / 2 + 4.5]) { const p = lp(F, (rnd() - 0.5) * f.w * 0.5, 0, zz); dquad(b, frameAt(p[0], p[2], (f.rot || 0) + (rnd() - 0.5) * 0.4), -0.5, -1.4, 0.5, 1.4, DEC.tyre, 0.016); }
+        const p = lp(F, 0, 0, -f.len / 2 - 2.2); dquad(b, frameAt(p[0], p[2], f.rot || 0), -f.w * 0.4, -0.8, f.w * 0.4, 0.8, DEC.wet, 0.015);
+      }
+    }
+  }
+  // Caja con aristas redondeadas (bancos, canteros, kioscos).
+  const bevCache = new Map();
+  function bevelBox(b, M, x, y, z, w, h, d, r, color, ry = 0) {
+    const key = [w, h, d, r].map(v => v.toFixed(3)).join(':');
+    let g = bevCache.get(key);
+    if (!g) {
+      g = new T.BoxGeometry(w, h, d, 3, 3, 3); const pos = g.attributes.position, nor = g.attributes.normal, p = V3(), core = V3(), n = V3();
+      const lim = V3(Math.max(0, w / 2 - r), Math.max(0, h / 2 - r), Math.max(0, d / 2 - r)), low = lim.clone().negate();
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i); core.copy(p).clamp(low, lim); n.subVectors(p, core);
+        if (n.lengthSq() > 1e-9) { n.normalize(); p.copy(core).addScaledVector(n, r); pos.setXYZ(i, p.x, p.y, p.z); nor.setXYZ(i, n.x, n.y, n.z); }
+      }
+      bevCache.set(key, g);
+    }
+    b.addGeo(g, place(M, x, y, z, 1, 1, 1, ry), color);
   }
 
   const HAZE = new T.Color('#b4b4c2');
@@ -1105,8 +1336,8 @@ window.VS_World = (() => {
     ledge(c, f) {
       const sb = c.b('solid'), { F, L } = segFrame(f), w = f.w || 0.6, h = f.h;
       const wood = f.style === 'bench' || /banco/i.test(f.id || '');
-      box(sb, F, 0, (h - 0.08) / 2, 0, w * 0.96, h - 0.08, L, wood ? '#9e968c' : '#c4bcb0');
-      box(sb, F, 0, h - 0.04, 0, w + 0.06, 0.08, L + 0.06, wood ? '#a8744f' : '#ddd6cc');
+      bevelBox(sb, F, 0, (h - 0.08) / 2, 0, w * 0.96, h - 0.08, L, 0.05, wood ? '#9e968c' : '#c4bcb0');
+      bevelBox(sb, F, 0, h - 0.04, 0, w + 0.06, 0.08, L + 0.06, 0.03, wood ? '#a8744f' : '#ddd6cc');
       if (wood) for (let k = -1; k <= 1; k++) box(sb, F, k * w / 3.2, h + 0.002, 0, 0.012, 0.006, L, '#6e4a32');
       for (const s of [-1, 1]) box(sb, F, s * (w / 2 + 0.01), h - 0.012, 0, 0.06, 0.03, L + 0.04, '#857f78'); // cantos encerados
       // canteros de la plaza: flores al pie del lado de adentro
@@ -1269,8 +1500,8 @@ window.VS_World = (() => {
   // Kiosco de diarios: chapa verde, revistas colgadas y toldo
   W.models.kiosco = function (c, k) {
     const F = frameAt(k.x, k.z, k.rot || 0), sb = c.b('solid'), w = k.w || 2.4, d = k.d || 2.2, rnd = rng(hash(`k${k.x}:${k.z}`));
-    box(sb, F, 0, 1.15, 0, w, 2.3, d, '#2f5d3a');
-    box(sb, F, 0, 2.42, 0, w + 0.7, 0.14, d + 0.7, '#1f3d27');
+    bevelBox(sb, F, 0, 1.15, 0, w, 2.3, d, 0.07, '#2f5d3a');
+    bevelBox(sb, F, 0, 2.42, 0, w + 0.7, 0.14, d + 0.7, 0.05, '#1f3d27');
     box(sb, F, 0, 2.75, d / 2 + 0.05, w + 0.2, 0.45, 0.1, '#f1e6c8');
     fquad(c.b('signs'), F, -(w + 0.2) / 2, 2.53, (w + 0.2) / 2, 2.97, d / 2 + 0.105, '#fff', signUV(0));   // cartel fileteado
     box(sb, F, 0, 2.2, d / 2 + 0.55, w + 0.5, 0.06, 1.0, '#c0392b', 0, 0.3);
@@ -1645,6 +1876,7 @@ window.VS_World = (() => {
     stepCheckers(dt, s);
     stepCrowd(dt);
     stepCityLife(dt, s);
+    stepShoes(dt);
     if (neon) neon.material.opacity = (Math.sin(time * 37) > 0.97 || (time % 7.3) < 0.08) ? 0.35 : 1;
     if (beacon) beacon.material.opacity = (time * 0.75) % 1 > 0.72 ? 1 : 0.08;
     for (const fn of updaters) fn(dt, time, s);
@@ -2229,11 +2461,11 @@ window.VS_World = (() => {
   W.cityLife = {
     'buenos-aires': {
       murals: [{ x: 93, z: -9, rot: 0, w: 9, h: 4.8, i: 0 }, { x: -93, z: 9, rot: Math.PI, w: 9, h: 4.8, i: 1 }],
-      streetSigns: [
+      streetSignsOld: [
         { x: 48, z: 10.4, rot: -Math.PI / 2, i: 2 }, { x: 49.4, z: 9, rot: Math.PI, i: 1 }, { x: 48, z: -10.4, rot: -Math.PI / 2, i: 2 }, { x: 49.4, z: -9, rot: 0, i: 1 },
         { x: -48, z: -10.4, rot: Math.PI / 2, i: 3 }, { x: -49.4, z: -9, rot: 0, i: 1 }, { x: -48, z: 10.4, rot: Math.PI / 2, i: 3 }, { x: -49.4, z: 9, rot: Math.PI, i: 1 },
       ],
-      avenueSigns: [{ x: -20, z: 30 }, { x: 20, z: -30 }],
+      avenueSigns: [],
       // bar notable en la esquina Cerrito y Corrientes; mesas SÓLIDAS (collider circle r 0.8, h 0.9)
       bar: { x: -48, z: 15, rot: Math.PI / 2, L: 11, tables: [[-44.5, 11.6], [-44.5, 15], [-44.5, 18.4]] },
     },

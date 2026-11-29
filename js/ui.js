@@ -871,7 +871,8 @@
       '<div class="hud-mid"><div class="lrow"><div class="slots letters" id="h-letters"><span>V</span><span>A</span><span>N</span><span>S</span></div>' +
       '<div class="chk" id="h-chk" hidden><i class="checker" aria-hidden="true"></i><b id="h-chkn">0/0</b></div></div>' +
       '<div class="compass" id="h-comp" hidden><svg id="h-arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z"/></svg><b id="h-compl"></b><span id="h-dist"></span></div>' +
-      '<div class="tier"><div class="tier-bar"><i id="h-fill"></i></div><div class="tier-lbl" id="h-tier"></div></div></div>' +
+      '</div>' +
+      '<div class="tier"><div class="tier-bar"><i id="h-fill"></i></div><div class="tier-lbl" id="h-tier"></div></div>' +
       '<div class="live" id="h-live" aria-hidden="true"></div>' +
       '<div class="pops" id="h-pops" aria-live="polite"></div>' +
       '<div class="legend" id="h-legend" hidden aria-hidden="true"><span data-t="legend.move"></span><span data-t="legend.jump"></span><span data-t="legend.trick"></span><span data-t="legend.mute"></span></div>' +

@@ -69,6 +69,11 @@ window.VS_LEVELS['buenos-aires'] = {
     { kind: 'circle', x: -44.5, z: 11.6, r: 0.8, h: 0.75, model: 'none' },
     { kind: 'circle', x: -44.5, z: 15, r: 0.8, h: 0.75, model: 'none' },
     { kind: 'circle', x: -44.5, z: 18.4, r: 0.8, h: 0.75, model: 'none' },
+    // postes de los carteles de calle porteños (los dibuja world.js)
+    { kind: 'circle', x: 45.6, z: 9.6, r: 0.15, h: 3.4, model: 'none' },
+    { kind: 'circle', x: -45.6, z: 9.6, r: 0.15, h: 3.4, model: 'none' },
+    { kind: 'circle', x: 45.6, z: -9.6, r: 0.15, h: 3.4, model: 'none' },
+    { kind: 'circle', x: -45.6, z: -9.6, r: 0.15, h: 3.4, model: 'none' },
     // carteles A de vereda (los dibuja world.js)
     { kind: 'box', x: 52, z: 7.9, w: 0.7, d: 0.55, h: 0.85, rot: 0, model: 'none' },
     { kind: 'box', x: 59.5, z: 7.9, w: 0.7, d: 0.55, h: 0.85, rot: 0, model: 'none' },

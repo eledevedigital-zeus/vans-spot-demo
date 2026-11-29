@@ -1,4 +1,5 @@
 /* audio.js — VS_Audio: todo el sonido de Vans Spot, sintetizado con Web Audio (sin archivos externos).
+   La música es ORIGINAL y generada proceduralmente en código (jazz-hop / lo-fi): sin samples ni citas de temas existentes.
    API: init() · menu() · play(level) · pause(on) · update(simState, dt, cameraHeading) · event(ev)
         setMuted(b) · toggle() · muted · setVolume(bus, v) · ui(name)
    Buses: music, sfx, amb (ambience), crowd -> compresor suave -> master -> limitador -> salida.
@@ -12,7 +13,7 @@
   var PI = Math.PI;
 
   /* ===== VOLÚMENES (tocar acá) ===== */
-  var DEFAULT_VOL = { master: 0.85, music: 0.5, sfx: 0.9, amb: 0.55, crowd: 0.6 };
+  var DEFAULT_VOL = { master: 0.6, music: 0.16, sfx: 0.48, amb: 0.4, crowd: 0.45 };   // preset "soft" (por defecto)
   var vol = { master: DEFAULT_VOL.master, music: DEFAULT_VOL.music, sfx: DEFAULT_VOL.sfx, amb: DEFAULT_VOL.amb, crowd: DEFAULT_VOL.crowd };
   var BUS_ALIAS = { ambience: 'amb', ambient: 'amb' };
 
@@ -20,7 +21,9 @@
   var muted = false, paused = false, mode = null, want = null;
   var voices = 0, mvoices = 0;
   var areas = null;
+  var LS_VOL = 'vans_spot_vol_soft';
   try { muted = localStorage.getItem(LS_KEY) === '1'; } catch (e) { /* nada */ }
+  try { var sv = JSON.parse(localStorage.getItem(LS_VOL) || 'null'); if (sv) for (var vk in vol) if (typeof sv[vk] === 'number') vol[vk] = Math.max(0, Math.min(1.5, sv[vk])); } catch (e) { /* nada */ }
 
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -39,9 +42,13 @@
     A.limiter.attack.value = 0.002; A.limiter.release.value = 0.12;
     A.master = ctx.createGain(); A.master.gain.value = muted ? 0 : vol.master;
     A.busComp = ctx.createDynamicsCompressor();
-    A.busComp.threshold.value = -20; A.busComp.knee.value = 18; A.busComp.ratio.value = 2.5;
-    A.busComp.attack.value = 0.02; A.busComp.release.value = 0.25;
-    A.busComp.connect(A.master); A.master.connect(A.limiter); A.limiter.connect(ctx.destination);
+    A.busComp.threshold.value = -24; A.busComp.knee.value = 30; A.busComp.ratio.value = 3;
+    A.busComp.attack.value = 0.02; A.busComp.release.value = 0.3;
+    A.busComp.connect(A.master);
+    var pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 5000; pk.Q.value = 0.7; pk.gain.value = -4;
+    var hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 6500; hs.gain.value = -4;
+    var mlp = ctx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 10000; mlp.Q.value = 0.5;
+    A.master.connect(pk); pk.connect(hs); hs.connect(mlp); mlp.connect(A.limiter); A.limiter.connect(ctx.destination);
 
     ['music', 'sfx', 'amb', 'crowd'].forEach(function (k) {
       A[k] = ctx.createGain(); A[k].gain.value = vol[k]; A[k].connect(A.busComp);
@@ -57,7 +64,12 @@
     // música: tracks -> duck (sidechain por SFX) -> lowpass (pausa) -> bus
     A.duck = ctx.createGain();
     A.musicLP = ctx.createBiquadFilter(); A.musicLP.type = 'lowpass'; A.musicLP.frequency.value = 20000; A.musicLP.Q.value = 0.5;
-    A.duck.connect(A.musicLP); A.musicLP.connect(A.music);
+    A.musicShelf = ctx.createBiquadFilter(); A.musicShelf.type = 'highshelf'; A.musicShelf.frequency.value = 3500; A.musicShelf.gain.value = -7;
+    A.duck.connect(A.musicLP); A.musicLP.connect(A.musicShelf); A.musicShelf.connect(A.music);
+    // wow de cinta: vibrato lento de afinacion compartido por la musica
+    A.wowG = ctx.createGain(); A.wowG.gain.value = 7;
+    var w1 = ctx.createOscillator(); w1.frequency.value = 0.43; w1.connect(A.wowG); w1.start();
+    var w2 = ctx.createOscillator(); w2.frequency.value = 1.3; var w2g = ctx.createGain(); w2g.gain.value = 0.3; w2.connect(w2g); w2g.connect(A.wowG); w2.start();
     var msend = ctx.createGain(); msend.gain.value = 0.1; A.duck.connect(msend); msend.connect(A.revIn);
     // delay ping-pong (lead / campanitas)
     A.delayIn = ctx.createGain(); A.delayIn.gain.value = 1;
@@ -69,7 +81,6 @@
     pannedTo(dl, -0.7, A.musicLP, 0.5); pannedTo(dr, 0.7, A.musicLP, 0.5);
 
     makeBuffers(sr);
-    makeGuitarChain();
     makeLoops();
     A.tracks = { menu: makeMenuTrack(), play: makePlayTrack() };
 
@@ -201,7 +212,9 @@
   function N(t, o) {
     if (!can(o.prio)) return null;
     var s = ctx.createBufferSource(); s.buffer = o.buf || A.noise;
-    var a = o.a || 0.002, dur = a + o.d + 0.04;
+    var a = Math.max(o.a || 0, 0.008), dur = a + o.d + 0.04;
+    if (o.type === 'highpass') { o.type = 'bandpass'; o.q = 0.6; }
+    if (o.type !== 'lowpass') { o.f = Math.min(o.f, 2200); if (o.f2) o.f2 = Math.min(o.f2, 2200); }
     var off = o.buf ? 0 : Math.random() * Math.max(0, A.noise.duration - dur - 0.05);
     var f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.setValueAtTime(o.f, t); f.Q.value = o.q || 1;
     if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + (o.sw || o.d));
@@ -217,7 +230,9 @@
     s.frequency.setValueAtTime(o.f, t);
     if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + (o.glide || o.d));
     if (o.detune) s.detune.value = o.detune;
-    var a = o.a || 0.003, node = s;
+    var a = Math.max(o.a || 0, 0.008), node = s;
+    if (o.f > 4500) return null;
+    if ((o.type === 'sawtooth' || o.type === 'square') && (!o.lp || o.lp > 1600)) o.lp = 1500;
     if (o.lp) { var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(o.lp, t); if (o.lp2) lp.frequency.exponentialRampToValueAtTime(o.lp2, t + a + o.d); lp.Q.value = o.lpq || 0.7; s.connect(lp); node = lp; }
     var e = ctx.createGain(); env(e.gain, t, o.g, a, o.d);
     node.connect(e); route(e, o.bus, o.pan, o.send);
@@ -228,6 +243,7 @@
     if (!A.duck) return;
     var t = now(), g = A.duck.gain;
     g.cancelScheduledValues(t);
+    depth = clamp(depth * 1.6 + 0.1, 0, 0.85);
     g.setTargetAtTime(1 - depth, t, 0.012);
     g.setTargetAtTime(1, t + hold, 0.18);
   }
@@ -235,221 +251,165 @@
   /* =====================================================================
      Efectos de sonido
      ===================================================================== */
-  function popSkate(st) {
+  function popSkate(st) {      // "tok" de madera, cuerpo grave, sin crujido
     var t = now() + 0.004;
-    N(t, { f: 2800, q: 1.2, g: 0.5 * st + 0.15, d: 0.035, send: 0.08 });
-    N(t, { f: 900, q: 0.8, g: 0.28 * st + 0.08, d: 0.06 });
-    O(t, { f: 190, f2: 85, g: 0.4 * st + 0.12, d: 0.1 });
-    O(t, { type: 'triangle', f: 130, f2: 62, g: 0.3 * st + 0.08, d: 0.13, a: 0.004 });
-    N(t + 0.09, { f: 3400, q: 1, g: 0.14 * st + 0.04, d: 0.02, pan: rnd(-0.1, 0.1) });
+    O(t, { f: 230, f2: 130, g: 0.26 * st + 0.1, d: 0.11, a: 0.008 });
+    O(t, { type: 'triangle', f: 150, f2: 90, g: 0.18 * st + 0.06, d: 0.14, a: 0.01 });
+    N(t, { f: 700, q: 0.8, g: 0.12 * st + 0.04, d: 0.06, a: 0.008 });
   }
   function popBmx(st) {
     var t = now() + 0.004;
-    O(t, { f: 105, f2: 55, g: 0.3 * st + 0.1, d: 0.13 });
-    N(t, { type: 'lowpass', f: 800, g: 0.28 * st + 0.08, d: 0.1 });
-    N(t + 0.02, { f: 4200, q: 3, g: 0.14, d: 0.015, pan: 0.15 });
-    N(t + 0.05, { f: 3300, q: 4, g: 0.09, d: 0.012, pan: -0.15 });
+    O(t, { f: 100, f2: 60, g: 0.22 * st + 0.08, d: 0.14, a: 0.01 });
+    N(t, { type: 'lowpass', f: 600, g: 0.16 * st + 0.05, d: 0.1, a: 0.01 });
   }
   function whoosh(kind, vehicle) {
     if (!can(false)) return;
     var t = now() + 0.003;
     var bike = vehicle === 'bmx' || /whip|barspin|xup|superman|nohander/.test(kind || '');
     var dir = Math.random() < 0.5 ? -1 : 1;
-    var f0 = bike ? 380 : 650, f1 = bike ? 1500 : 2400, dur = bike ? 0.34 : 0.28;
+    var f0 = bike ? 260 : 380, f1 = bike ? 900 : 1300, dur = bike ? 0.36 : 0.3;
     var s = ctx.createBufferSource(); s.buffer = A.noise;
-    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.3;
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.45); f.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + dur);
-    var e = ctx.createGain(); env(e.gain, t, 0.33, dur * 0.4, dur * 0.65);
-    s.connect(f); f.connect(e); route(e, A.sfx, 0.01, 0.12);
-    if (e._pan) { e._pan.pan.setValueAtTime(-0.55 * dir, t); e._pan.pan.linearRampToValueAtTime(0.55 * dir, t + dur); }
+    var e = ctx.createGain(); env(e.gain, t, 0.15, dur * 0.4, dur * 0.65);
+    s.connect(f); f.connect(e); route(e, A.sfx, 0.01, 0.1);
+    if (e._pan) { e._pan.pan.setValueAtTime(-0.5 * dir, t); e._pan.pan.linearRampToValueAtTime(0.5 * dir, t + dur); }
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.06); track(s);
-    if (bike) O(t, { type: 'triangle', f: 1300, f2: 800, g: 0.05, d: 0.2, pan: 0.2 });
   }
   function swish(strength) {
     if (!can(false)) return;
     var t = now() + 0.003, dir = Math.random() < 0.5 ? -1 : 1;
     var s = ctx.createBufferSource(); s.buffer = A.noise;
-    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
-    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(1800, t + 0.12); f.frequency.exponentialRampToValueAtTime(800, t + 0.26);
-    var e = ctx.createGain(); env(e.gain, t, 0.12 * strength, 0.09, 0.17);
-    s.connect(f); f.connect(e); route(e, A.sfx, 0.01, 0.1);
-    if (e._pan) { e._pan.pan.setValueAtTime(-0.4 * dir, t); e._pan.pan.linearRampToValueAtTime(0.4 * dir, t + 0.26); }
-    s.start(t, Math.random() * 1.5); s.stop(t + 0.32); track(s);
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1000, t + 0.13); f.frequency.exponentialRampToValueAtTime(450, t + 0.28);
+    var e = ctx.createGain(); env(e.gain, t, 0.05 * strength, 0.1, 0.18);
+    s.connect(f); f.connect(e); route(e, A.sfx, 0.01, 0.08);
+    if (e._pan) { e._pan.pan.setValueAtTime(-0.35 * dir, t); e._pan.pan.linearRampToValueAtTime(0.35 * dir, t + 0.28); }
+    s.start(t, Math.random() * 1.5); s.stop(t + 0.34); track(s);
   }
-  function landing(st, ok, surf, vehicle) {
-    var t = now() + 0.004, grass = surf === 'grass', k = clamp(st, 0, 1);
-    var cl = grass ? 0.25 : 1;
-    O(t, { f: 115 - k * 25, f2: 38, g: 0.28 + 0.5 * k, d: 0.16 + 0.12 * k, prio: true });
-    N(t, { type: 'lowpass', f: grass ? 260 : 420, g: 0.3 + 0.4 * k, d: 0.12 + 0.1 * k, prio: true, send: 0.1 + 0.2 * k });
-    if (vehicle === 'bmx') {
-      N(t, { type: 'lowpass', f: 1400, g: 0.2 + 0.2 * k, d: 0.1 });
-      N(t + 0.01, { f: 3800, q: 3, g: 0.12 * cl, d: 0.04, pan: 0.2 });
-      O(t, { type: 'triangle', f: 520, f2: 300, g: 0.07 * cl, d: 0.12 });
-    } else {
-      N(t, { f: 2200, q: 1.5, g: (0.22 + 0.2 * k) * cl, d: 0.035, pan: -0.14, prio: true });
-      N(t + 0.022, { f: 2000, q: 1.5, g: (0.18 + 0.18 * k) * cl, d: 0.035, pan: 0.14 });
-      O(t, { type: 'triangle', f: 330, f2: 190, g: 0.16 * cl, d: 0.07 });
-    }
-    if (k > 0.55) N(t + 0.02, { type: 'lowpass', f: 180, g: 0.3 * k, d: 0.45, send: 0.2 });
-    if (!ok) {
-      N(t + 0.02, { f: 1200, q: 0.8, f2: 500, g: 0.25, d: 0.26 });
-      N(t + 0.07, { f: 1800, q: 1.5, g: 0.16, d: 0.03, pan: -0.3 });
-      N(t + 0.13, { f: 1500, q: 1.5, g: 0.12, d: 0.03, pan: 0.3 });
-      O(t, { type: 'sawtooth', f: 70, f2: 50, g: 0.14, d: 0.18, lp: 400 });
-    }
-    duck(0.1 + 0.15 * k, 0.1);
+  function landing(st, ok, surf, vehicle) {   // golpe sordo
+    var t = now() + 0.004, grass = surf === 'grass', k = clamp(st, 0, 1), cl = grass ? 0.5 : 1;
+    O(t, { f: 95 - k * 15, f2: 45, g: 0.2 + 0.35 * k, d: 0.2 + 0.1 * k, a: 0.008, prio: true });
+    N(t, { type: 'lowpass', f: grass ? 220 : 320, g: 0.2 + 0.25 * k, d: 0.15 + 0.1 * k, a: 0.008, prio: true, send: 0.08 + 0.1 * k });
+    O(t, { type: 'triangle', f: 210, f2: 140, g: 0.09 * cl, d: 0.07, a: 0.008 });
+    if (!ok) N(t + 0.02, { f: 700, q: 0.6, f2: 400, g: 0.1, d: 0.22, a: 0.01 });
+    duck(0.08 + 0.1 * k, 0.1);
   }
   function grindClank(kind, vehicle) {
     var t = now() + 0.004;
     if (kind === 'ledge') {
-      N(t, { type: 'lowpass', f: 700, g: 0.35, d: 0.12, prio: true });
-      N(t, { f: 1500, q: 1.2, g: 0.22, d: 0.05 });
-      O(t, { f: 140, f2: 70, g: 0.3, d: 0.1 });
+      N(t, { type: 'lowpass', f: 500, g: 0.2, d: 0.12, a: 0.01, prio: true });
+      O(t, { f: 120, f2: 70, g: 0.16, d: 0.1, a: 0.01 });
     } else {
-      var base = vehicle === 'bmx' ? 1500 : 2050;
-      O(t, { f: base, g: 0.14, d: 0.18, send: 0.2, prio: true });
-      O(t, { f: base * 1.51, g: 0.1, d: 0.12, pan: 0.15 });
-      O(t, { f: base * 2.32, g: 0.06, d: 0.08, pan: -0.15 });
-      N(t, { f: 5200, q: 2, g: 0.22, d: 0.04 });
-      O(t, { f: 120, f2: 60, g: 0.25, d: 0.1 });
+      O(t, { f: vehicle === 'bmx' ? 800 : 1000, g: 0.04, d: 0.16, a: 0.01, send: 0.12, prio: true });
+      N(t, { f: 1600, q: 1, g: 0.05, d: 0.07, a: 0.01 });
+      O(t, { f: 100, f2: 60, g: 0.14, d: 0.1, a: 0.01 });
     }
   }
   function mTick(up) {
     var t = now() + 0.003;
-    N(t, { f: up ? 3600 : 2600, q: 3, g: 0.12, d: 0.015, pan: 0.1 });
-    O(t, { type: 'triangle', f: up ? 900 : 700, f2: 500, g: 0.08, d: 0.04 });
+    N(t, { f: 1100, q: 1, g: 0.04, d: 0.03, a: 0.008, pan: 0.1 });
+    O(t, { f: up ? 620 : 480, f2: 400, g: 0.035, d: 0.06, a: 0.008 });
   }
-  function bail() {
+  function bail() {            // golpe suave, sin traqueteo
     var t = now() + 0.004;
-    O(t, { f: 82, f2: 32, g: 0.6, d: 0.28, prio: true });
-    N(t, { type: 'lowpass', f: 260, g: 0.5, d: 0.22, prio: true, send: 0.2 });
-    N(t + 0.06, { f: 600, q: 0.7, g: 0.32, d: 0.12 });
-    O(t + 0.02, { type: 'sawtooth', f: 150, f2: 105, g: 0.12, d: 0.26, lp: 900, lpq: 3, prio: true, send: 0.12 }); // quejido breve
-    var gap = 0.1, tt = t + 0.08;                                                                                    // tabla rebotando
-    for (var i = 0; i < 7; i++) {
-      var f0 = rnd(240, 440), pan = rnd(-0.55, 0.55), gg = 0.26 * Math.pow(0.82, i);
-      O(tt, { type: 'triangle', f: f0, f2: f0 * 0.5, g: gg, d: 0.07, pan: pan, send: 0.18 });
-      N(tt, { f: rnd(1500, 2600), q: 1.4, g: gg * 0.9, d: 0.02, pan: pan });
-      tt += gap; gap *= 0.8;
-    }
-    duck(0.3, 0.35);
+    O(t, { f: 72, f2: 36, g: 0.38, d: 0.3, a: 0.01, prio: true });
+    N(t, { type: 'lowpass', f: 230, g: 0.28, d: 0.25, a: 0.01, prio: true, send: 0.1 });
+    O(t + 0.16, { type: 'triangle', f: 200, f2: 110, g: 0.08, d: 0.1, a: 0.01, pan: -0.2 });
+    O(t + 0.31, { type: 'triangle', f: 170, f2: 100, g: 0.05, d: 0.09, a: 0.01, pan: 0.2 });
+    duck(0.2, 0.35);
   }
 
-  /* campanitas / chimes */
-  var CHECK_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  /* campanitas suaves (marimba / vibráfono) */
+  var CHECK_STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
   var lastCheckT = 0, checkStreak = 0, checkSide = 1;
   function bell(t, midi, g, pan, d, send) {
-    var f = mtof(midi), sd = send == null ? 0.25 : send;
-    O(t, { f: f, g: g, d: d, a: 0.002, pan: pan, send: sd });
-    O(t, { f: f * 2.01, g: g * 0.35, d: d * 0.5, a: 0.002, pan: pan, send: sd });
-    O(t, { type: 'triangle', f: f * 3, g: g * 0.12, d: d * 0.25, a: 0.001, pan: pan });
+    var f = mtof(midi), sd = send == null ? 0.2 : send;
+    if (f > 1500) return;
+    O(t, { f: f, g: g, d: d, a: 0.008, pan: pan, send: sd });
+    O(t, { f: f * 4, g: g * 0.18, d: d * 0.15, a: 0.008, pan: pan });          // golpe de marimba
+    O(t, { f: f * 1.004, g: g * 0.4, d: d * 0.8, a: 0.01, pan: pan });         // batido suave
   }
   function checker() {
     var tn = performance.now();
     if (tn - lastCheckT < 1600) checkStreak++; else checkStreak = 0;
     lastCheckT = tn; checkSide = -checkSide;
-    var i = Math.min(checkStreak, CHECK_STEPS.length - 1), midi = 76 + CHECK_STEPS[i];
-    var t = now() + 0.003, pan = 0.35 * checkSide;
-    bell(t, midi, 0.2, pan, 0.55);
-    bell(t + 0.013, midi, 0.1, -pan, 0.45);        // Haas: ancho estéreo
-    if (checkStreak >= 6) bell(t + 0.05, midi + 12, 0.07, 0, 0.4);
-    duck(0.07, 0.1);
+    var i = Math.min(checkStreak, CHECK_STEPS.length - 1), midi = 72 + CHECK_STEPS[i];
+    var t = now() + 0.003;
+    bell(t, midi, 0.1, 0.3 * checkSide, 0.38);
+    bell(t + 0.012, midi, 0.03, -0.3 * checkSide, 0.3);
+    duck(0.04, 0.1);
   }
   function checkerBonus() {
-    var t = now() + 0.005, ch = [76, 80, 83, 88];
-    for (var i = 0; i < ch.length; i++) bell(t + i * 0.05, ch[i], 0.18, -0.45 + i * 0.3, 0.9, 0.3);
-    N(t, { type: 'highpass', f: 6000, g: 0.12, d: 0.35, prio: true });
-    duck(0.2, 0.4);
+    var t = now() + 0.005, ch = [72, 76, 79, 84];
+    for (var i = 0; i < ch.length; i++) bell(t + i * 0.07, ch[i], 0.08, -0.4 + i * 0.27, 0.6, 0.25);
+    duck(0.1, 0.4);
   }
   var LETTER_ROOT = { V: 60, A: 62, N: 64, S: 67 };
-  function pluckSaw(t, midi, g, pan, d, send) {
+  function softTone(t, midi, g, pan, d, send) {     // tono cálido tipo Rhodes: seno + triángulo
     var f = mtof(midi);
-    O(t, { type: 'sawtooth', f: f, g: g, d: d, a: 0.004, lp: 4200, lp2: 600, pan: pan, send: send, detune: -7, prio: true });
-    O(t, { type: 'sawtooth', f: f, g: g * 0.8, d: d, a: 0.004, lp: 4200, lp2: 600, pan: -pan, send: send, detune: 7 });
+    O(t, { f: f, g: g, d: d, a: 0.012, pan: pan, send: send });
+    O(t, { type: 'triangle', f: f, g: g * 0.3, d: d * 0.6, a: 0.012, pan: pan, lp: 1400 });
   }
   function letter(ch) {
-    var idx = { V: 0, A: 1, N: 2, S: 3 }[ch]; if (idx == null) idx = 0;
     var r = LETTER_ROOT[ch] || 60, t = now() + 0.004, tri = [0, 4, 7, 12];
-    for (var i = 0; i < tri.length; i++) pluckSaw(t + i * 0.025, r + 12 + tri[i], 0.1, -0.4 + i * 0.27, 0.55, 0.25);
-    bell(t + 0.04, r + 24, 0.18, 0, 0.9, 0.35);
-    bell(t + 0.04, r + 31, 0.1, 0.25, 0.8, 0.3);
-    N(t, { f: 6000 + idx * 800, f2: 10000, q: 1.5, g: 0.1, d: 0.3, sw: 0.25, prio: true });
-    O(t, { f: mtof(r - 12), f2: mtof(r - 12) * 0.98, g: 0.3, d: 0.3 });
-    duck(0.25, 0.5);
+    for (var i = 0; i < tri.length; i++) softTone(t + i * 0.05, r + tri[i], 0.08, -0.35 + i * 0.23, 0.7, 0.22);
+    bell(t + 0.08, r + 12, 0.07, 0.1, 0.8, 0.3);
+    O(t, { f: mtof(r - 12), f2: mtof(r - 12) * 0.98, g: 0.18, d: 0.35, a: 0.012 });
+    duck(0.15, 0.5);
   }
   function letterNext() {
-    var t = now() + 0.18;
-    bell(t, 91, 0.07, 0.3, 0.25, 0.2);
-    bell(t + 0.07, 95, 0.05, -0.3, 0.25, 0.2);
+    var t = now() + 0.2;
+    bell(t, 79, 0.03, 0.25, 0.25, 0.15);
   }
   function comboCash(points, mult) {
-    var t = now() + 0.004, k = clamp((points || 100) / 600, 0, 1), g = 0.14 + 0.16 * k;
-    bell(t, 88, g, -0.1, 0.35, 0.18);
-    bell(t + 0.075, 93, g * 1.1, 0.1, 0.6, 0.25);
-    N(t + 0.07, { f: 7500, q: 1.2, g: 0.08 + 0.08 * k, d: 0.16 });
-    if (mult >= 3) bell(t + 0.15, 100, g * 0.6, 0, 0.5, 0.3);
-    duck(0.12 + 0.12 * k, 0.2);
+    var t = now() + 0.004, k = clamp((points || 100) / 600, 0, 1), g = 0.06 + 0.06 * k;
+    bell(t, 76, g, -0.1, 0.3, 0.15);
+    bell(t + 0.09, 81, g * 1.1, 0.1, 0.5, 0.2);
+    if (mult >= 3) bell(t + 0.18, 84, g * 0.7, 0, 0.45, 0.2);
+    duck(0.08 + 0.08 * k, 0.2);
   }
   function trickBlip(points) {
-    var t = now() + 0.004, f = 660 * (1 + clamp((points || 0) / 700, 0, 1) * 0.8);
-    O(t, { type: 'triangle', f: f, f2: f * 1.5, g: 0.08, d: 0.09, pan: rnd(-0.2, 0.2), send: 0.12 });
+    var t = now() + 0.004, f = 520 * (1 + clamp((points || 0) / 700, 0, 1) * 0.5);
+    O(t, { f: f, f2: f * 1.25, g: 0.03, d: 0.1, a: 0.01, pan: rnd(-0.2, 0.2), send: 0.1 });
   }
   function timeBonus(sec) {
-    var n = clamp(Math.round(sec || 1), 1, 4), t = now() + 0.004;
-    for (var i = 0; i < n; i++) {
-      var f = 1100 + i * 140;
-      O(t + i * 0.075, { type: 'triangle', f: f, f2: f * 0.8, g: 0.13, d: 0.05, pan: 0.1 });
-      N(t + i * 0.075, { f: 4200, q: 3, g: 0.07, d: 0.012 });
-    }
+    var n = clamp(Math.round(sec || 1), 1, 3), t = now() + 0.004;
+    for (var i = 0; i < n; i++) O(t + i * 0.09, { f: 700 + i * 90, f2: 600, g: 0.05, d: 0.08, a: 0.01, pan: 0.1 });
   }
-  function brass(t, midi, d, g, pan) {
-    var f = mtof(midi);
-    O(t, { type: 'sawtooth', f: f, g: g, d: d, a: 0.025, lp: 700, lp2: 3000, pan: pan, send: 0.28, detune: -9, prio: true });
-    O(t, { type: 'sawtooth', f: f, g: g, d: d, a: 0.025, lp: 700, lp2: 3000, pan: -pan, send: 0.28, detune: 9, prio: true });
-    O(t, { type: 'square', f: f / 2, g: g * 0.35, d: d, a: 0.03, lp: 500, pan: 0 });
-  }
-  function fanfare() {
+  function fanfare() {      // cálido: Rhodes/vibráfono, nada metálico
     var t = now() + 0.01;
-    var hits = [
-      [0, [60, 64, 67, 72], 0.2], [0.2, [60, 64, 67, 72], 0.2], [0.4, [65, 69, 72, 77], 0.2],
-      [0.6, [67, 71, 74, 79], 0.2], [0.82, [72, 76, 79, 84, 60], 1.4]
-    ];
+    var hits = [[0, [60, 64, 67, 72], 0.5], [0.3, [65, 69, 72, 77], 0.5], [0.6, [67, 71, 74, 79], 0.5], [0.95, [72, 76, 79, 84], 1.6]];
     for (var h = 0; h < hits.length; h++) {
       var ns = hits[h][1];
-      for (var i = 0; i < ns.length; i++) brass(t + hits[h][0], ns[i], hits[h][2], 0.085, (i - (ns.length - 1) / 2) * 0.28);
-      O(t + hits[h][0], { f: 110, f2: 65, g: 0.35, d: 0.28, prio: true });
+      for (var i = 0; i < ns.length; i++) softTone(t + hits[h][0] + i * 0.03, ns[i], 0.06, (i - (ns.length - 1) / 2) * 0.3, hits[h][2], 0.28);
+      O(t + hits[h][0], { f: 90, f2: 55, g: 0.18, d: 0.3, a: 0.012 });
     }
-    N(t + 0.82, { type: 'highpass', f: 5000, g: 0.3, d: 1.9, a: 0.01, prio: true, send: 0.3 });
-    for (var b = 0; b < 4; b++) bell(t + 0.82 + b * 0.06, 84 + [0, 4, 7, 12][b], 0.1, -0.5 + b * 0.33, 1.2, 0.4);
-    duck(0.45, 1.6);
+    for (var b = 0; b < 4; b++) bell(t + 0.95 + b * 0.08, 84 + [0, 4, 7, 12][b], 0.05, -0.4 + b * 0.27, 1.0, 0.35);
+    duck(0.25, 1.6);
   }
   function uiSound(name) {
     if (!built || muted || !ctx) return;
     var t = now() + 0.003;
-    if (name === 'confirm') { O(t, { type: 'triangle', f: 660, g: 0.1, d: 0.1 }); O(t + 0.07, { type: 'triangle', f: 990, g: 0.1, d: 0.16, send: 0.15 }); }
-    else if (name === 'back') O(t, { type: 'triangle', f: 600, f2: 380, g: 0.1, d: 0.1 });
-    else O(t, { type: 'triangle', f: 880, f2: 760, g: 0.08, d: 0.05 });
+    if (name === 'confirm') { O(t, { f: 560, g: 0.05, d: 0.1, a: 0.008 }); O(t + 0.08, { f: 840, g: 0.05, d: 0.16, a: 0.008, send: 0.12 }); }
+    else if (name === 'back') O(t, { f: 480, f2: 340, g: 0.05, d: 0.1, a: 0.008 });
+    else O(t, { f: 700, f2: 620, g: 0.04, d: 0.06, a: 0.008 });
   }
 
-  /* gente */
+  /* gente: lejana, suave */
   function cheer(level) {
     if (!can(false)) return;
-    var t = now() + 0.01, big = level >= 1, g = big ? 0.55 : 0.28;
+    var t = now() + 0.01, big = level >= 1, g = big ? 0.2 : 0.09;
+    duck(big ? 0.3 : 0.15, big ? 1.4 : 0.7);
     var sides = [-0.7, 0.7];
     for (var i = 0; i < 2; i++) {
       var s = ctx.createBufferSource(); s.buffer = A.babble; s.loop = true;
-      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = i ? 1500 : 1100; f.Q.value = 0.7;
-      var e = ctx.createGain(); env(e.gain, t, g, 0.35, big ? 1.8 : 1.0);
+      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = i ? 900 : 700; f.Q.value = 0.6;
+      var e = ctx.createGain(); env(e.gain, t, g, 0.7, big ? 1.8 : 1.1);
       s.connect(f); f.connect(e); route(e, A.crowd, sides[i], 0.2);
-      s.start(t, Math.random() * 3); s.stop(t + 2.8); track(s);
+      s.start(t, Math.random() * 3); s.stop(t + 3); track(s);
     }
-    if (big) N(t, { buf: A.clap, type: 'bandpass', f: 2200, q: 0.6, g: 0.4, a: 0.2, d: 2.2, bus: A.crowd, pan: 0.3, send: 0.2 });
-    var w = big ? 3 : 1;
-    for (var j = 0; j < w; j++) whoop(t + 0.05 + j * rnd(0.12, 0.3), rnd(-0.8, 0.8));
-  }
-  function whoop(t, pan) {
-    var f = rnd(300, 520);
-    O(t, { type: 'sawtooth', f: f, f2: f * 1.6, glide: 0.25, g: 0.09, a: 0.05, d: 0.4, lp: 1800, lpq: 2, bus: A.crowd, pan: pan, send: 0.25 });
+    if (big) N(t, { buf: A.clap, type: 'bandpass', f: 1400, q: 0.5, g: 0.1, a: 0.5, d: 2.0, bus: A.crowd, pan: 0.3, send: 0.2 });
   }
 
   /* =====================================================================
@@ -469,16 +429,16 @@
     // rodar skate
     L.hiss = bq('bandpass', 1500, 0.8); L.hissG = gain0(A.sfx); n0.connect(L.hiss); L.hiss.connect(L.hissG);
     L.rumble = bq('lowpass', 140, 0.7); L.rumbleG = gain0(A.sfx); n0.connect(L.rumble); L.rumble.connect(L.rumbleG);
-    L.tileSrc = loopSrc(A.tile, 0); L.tileHP = bq('highpass', 500, 0.7); L.tileG = gain0(A.sfx); L.tileSrc.connect(L.tileHP); L.tileHP.connect(L.tileG);
+    L.tileSrc = loopSrc(A.tile, 0); L.tileHP = bq('lowpass', 800, 0.6); L.tileG = gain0(A.sfx); L.tileSrc.connect(L.tileHP); L.tileHP.connect(L.tileG);
     // BMX
     L.hum = bq('bandpass', 420, 1.1); L.humG = gain0(A.sfx); n0.connect(L.hum); L.hum.connect(L.humG);
-    L.tickSrc = loopSrc(A.tick, 0); L.tickHP = bq('highpass', 1400, 0.7); L.tickG = gain0(A.sfx, 0.1); L.tickSrc.connect(L.tickHP); L.tickHP.connect(L.tickG);
+    L.tickSrc = loopSrc(A.tick, 0); L.tickHP = bq('lowpass', 1800, 0.6); L.tickG = gain0(A.sfx, 0.1); L.tickSrc.connect(L.tickHP); L.tickHP.connect(L.tickG);
     // viento
     L.windF = bq('bandpass', 500, 0.6); L.windG = gain0(A.sfx); n0.connect(L.windF); L.windF.connect(L.windG);
     // grind: metal (dos resonancias) + chispas + grit de concreto
-    L.m1 = bq('bandpass', 2200, 14); L.m2 = bq('bandpass', 5100, 10); L.metalG = gain0(A.sfx, 0.05);
+    L.m1 = bq('bandpass', 1200, 2.5); L.m2 = bq('bandpass', 2400, 2); L.metalG = gain0(A.sfx, 0.05);
     n0.connect(L.m1); n0.connect(L.m2); L.m1.connect(L.metalG); L.m2.connect(L.metalG);
-    L.mHi = bq('highpass', 3500, 0.7); L.sparkG = gain0(A.sfx, -0.05);
+    L.mHi = bq('lowpass', 2800, 0.6); L.sparkG = gain0(A.sfx, -0.05);
     L.sparkSrc = loopSrc(A.sparks, 0.2); L.sparkSrc.connect(L.mHi); L.mHi.connect(L.sparkG);
     L.gritLP = bq('lowpass', 1300, 0.9); L.gritHP = bq('highpass', 160, 0.7); L.gritG = gain0(A.sfx);
     n0.connect(L.gritLP); L.gritLP.connect(L.gritHP); L.gritHP.connect(L.gritG);
@@ -496,7 +456,7 @@
     L.trHR = bq('bandpass', 1100, 0.6); L.trHRG = gain0(A.amb, 0.5); tR.connect(L.trHR); L.trHR.connect(L.trHRG);
     L.cityLP = bq('lowpass', 110, 0.7); L.cityG = gain0(A.amb); n0.connect(L.cityLP); L.cityLP.connect(L.cityG);
     // LFO lentos sobre el tráfico (oleadas de autos): profundidad < nivel base
-    [[L.trLG, 0.07, 0.3], [L.trRG, 0.11, 0.3], [L.trHLG, 0.09, 0.07], [L.trHRG, 0.13, 0.07]].forEach(function (a) {
+    [[L.trLG, 0.07, 0.15], [L.trRG, 0.11, 0.15], [L.trHLG, 0.09, 0.035], [L.trHRG, 0.13, 0.035]].forEach(function (a) {
       var lfo = ctx.createOscillator(); lfo.frequency.value = a[1]; var lg = ctx.createGain(); lg.gain.value = a[2];
       lfo.connect(lg); lg.connect(a[0].gain); lfo.start();
     });
@@ -504,7 +464,7 @@
     L.crowd = [];
     [[-0.85, 0.2], [0.85, 2.3]].forEach(function (c) {
       var s = loopSrc(A.babble, c[1]);
-      var f1 = bq('bandpass', 520, 1.2), f2 = bq('bandpass', 1500, 1.4), g = gain0(A.crowd, c[0]);
+      var f1 = bq('bandpass', 380, 0.8), f2 = bq('bandpass', 900, 0.8), g = gain0(A.crowd, c[0]);
       s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g);
       L.crowd.push(g);
     });
@@ -517,64 +477,26 @@
       .forEach(function (g) { setT(g.gain, 0, tc || 0.05); });
   }
   function ambBase() {
-    setT(L.trLG.gain, 0.5, 0.4); setT(L.trRG.gain, 0.5, 0.4);
-    setT(L.trHLG.gain, 0.11, 0.4); setT(L.trHRG.gain, 0.11, 0.4);
-    setT(L.cityG.gain, 0.45, 0.4);
+    setT(L.trLG.gain, 0.3, 0.4); setT(L.trRG.gain, 0.3, 0.4);
+    setT(L.trHLG.gain, 0.06, 0.4); setT(L.trHRG.gain, 0.06, 0.4);
+    setT(L.cityG.gain, 0.3, 0.4);
   }
 
   /* =====================================================================
-     Guitarra (Karplus-Strong pre-renderizada)
+     Instrumentos de la música (jazz-hop original, generado en código)
      ===================================================================== */
-  function ks(freq, dur, damp, bright) {
-    var sr = ctx.sampleRate, n = Math.max(2, Math.round(sr / freq)), len = Math.floor(sr * dur);
-    var out = new Float32Array(len), ring = new Float32Array(n), prev_ = 0, i;
-    for (i = 0; i < n; i++) { prev_ = prev_ * (1 - bright) + (Math.random() * 2 - 1) * bright; ring[i] = prev_; }
-    var idx = 0;
-    for (i = 0; i < len; i++) {
-      var a = ring[idx], b = ring[(idx + 1) % n];
-      ring[idx] = (a + b) * 0.5 * damp; out[i] = a; idx = (idx + 1) % n;
-    }
-    return out;
-  }
-  function chordBuf(root, dur, damp, mute) {
-    var sr = ctx.sampleRate, len = Math.floor(sr * dur), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
-    var notes = [root, root + 7, root + 12], offs = [0, 0.007, 0.014], gs = [1, 0.8, 0.65];
-    for (var n = 0; n < notes.length; n++) {
-      var w = ks(mtof(notes[n]), dur, damp, mute ? 0.45 : 0.75), o = Math.floor(offs[n] * sr);
-      for (var i = 0; i + o < len; i++) d[i + o] += w[i] * gs[n];
-    }
-    if (mute) for (var j = 0; j < len; j++) d[j] *= Math.exp(-j / sr / 0.07);
-    return norm(b, 0.75);
-  }
-  var GT_ROOTS = [45, 41, 48, 43];
-  function makeGuitarChain() {
-    var curve = new Float32Array(1024), i;
-    for (i = 0; i < 1024; i++) { var x = i / 512 - 1; curve[i] = Math.tanh(x * 3.2) * 0.85; }
-    A.gtr = [];
-    [-0.6, 0.6].forEach(function (pan) {
-      var inp = ctx.createGain(), ws = ctx.createWaveShaper(); ws.curve = curve; ws.oversample = '2x';
-      var lp = bq('lowpass', 3600, 0.7), hp = bq('highpass', 90, 0.7);
-      inp.connect(hp); hp.connect(ws); ws.connect(lp);
-      var tail = lp;
-      if (ctx.createStereoPanner) { var p = ctx.createStereoPanner(); p.pan.value = pan; lp.connect(p); tail = p; }
-      var out = ctx.createGain(); out.gain.value = 0.55; tail.connect(out);
-      A.gtr.push({ inp: inp, out: out });
-    });
-    A.gtrBufs = { open: [], mute: [] };
-    for (var c = 0; c < 4; c++) {
-      A.gtrBufs.open.push(chordBuf(GT_ROOTS[c], 1.3, 0.9965, false));
-      A.gtrBufs.mute.push(chordBuf(GT_ROOTS[c], 0.22, 0.978, true));
-    }
-  }
-
-  /* =====================================================================
-     Instrumentos de la música
-     ===================================================================== */
-  function mroute(node, d, pan, send) {
+  function mroute(node, d, pan, send, rsend) {
     var tail = node;
     if (pan && ctx.createStereoPanner) { var p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); tail = p; }
     tail.connect(d);
     if (send > 0) { var s = ctx.createGain(); s.gain.value = send; tail.connect(s); s.connect(A.delayIn); }
+    if (rsend > 0) { var r = ctx.createGain(); r.gain.value = rsend; tail.connect(r); r.connect(A.revIn); }
+  }
+  function wowOn(s) {
+    if (!A.wowG) return;
+    A.wowG.connect(s.detune);
+    var prevEnd = s.onended;
+    s.onended = function () { try { A.wowG.disconnect(s.detune); } catch (e) { /* nada */ } if (prevEnd) prevEnd(); };
   }
   function mOsc(d, t, o) {
     if (mvoices > MAX_MUSIC) return;
@@ -585,157 +507,144 @@
     var node = s, a = o.a || 0.004;
     if (o.lp) { var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(o.lp, t); if (o.lp2) lp.frequency.exponentialRampToValueAtTime(o.lp2, t + o.d); lp.Q.value = o.lpq || 0.7; s.connect(lp); node = lp; }
     var e = ctx.createGain(); env(e.gain, t, o.g, a, o.d);
-    node.connect(e); mroute(e, d, o.pan, o.dsend);
-    if (o.vib) { var lfo = ctx.createOscillator(); lfo.frequency.value = 5.5; var lg = ctx.createGain(); lg.gain.value = o.vib; lfo.connect(lg); lg.connect(s.detune); lfo.start(t); lfo.stop(t + a + o.d + 0.05); }
+    node.connect(e); mroute(e, d, o.pan, o.dsend, o.rsend);
+    if (o.vib) { var lfo = ctx.createOscillator(); lfo.frequency.value = 5.2; var lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(o.vib, t + a + o.d * 0.5); lfo.connect(lg); lg.connect(s.detune); lfo.start(t); lfo.stop(t + a + o.d + 0.05); }
     s.start(t); s.stop(t + a + o.d + 0.05);
     mvoices++; s.onended = function () { mvoices--; };
+    if (!o.nowow) wowOn(s);
   }
   function mNoise(d, t, o) {
     if (mvoices > MAX_MUSIC) return;
     var s = ctx.createBufferSource(); s.buffer = A.noise;
     var f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.value = o.f; f.Q.value = o.q || 1;
     var a = o.a || 0.002, e = ctx.createGain(); env(e.gain, t, o.g, a, o.d);
-    s.connect(f); f.connect(e); mroute(e, d, o.pan, o.dsend);
+    s.connect(f); f.connect(e); mroute(e, d, o.pan, 0, o.rsend);
     var dur = a + o.d + 0.05;
     s.start(t, Math.random() * (A.noise.duration - dur - 0.05)); s.stop(t + dur);
     mvoices++; s.onended = function () { mvoices--; };
   }
+  // boom-bap polvoriento
   function kick(d, t, v) {
-    mOsc(d, t, { f: 135, f2: 46, glide: 0.09, g: 0.85 * v, d: 0.3, a: 0.002 });
-    mNoise(d, t, { f: 3800, q: 1, g: 0.25 * v, d: 0.012 });
+    mOsc(d, t, { f: 100, f2: 47, glide: 0.08, g: 0.8 * v, d: 0.3, a: 0.003, nowow: 1 });
+    mNoise(d, t, { type: 'lowpass', f: 900, q: 0.7, g: 0.14 * v, d: 0.025 });
   }
-  function snare(d, t, v, soft) {
-    mNoise(d, t, { f: soft ? 1500 : 1900, q: 0.7, g: 0.5 * v, d: soft ? 0.13 : 0.17, pan: 0.05 });
-    mOsc(d, t, { type: 'triangle', f: 210, f2: 150, g: 0.36 * v, d: 0.1 });
-    mNoise(d, t, { type: 'highpass', f: 6500, g: 0.14 * v, d: 0.1 });
+  function snare(d, t, v, ghost) {
+    mNoise(d, t, { f: 1700, q: 0.8, g: 0.4 * v, d: ghost ? 0.06 : 0.17, rsend: ghost ? 0.1 : 0.4 });
+    mOsc(d, t, { type: 'triangle', f: 185, f2: 140, g: 0.28 * v, d: ghost ? 0.05 : 0.1, nowow: 1 });
+    mNoise(d, t, { type: 'highpass', f: 5000, g: 0.05 * v, d: 0.08 });
   }
   function hat(d, t, v, open, pan) {
-    mNoise(d, t, { type: 'highpass', f: 7200, q: 0.8, g: 0.16 * v, d: open ? 0.22 : 0.035, pan: pan });
+    mNoise(d, t, { type: 'highpass', f: 7500, q: 0.7, g: 0.11 * v, d: open ? 0.16 : 0.03, pan: pan });
   }
-  function crash(d, t, v) {
-    mNoise(d, t, { type: 'highpass', f: 4500, g: 0.28 * v, d: 1.5, pan: -0.2, a: 0.004 });
-  }
-  function bassNote(d, t, midi, len, v, punk) {
+  function bass(d, t, midi, len, v) {      // contrabajo / eléctrico cálido
     var f = mtof(midi);
-    if (punk) {
-      mOsc(d, t, { type: 'sawtooth', f: f, g: 0.3 * v, d: len, lp: 1100, lp2: 380, a: 0.004 });
-      mOsc(d, t, { f: f, g: 0.4 * v, d: len, a: 0.004 });
-    } else {
-      mOsc(d, t, { type: 'triangle', f: f, g: 0.42 * v, d: len, lp: 600, a: 0.008 });
-      mOsc(d, t, { f: f, g: 0.2 * v, d: len, a: 0.008 });
-    }
+    mOsc(d, t, { f: f, g: 0.5 * v, d: len, a: 0.006 });
+    mOsc(d, t, { type: 'triangle', f: f * 1.012, f2: f, glide: 0.03, g: 0.2 * v, d: len * 0.8, lp: 700, lp2: 300, a: 0.006 });
+    mNoise(d, t, { type: 'lowpass', f: 1300, g: 0.05 * v, d: 0.02 });
   }
-  function guitar(t, ci, kind, v) {
-    var buf = A.gtrBufs[kind][ci];
-    for (var s = 0; s < 2; s++) {
-      if (mvoices > MAX_MUSIC) return;
-      var src = ctx.createBufferSource(); src.buffer = buf;
-      src.playbackRate.value = s ? 0.9985 : 1.0012;
-      var g = ctx.createGain(); g.gain.value = v * (s ? 0.85 : 1);
-      src.connect(g); g.connect(A.gtr[s].inp);
-      var st = t + (s ? 0.011 : 0);
-      src.start(st); src.stop(st + buf.duration + 0.02);
-      mvoices++; src.onended = function () { mvoices--; };
-    }
+  function rhodes(d, t, midi, len, v, pan) {   // piano eléctrico FM con "barking" de la púa
+    if (mvoices > MAX_MUSIC - 4) return;
+    var f = mtof(midi), c = ctx.createOscillator(), m1 = ctx.createOscillator(), m2 = ctx.createOscillator();
+    c.frequency.value = f; m1.frequency.value = f; m2.frequency.value = f * 14;
+    var i1 = ctx.createGain(); i1.gain.setValueAtTime(f * 0.8, t); i1.gain.exponentialRampToValueAtTime(f * 0.1, t + len * 0.7);
+    var i2 = ctx.createGain(); i2.gain.setValueAtTime(f * 0.35, t); i2.gain.exponentialRampToValueAtTime(1, t + 0.06);
+    m1.connect(i1); i1.connect(c.frequency); m2.connect(i2); i2.connect(c.frequency);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
+    var e = ctx.createGain(); env(e.gain, t, 0.1 * v, 0.006, len);
+    c.connect(lp); lp.connect(e); mroute(e, d.keys || d, pan, 0, 0.16);
+    var end = t + len + 0.08;
+    c.start(t); m1.start(t); m2.start(t); c.stop(end); m1.stop(end); m2.stop(end);
+    mvoices++; c.onended = function () { mvoices--; };
+    wowOn(c);
   }
-  function keys(d, t, notes, len, v, roll, pan) {
-    for (var i = 0; i < notes.length; i++) {
-      var f = mtof(notes[i]), tt = t + i * roll, p = pan + (i - (notes.length - 1) / 2) * 0.12;
-      mOsc(d, tt, { f: f, g: 0.13 * v, d: len, a: 0.006, lp: 2600, pan: p, detune: -4 });
-      mOsc(d, tt, { f: f, g: 0.1 * v, d: len, a: 0.006, lp: 2600, pan: -p, detune: 4 });
-      mOsc(d, tt, { f: f * 2, g: 0.05 * v, d: len * 0.25, a: 0.002, pan: p });
-    }
+  function rhodesChord(d, t, notes, len, v, roll, pan) {
+    for (var i = 0; i < notes.length; i++) rhodes(d, t + i * roll, notes[i], len, v * (0.85 + 0.15 * (i % 2)), pan + (i - (notes.length - 1) / 2) * 0.14);
   }
-  function lead(d, t, midi, len, v) {
+  function vibes(d, t, midi, v, pan) {
     var f = mtof(midi);
-    mOsc(d, t, { type: 'square', f: f, g: 0.07 * v, d: len, a: 0.01, lp: 3200, lp2: 1200, pan: 0.2, vib: 8, dsend: 0.32 });
-    mOsc(d, t, { type: 'triangle', f: f, g: 0.12 * v, d: len, a: 0.01, pan: 0.2, vib: 8, dsend: 0.32 });
+    mOsc(d, t, { f: f, g: 0.09 * v, d: 1.6, a: 0.003, pan: pan, dsend: 0.3, rsend: 0.3 });
+    mOsc(d, t, { f: f * 4, g: 0.025 * v, d: 0.35, a: 0.002, pan: pan });
+    mOsc(d, t, { f: f * 1.004, g: 0.05 * v, d: 1.2, a: 0.003, pan: pan });
   }
-  function mbell(d, t, midi, v, pan) {
+  function trumpet(d, t, midi, len, v) {   // trompeta con sordina (aditiva)
     var f = mtof(midi);
-    mOsc(d, t, { f: f, g: 0.1 * v, d: 1.4, a: 0.003, pan: pan, dsend: 0.5 });
-    mOsc(d, t, { type: 'triangle', f: f * 2, g: 0.04 * v, d: 0.5, a: 0.002, pan: pan });
+    mOsc(d, t, { type: 'sawtooth', f: f, g: 0.045 * v, d: len, a: 0.05, lp: 2000, lp2: 1300, lpq: 2.5, vib: 9, pan: 0.2, dsend: 0.22, rsend: 0.3 });
+    mOsc(d, t, { type: 'square', f: f, g: 0.018 * v, d: len, a: 0.05, lp: 1100, pan: 0.2, vib: 9 });
+  }
+  function makeKeysBus(tr) {
+    var g = ctx.createGain(); g.gain.value = 0.86;
+    var lfo = ctx.createOscillator(); lfo.frequency.value = 4.6;
+    var lg = ctx.createGain(); lg.gain.value = 0.14; lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    g.connect(tr.g); tr.keys = g;
   }
 
-  /* ---------- tracks ---------- */
-  var KA = [[0, 10], [0, 7, 10], [0, 10], [0, 6, 10, 14]];
-  var KB = [0, 6, 8, 14], KB2 = [0, 2, 6, 8, 10, 14];
-  var P_BASS = [33, 29, 36, 31];
-  var P_KEYS = [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 69]];
-  var LEAD1 = [
-    [[2, 76, 2], [4, 79, 2], [6, 76, 2], [8, 72, 4], [12, 74, 2]],
-    [[0, 72, 3], [4, 77, 2], [6, 76, 2], [8, 72, 4], [13, 69, 2]],
-    [[2, 76, 2], [4, 79, 3], [8, 84, 2], [10, 79, 2], [12, 76, 4]],
-    [[0, 74, 2], [2, 79, 2], [4, 83, 2], [6, 79, 2], [8, 74, 4], [14, 72, 2]]
+  /* ---------- progresiones (originales) ---------- */
+  var DM9 = [53, 57, 60, 64], G13 = [53, 59, 64, 69], CM9 = [59, 62, 64, 67], AM9 = [60, 64, 67, 71];
+  var D7B9 = [54, 60, 64, 69], FM9 = [57, 60, 64, 67], EM7 = [55, 59, 62, 67], A7 = [55, 61, 64, 67];
+  // [bajo, acorde, (bajo2, acorde2 desde el paso 8)]
+  var SEC_A = [[38, DM9], [43, G13], [36, CM9], [33, AM9, 38, D7B9], [38, DM9], [43, G13], [36, CM9, 43, G13], [40, EM7, 33, A7]];
+  var SEC_B = [[41, FM9], [40, EM7, 33, A7], [38, DM9], [43, G13], [41, FM9], [40, EM7, 33, A7], [38, DM9, 43, G13], [36, CM9, 38, D7B9]];
+  var SCALE_D = [62, 65, 67, 69, 72, 74, 76, 77, 79];
+  var LEAD_A = [
+    [[2, 69, 3], [6, 72, 2], [9, 74, 5]], [], [[0, 76, 4], [6, 74, 2], [10, 71, 3]], [[2, 72, 2], [5, 69, 3], [10, 67, 4]],
+    [[0, 69, 2], [3, 72, 2], [6, 76, 4], [12, 74, 3]], [], [[2, 79, 4], [8, 76, 3], [12, 74, 2]], [[0, 71, 3], [4, 69, 8]]
   ];
-  var LEAD2 = [
-    [[0, 81, 2], [3, 79, 2], [6, 76, 2], [8, 79, 3], [12, 76, 2], [14, 72, 2]],
-    [[0, 77, 3], [4, 81, 2], [6, 84, 2], [8, 81, 4], [14, 77, 2]],
-    [[0, 79, 2], [2, 84, 3], [6, 79, 2], [8, 76, 2], [10, 79, 2], [12, 84, 4]],
-    [[0, 83, 2], [3, 79, 2], [6, 74, 2], [8, 79, 2], [10, 83, 2], [12, 86, 4]]
+  var LEAD_B = [
+    [[0, 72, 5], [8, 69, 3]], [[2, 71, 3], [6, 67, 3], [10, 64, 5]], [[0, 65, 2], [3, 69, 3], [8, 72, 5]], [],
+    [[2, 76, 4], [8, 72, 3], [12, 69, 3]], [[0, 71, 2], [3, 69, 2], [6, 67, 6]], [[2, 69, 3], [6, 72, 2], [10, 74, 4]], [[0, 74, 3], [4, 72, 3], [8, 69, 8]]
   ];
 
   function makePlayTrack() {
-    var tr = { name: 'play', bpm: 120, active: false, next: 0, step: 0, stopAt: 0, g: ctx.createGain() };
-    tr.g.gain.value = 0; tr.g.connect(A.duck);
-    A.gtr.forEach(function (c) { c.out.connect(tr.g); });
+    var tr = { name: 'play', bpm: 90, active: false, next: 0, step: 0, stopAt: 0, g: ctx.createGain() };
+    tr.g.gain.value = 0; tr.g.connect(A.duck); makeKeysBus(tr);
     tr.fn = function (step, t, sd) {
-      var d = tr.g, bar = Math.floor(step / 16) % 16, s = step % 16, ci = bar % 4;
-      var loop = Math.floor(step / 256);
-      var sec = bar < 4 ? 0 : bar < 8 ? 1 : bar < 12 ? 2 : 3;
-      var punk = sec >= 2, tt = t + (s % 2 === 1 ? sd * 0.28 : 0), i;
-      var kl = punk ? (sec === 2 ? KB : KB2) : KA[ci];
-      if (kl.indexOf(s) >= 0) kick(d, t, punk ? 0.95 : 0.8);
-      if (bar === 15 && s >= 8) { if ([8, 10, 12, 13, 14, 15].indexOf(s) >= 0) snare(d, t, 0.5 + (s - 8) * 0.07, false); }
-      else if (s === 4 || s === 12) snare(d, t, punk ? 0.9 : 0.62, !punk);
-      else if (punk && s === 15 && bar % 2 === 1) snare(d, t, 0.25, false);
-      else if (!punk && sec === 1 && s === 7 && bar % 2 === 0) snare(d, tt, 0.18, true);
-      if (s % 2 === 0) hat(d, t, (s % 4 === 0 ? 0.65 : 0.4) * (punk ? 1.1 : 1), punk ? (s === 14) : (s === 14 && bar % 2 === 1), (s % 4 === 0 ? -0.25 : 0.25));
-      else if (sec === 1 || sec === 3) hat(d, tt, 0.18, false, 0.3);
-      if (s === 0 && (bar === 0 || bar === 8)) crash(d, t, bar === 8 ? 0.8 : 0.55);
-      // bajo
-      var br = P_BASS[ci];
-      if (!punk) {
-        var bp = [[0, 0, 5], [6, 0, 2], [8, 7, 3], [11, 12, 2]];
-        for (i = 0; i < bp.length; i++) if (bp[i][0] === s) bassNote(d, t, br + bp[i][1], bp[i][2] * sd, 0.8, false);
-      } else if (s % 2 === 0) {
-        bassNote(d, t, br + (s % 8 === 6 ? 12 : 0), sd * 1.7, 0.85, true);
-      }
-      // teclas (calma) / guitarra y lead (punk)
-      if (!punk) {
-        if (s === 0) keys(d, t, P_KEYS[ci], sd * 9, 1, 0.018, -0.1);
-        if (s === 10) keys(d, tt, P_KEYS[ci].slice(1), sd * 3, 0.6, 0.012, 0.15);
-        if (sec === 1 && (s === 0 || s === 6 || s === 10)) guitar(t, ci, 'mute', 0.5);
-      } else {
-        if (s === 0) guitar(t, ci, 'open', 0.9);
-        else if (s === 8 && sec === 3) guitar(t, ci, 'open', 0.75);
-        else if (s % 2 === 0) guitar(t, ci, 'mute', 0.7);
-        if (sec === 3 && s === 0) keys(d, t, P_KEYS[ci], sd * 8, 0.5, 0.01, 0);
-        var ph = (sec === 2 ? (loop % 2 ? LEAD2 : LEAD1) : (loop % 2 ? LEAD1 : LEAD2))[ci];
-        for (var j = 0; j < ph.length; j++) if (ph[j][0] === s) lead(d, tt, ph[j][1], ph[j][2] * sd * 0.95, 0.9);
+      var d = tr.g, bar = Math.floor(step / 16) % 32, s = step % 16, b8 = bar % 8;
+      var secIdx = Math.floor(bar / 8), isB = secIdx % 2 === 1, hot = secIdx >= 2;  // 0 A · 1 B · 2 A' · 3 B'
+      var tt = t + (s % 2 === 1 ? sd * 0.4 : 0), swing4 = (s % 4 === 2) ? sd * 0.12 : 0, i;
+      var prog = isB ? SEC_B : SEC_A, cb = prog[b8], two = cb.length > 2;
+      var ch = (s >= 8 && two) ? [cb[2], cb[3]] : [cb[0], cb[1]];
+      // batería boom-bap
+      var kk = isB ? (b8 % 4 === 3 ? [0, 6, 10, 14] : [0, 3, 10, 13]) : (b8 % 2 ? [0, 7, 10] : [0, 10]);
+      if (kk.indexOf(s) >= 0) kick(d, t + swing4, hot ? 0.95 : 0.85);
+      if (s === 4 || s === 12) snare(d, t, hot ? 0.85 : 0.72, false);
+      else if ((s === 7 && b8 % 2) || (s === 15 && b8 % 4 === 3) || (s === 14 && b8 === 7)) snare(d, tt, 0.22, true);
+      if (s % 2 === 0) hat(d, t + swing4, s % 4 === 0 ? 0.55 : 0.34, s === 14 && b8 % 4 === 3, s % 4 === 0 ? -0.25 : 0.25);
+      else if (hot || b8 % 4 === 3) hat(d, tt, 0.14, false, 0.3);
+      // bajo caminante
+      var br = ch[0];
+      if (s === 0) bass(d, t, br, sd * 5, 0.9);
+      else if (s === 6) bass(d, tt, br + 7, sd * 2, 0.6);
+      else if (s === 8) bass(d, t, br, sd * 3, 0.8);
+      else if (s === 14) bass(d, tt, prog[(b8 + 1) % 8][0] + (b8 % 2 ? -1 : 1), sd * 2, 0.7);
+      // piano eléctrico
+      if (s === 0) rhodesChord(d, t, ch[1], sd * 10, 1, 0.02, -0.05);
+      else if (s === 8 && two) rhodesChord(d, t, ch[1], sd * 7, 0.8, 0.015, 0.05);
+      else if (s === 6 || (s === 11 && b8 % 2)) rhodesChord(d, tt, ch[1].slice(1), sd * 2.5, 0.55, 0.01, 0.12);
+      // vibráfono (A, B) y trompeta con sordina (A' y B')
+      if (!hot && (s === 2 || s === 10) && b8 % 2 === 0 && Math.random() < 0.6) vibes(d, tt, SCALE_D[Math.floor(Math.random() * SCALE_D.length)] + 12, 0.8, rnd(-0.4, 0.4));
+      if (hot) {
+        var ph = (isB ? LEAD_B : LEAD_A)[b8];
+        for (i = 0; i < ph.length; i++) if (ph[i][0] === s) trumpet(d, tt, ph[i][1], ph[i][2] * sd * 0.95, 0.9);
       }
     };
     return tr;
   }
 
-  var M_CH = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59], [53, 57, 60, 64], [55, 59, 64, 67], [52, 55, 59, 62], [57, 60, 64, 71]];
-  var M_BASS = [41, 40, 38, 36, 41, 43, 40, 45];
-  var M_SCALE = [72, 74, 76, 79, 81, 84, 86];
+  var M_BARS = [[36, CM9], [33, AM9], [38, DM9], [43, G13], [41, FM9], [40, EM7, 33, A7], [38, DM9], [36, CM9]];
   function makeMenuTrack() {
-    var tr = { name: 'menu', bpm: 76, active: false, next: 0, step: 0, stopAt: 0, g: ctx.createGain() };
-    tr.g.gain.value = 0; tr.g.connect(A.duck);
+    var tr = { name: 'menu', bpm: 72, active: false, next: 0, step: 0, stopAt: 0, g: ctx.createGain() };
+    tr.g.gain.value = 0; tr.g.connect(A.duck); makeKeysBus(tr);
     tr.fn = function (step, t, sd) {
-      var d = tr.g, bar = Math.floor(step / 16) % 8, s = step % 16;
-      var tt = t + (s % 4 === 2 ? sd * 0.2 : 0);
-      if (s === 0 || s === 10 || (s === 7 && bar % 2 === 1)) kick(d, t, 0.55);
-      if (s === 4 || s === 12) snare(d, t, 0.38, true);
-      if (s % 2 === 0) hat(d, tt, s % 4 === 0 ? 0.35 : 0.22, false, s % 4 === 0 ? -0.3 : 0.3);
-      var ch = M_CH[bar];
-      if (s === 0) keys(d, t, ch, sd * 14, 1, 0.035, 0);
-      if (s === 6 || s === 11) keys(d, tt, [ch[1], ch[2], ch[3]], sd * 3, 0.5, 0.02, s === 6 ? -0.2 : 0.2);
-      if (s === 0) bassNote(d, t, M_BASS[bar], sd * 6, 0.85, false);
-      if (s === 10) bassNote(d, t, M_BASS[bar], sd * 4, 0.7, false);
-      if ((s === 2 || s === 7 || s === 13) && Math.random() < 0.55) mbell(d, tt, M_SCALE[Math.floor(Math.random() * M_SCALE.length)], 0.8, rnd(-0.5, 0.5));
+      var d = tr.g, bar = Math.floor(step / 16) % 8, s = step % 16, c = M_BARS[bar];
+      var tt = t + (s % 2 === 1 ? sd * 0.4 : 0);
+      var ch = s >= 8 && c.length > 2 ? [c[2], c[3]] : [c[0], c[1]];
+      if (s === 0 || (s === 10 && bar % 2)) kick(d, t, 0.5);
+      if (s === 12) snare(d, t, 0.26, true);
+      if (s % 4 === 2) hat(d, t, 0.3, false, s % 8 === 2 ? -0.3 : 0.3);
+      if (s === 0) { rhodesChord(d, t, ch[1], sd * 15, 0.9, 0.05, 0); bass(d, t, ch[0], sd * 9, 0.7); }
+      if (s === 8 && c.length > 2) { rhodesChord(d, t, ch[1], sd * 7, 0.7, 0.05, 0); bass(d, t, ch[0], sd * 6, 0.6); }
+      if (s === 10) rhodes(d, tt, ch[1][3], sd * 4, 0.5, 0.2);
+      if ((s === 2 || s === 6 || s === 10 || s === 14) && Math.random() < 0.4) vibes(d, tt, SCALE_D[Math.floor(Math.random() * SCALE_D.length)] + 12, 0.7, rnd(-0.5, 0.5));
     };
     return tr;
   }
@@ -749,7 +658,7 @@
     setT(tr.g.gain, 1, 0.5);
     if (other.active) { setT(other.g.gain, 0, 0.45); other.stopAt = t + 2.8; }
     var spb = 60 / tr.bpm; A.dl.delayTime.value = spb * 0.75; A.dr.delayTime.value = spb * 0.75;
-    setT(L.vinylG.gain, name === 'menu' ? 0.9 : 0, 0.6);
+    setT(L.vinylG.gain, name === 'menu' ? 0.9 : 0.6, 0.6);
   }
   function housekeeping() {
     if (!built || muted || !ctx || ctx.state !== 'running') return;
@@ -771,13 +680,12 @@
     var wall = performance.now();
     if (!nextBird) { nextBird = wall + 2000; nextHorn = wall + rnd(9000, 16000); }
     if (wall > nextBird) { nextBird = wall + rnd(1500, 5000); bird(t + 0.02); }
-    if (wall > nextHorn) { nextHorn = wall + rnd(16000, 38000); horn(t + 0.02); }
   }
   function bird(t) {
     var pan = rnd(-0.8, 0.8), n = 2 + Math.floor(Math.random() * 4), base = rnd(2800, 4600);
     for (var i = 0; i < n; i++) {
       var f = base * rnd(0.9, 1.25);
-      O(t + i * 0.085, { f: f, f2: f * rnd(1.15, 1.5), glide: 0.05, g: 0.035, a: 0.006, d: 0.06, bus: A.amb, pan: pan, send: 0.3 });
+      O(t + i * 0.085, { f: f, f2: f * rnd(1.15, 1.5), glide: 0.05, g: 0.012, a: 0.012, d: 0.07, bus: A.amb, pan: pan, send: 0.3 });
     }
   }
   function horn(t) {
@@ -841,40 +749,40 @@
     var asph = surf === 'asphalt' || surf === 'crosswalk', plaza = surf === 'plaza', side = surf === 'sidewalk', grass = surf === 'grass';
     // rodar
     var hissLvl = asph ? 0.24 : plaza ? 0.12 : side ? 0.15 : grass ? 0.1 : 0.18;
-    setT(L.hiss.frequency, grass ? 500 : (asph ? 900 : 1400) + sp * (asph ? 2300 : 1800), 0.08);
-    setT(L.hissG.gain, skate ? rv * hissLvl * Math.pow(sp, 0.8) : rv * hissLvl * 0.3 * sp, 0.07);
-    setT(L.rumbleG.gain, skate ? rv * (asph ? 0.3 : plaza ? 0.16 : 0.2) * sp : rv * 0.1 * sp, 0.08);
+    setT(L.hiss.frequency, grass ? 350 : 450 + sp * 550, 0.12);
+    setT(L.hissG.gain, (skate ? rv * hissLvl * 0.45 * Math.pow(sp, 0.9) : rv * hissLvl * 0.15 * sp), 0.15);
+    setT(L.rumbleG.gain, skate ? rv * (asph ? 0.18 : plaza ? 0.1 : 0.12) * sp : rv * 0.06 * sp, 0.15);
     L.tileSrc.playbackRate.setTargetAtTime(clamp((speed / 2.1) / 5, 0.05, 3), snow, 0.05);   // un golpe cada ~2 m
     var tileV = rv * clamp(speed / 3, 0, 1);
-    setT(L.tileG.gain, skate ? tileV * (plaza ? 0.5 : side ? 0.2 : 0) : tileV * (plaza ? 0.15 : side ? 0.08 : 0), 0.06);
+    setT(L.tileG.gain, skate ? tileV * (plaza ? 0.07 : side ? 0.03 : 0) : tileV * (plaza ? 0.03 : side ? 0.015 : 0), 0.15);
     // BMX
     setT(L.hum.frequency, 260 + sp * 500, 0.1);
-    setT(L.humG.gain, bmx ? rv * (grass ? 0.14 : 0.12) * sp : 0, 0.08);
+    setT(L.humG.gain, bmx ? rv * (grass ? 0.07 : 0.06) * sp : 0, 0.15);
     var accel = (speed - lastSpeed) / step; lastSpeed = speed;
     var coast = accel < 0.3;
     L.tickSrc.playbackRate.setTargetAtTime(clamp(speed * 2.4 / 10, 0.05, 3), snow, 0.05);
-    setT(L.tickG.gain, bmx ? rv * (coast ? 0.14 : 0.03) * clamp(speed / 2, 0, 1) : 0, 0.07);
+    setT(L.tickG.gain, bmx ? rv * (coast ? 0.05 : 0.015) * clamp(speed / 2, 0, 1) : 0, 0.15);
     if (bmx && rv && !coast && speed > 1.2) {
       pedalT -= step;
       if (pedalT <= 0) { pedalT = 1 / (1.1 + sp * 1.6); pedalThunk(); }
     }
     // viento (sensación de velocidad, más en el aire)
     setT(L.windF.frequency, 400 + sp * 1400, 0.1);
-    setT(L.windG.gain, (s.grounded ? 0.05 : 0.1) * sp * sp, 0.1);
+    setT(L.windG.gain, (s.grounded ? 0.025 : 0.05) * sp * sp, 0.2);
     // grind
     var metal = grinding && gkind === 'rail', grit = grinding && gkind === 'ledge', jt = 0.8 + Math.random() * 0.4;
-    setT(L.m1.frequency, 1700 + speed * 190 + Math.random() * 120, 0.05);
-    setT(L.m2.frequency, 4300 + speed * 330 + Math.random() * 200, 0.05);
-    setT(L.metalG.gain, metal ? (bmx ? 0.2 : 0.3) * (0.4 + 0.6 * sp) * jt : 0, 0.04);
-    setT(L.sparkG.gain, metal ? 0.28 * (0.5 + 0.5 * sp) : 0, 0.05);
+    setT(L.m1.frequency, 900 + speed * 60, 0.1);
+    setT(L.m2.frequency, 1900 + speed * 90, 0.1);
+    setT(L.metalG.gain, metal ? (bmx ? 0.07 : 0.1) * (0.4 + 0.6 * sp) : 0, 0.08);
+    setT(L.sparkG.gain, metal ? 0.05 * (0.5 + 0.5 * sp) : 0, 0.1);
     L.sparkSrc.playbackRate.setTargetAtTime(0.8 + sp * 0.8, snow, 0.1);
-    setT(L.gritG.gain, grit ? 0.32 * (0.4 + 0.6 * sp) * jt : 0, 0.05);
-    setT(L.gritCrG.gain, grit ? 0.25 : 0, 0.05);
-    setT(L.manG.gain, s.manual && s.grounded ? 0.04 * sp : 0, 0.08);
+    setT(L.gritG.gain, grit ? 0.14 * (0.4 + 0.6 * sp) : 0, 0.1);
+    setT(L.gritCrG.gain, grit ? 0.04 : 0, 0.1);
+    setT(L.manG.gain, s.manual && s.grounded ? 0.02 * sp : 0, 0.15);
     // gente en los bordes
     if (edgeT > 0.15) { edgeT = 0; crowdTick(s, camH); }
-    setT(L.crowd[0].gain, crowdL * 0.55, 0.15);
-    setT(L.crowd[1].gain, crowdR * 0.55, 0.15);
+    setT(L.crowd[0].gain, crowdL * 0.28, 0.4);
+    setT(L.crowd[1].gain, crowdR * 0.28, 0.4);
   }
   function crowdTick(s, camH) {
     var h = camH == null ? s.heading || 0 : camH;
@@ -897,8 +805,12 @@
   /* =====================================================================
      event()
      ===================================================================== */
+  var RATE = { checker: 120, trick: 150, combo: 200, timeBonus: 200, land: 100, bail: 500, pickup: 200, letterNext: 300, checkerBonus: 300 }, lastEv = {};
   function event(ev) {
     if (!built || muted || paused || !ev || mode !== 'play' || !ctx) return;
+    var tn = performance.now(), gap = RATE[ev.type] || 0;
+    if (gap && tn - (lastEv[ev.type] || -1e9) < gap) return;
+    lastEv[ev.type] = tn;
     switch (ev.type) {
       case 'land': {
         var st = clamp(-airMinVy / 11, 0, 1); airMinVy = 0;
@@ -1008,6 +920,13 @@
       bus = BUS_ALIAS[bus] || bus;
       if (vol[bus] == null) return;
       vol[bus] = clamp(+v, 0, 1.5);
+      try { localStorage.setItem(LS_VOL, JSON.stringify(vol)); } catch (e) { /* nada */ }
+      applyVols();
+    },
+    preset: function (name) {
+      var P = name === 'normal' ? { master: 0.85, music: 0.2, sfx: 0.95, amb: 0.5, crowd: 0.6 } : DEFAULT_VOL;
+      for (var k in P) vol[k] = P[k];
+      try { localStorage.setItem(LS_VOL, JSON.stringify(vol)); } catch (e) { /* nada */ }
       applyVols();
     },
     getVolume: function (bus) { bus = BUS_ALIAS[bus] || bus; return vol[bus]; },

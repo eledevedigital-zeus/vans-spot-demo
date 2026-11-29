@@ -259,7 +259,9 @@ input { -webkit-user-select: text; user-select: text; }
 .letters { display: flex; gap: 6px; }
 .letters span { width: 30px; height: 34px; display: grid; place-items: center; border-radius: 6px; font: 400 22px var(--display); background: rgba(0, 0, 0, .5); border: 2px solid rgba(255, 255, 255, .4); color: rgba(255, 255, 255, .45); }
 .letters span.on { background: var(--red); border-color: #fff; color: #fff; animation: bump .35s ease-out; }
-.tier { width: 100%; }
+/* Barra de premios abajo al centro, sin tapar el juego */
+.tier { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 46px); width: min(420px, 44vw); z-index: 2; opacity: .92; }
+@media (pointer: coarse) { .tier { bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: min(300px, 34vw); } }
 .tier-bar { height: 12px; border-radius: 999px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .5); overflow: hidden; }
 .tier-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), #ff5563); transition: width .35s ease-out; }
 .tier-lbl { margin-top: 3px; text-align: center; font: 700 11.5px var(--body); color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .8); }
