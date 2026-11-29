@@ -111,6 +111,8 @@
   var R_MLOGO = rect(864, 32, 128, 154, 0);       // M con cuernos (logo de Maligno), crema
   var R_TATTOO = rect(864, 200, 128, 224, 0);     // manga de tatuajes (tinta sobre la piel)
   var R_DENIM = rect(768, 660, 240, 176, 3);      // denim lavado (manchas que oscurecen)
+  var R_ROSEW = rect(32, 392, 124, 140, 0), R_ROSEK = rect(164, 392, 124, 140, 0);   // letra manuscrita + rosa (tinta clara / oscura)
+  var R_BADGE = rect(32, 540, 144, 144, 0);       // escudo circular con damero y palmeras
   var R_SITE = rect(32, 340, 256, 40, 0);         // calco con el sitio (www.vans.com.ar)
   var SITE = 'www.vans.com.ar', ATLAS_G = null;
   function drawSite(g) { g.clearRect(30, 336, 262, 48); g.save(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; var fs = 30; g.font = fs + 'px ' + FONT; var mw = g.measureText(SITE).width; if (mw > 248) { fs = Math.floor(fs * 248 / mw); g.font = fs + 'px ' + FONT; } g.fillText(SITE, 160, 361); g.restore(); }
@@ -219,6 +221,31 @@
     s = 12;
     for (i = -1; i < 17; i++) for (j = -1; j < 17; j++) { g.fillStyle = ((i + j) & 1) ? '#f6f4ee' : '#141414'; g.fillRect(816 + i * s, 448 + j * s, s, s); }
     drawSite(g);
+    // estampa de espalda: letra manuscrita + rosa (dibujo propio)
+    (function () {
+      function rose(x0, y0, ink) {
+        g.save(); g.translate(x0, y0); g.strokeStyle = ink; g.fillStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = "italic 40px 'Brush Script MT','Segoe Script','Snell Roundhand',cursive"; g.fillText('Vans', 60, 24);
+        g.font = "italic 13px Georgia,'Times New Roman',serif"; g.fillText('off the wall', 62, 47);
+        g.lineWidth = 2.4; g.beginPath(); g.moveTo(62, 132); g.bezierCurveTo(54, 112, 70, 100, 62, 84); g.stroke();                      // tallo
+        var k; for (k = 0; k < 2; k++) { g.save(); g.translate(62 + (k ? 3 : -3), 112 - k * 10); g.rotate(k ? 0.9 : -0.9); g.beginPath(); g.ellipse(0, -10, 5, 11, 0, 0, TAU); g.stroke(); g.restore(); }   // hojas
+        g.lineWidth = 2.2; g.beginPath(); g.arc(62, 70, 15, 0, TAU); g.stroke();
+        for (k = 0; k < 5; k++) { var a = k * TAU / 5 + 0.4; g.beginPath(); g.arc(62 + Math.cos(a) * 6, 70 + Math.sin(a) * 6, 9, a - 1.3, a + 1.3); g.stroke(); }                             // pétalos
+        g.fillStyle = RED; g.beginPath(); g.arc(62, 70, 3.2, 0, TAU); g.fill();
+        g.restore();
+      }
+      rose(32, 392, '#f2efe8'); rose(164, 392, '#17171a');
+      // escudo: damero adentro de un círculo, aro doble y dos palmeras
+      g.save(); g.translate(32 + 72, 540 + 72);
+      g.save(); g.beginPath(); g.arc(0, 0, 58, 0, TAU); g.clip();
+      var q, w2; for (q = -5; q < 5; q++) for (w2 = -5; w2 < 5; w2++) { g.fillStyle = ((q + w2) & 1) ? '#f4f1ea' : '#141414'; g.fillRect(q * 13, w2 * 13, 13, 13); }
+      g.restore();
+      g.lineWidth = 7; g.strokeStyle = '#f4f1ea'; g.beginPath(); g.arc(0, 0, 61, 0, TAU); g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#141414'; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.stroke();
+      function palm(px, h, lean) { g.strokeStyle = '#141414'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, 50); g.quadraticCurveTo(px + lean, 50 - h * 0.5, px + lean * 1.6, 50 - h); g.stroke(); g.strokeStyle = '#f4f1ea'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(px, 50); g.quadraticCurveTo(px + lean, 50 - h * 0.5, px + lean * 1.6, 50 - h); g.stroke(); var tx = px + lean * 1.6, ty = 50 - h, f; for (f = 0; f < 6; f++) { var fa = -PI + f * PI / 5; g.strokeStyle = '#141414'; g.lineWidth = 5; g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + Math.cos(fa) * 14, ty + Math.sin(fa) * 14 - 6, tx + Math.cos(fa) * 24, ty + Math.sin(fa) * 16 + 6); g.stroke(); g.strokeStyle = '#f4f1ea'; g.lineWidth = 2; g.stroke(); } }
+      palm(-14, 70, -6); palm(16, 54, 7);
+      g.restore();
+    })();
     drawBrand(g);
   }
   function atlas() {
@@ -477,7 +504,9 @@
   var HAIRC = ['#17110e', '#2e1c12', '#4f3220', '#7a5230', '#b98a48', '#d9bd72', '#a83a1e', '#2b2b33', '#3b6f8f', '#b0368a', '#e8e2d6'];
   var HAIRS = ['short', 'buzz', 'long', 'curly', 'bun', 'afro', 'short', 'none', 'curly', 'short'];
   var HAIRS_F = ['ponytail', 'braids', 'bob', 'curly', 'long', 'long', 'ponytail', 'braids', 'curly', 'bob'];
-  var SHIRTS = ['#D3202F', '#16161a', '#f2efe8', '#1f4e8c', '#2e7d4f', '#e7b416', '#6f47ad', '#ef7d2d', '#3f9c9a', '#cfc5b2', '#e58fa6', '#8fb7dd'];
+  var SHIRTS = ['#16161a', '#f2efe8', '#16161a', '#ffffff', '#9a9fa6', '#e9e4d8', '#1d1d22', '#f2efe8', '#c9ccd1', '#16161a'];
+  // color de prenda seguro para la marca: nada de rojo ni colores saturados (el rojo queda para detalles chicos)
+  function safeGarment(hex) { var c = col(hex), h = {}; c.getHSL(h); if (h.s < 0.28) return hex; return h.l > 0.5 ? '#f2efe8' : '#16161a'; }
   var PANTS = ['#2b3a55', '#1c1c20', '#5e4c38', '#7d8591', '#3d4f3a', '#141417', '#9a8a70', '#3a4763', '#55606e'];
   var EYES = ['#3b2616', '#4a2f1a', '#2f4f3a', '#3d5f7f', '#1f1611', '#5a3d22'];
 
@@ -499,7 +528,7 @@
       skin: pick(r, SKINS), hairStyle: pick(r, f ? HAIRS_F : HAIRS), hair: pick(r, HAIRC),
       shirt: pick(r, SHIRTS), shirtStyle: r() < 0.4 ? 'hoodie' : 'tee',
       pants: pick(r, PANTS), pantsFit: r() < 0.6 ? 'baggy' : 'slim',
-      hat: hat, hatColor: pick(r, ['#111111', '#D3202F', '#f2f2f2', '#2b3a55', '#3d4f3a', '#e7b416']),
+      hat: hat, hatColor: pick(r, ['#111111', '#f2f2f2', '#111111', '#8a8f96', '#e9e4d8', '#2b3a55']),
       capBack: r() < 0.35
     };
     if (f) {
@@ -522,7 +551,8 @@
       if (c.pantsFit === 'jeans') c.pants = pick(r, ['#8fb0d4', '#a4bedb', '#7d9cc4', '#c9d6e4']);
       else if (c.pantsFit === 'wide' || fp < 0.3) { c.pantsFit = 'wide'; c.pants = pick(r, ['#b59a72', '#c8b08a', '#8a7b66', '#e3d6bd']); c.keepPants = true; }
     }
-    c.sock = pick(r, ['#f2efe8', '#f2efe8', '#16161a', '#D3202F']);
+    c.sock = pick(r, ['#f2efe8', '#f2efe8', '#16161a', '#f2efe8']);
+    c.design = pick(r, ['logo', 'rose', 'badge', 'checker', 'logo', 'rose', 'badge']);
     c.freckles = r() < 0.25;
     return c;
   }
@@ -560,13 +590,15 @@
       if (ch.cap && !ch.hatColor) c.hatColor = ch.cap;
     }
     if (outfit.top) c.shirt = outfit.top;
+    c.shirt = safeGarment(c.shirt);
     if (outfit.pants && c.pantsFit !== 'jeans' && !c.keepPants) c.pants = outfit.pants;
     if (outfit.cap) { if (c.hat === 'cap' || c.hat === 'beanie') c.hatColor = outfit.cap; }
+    if (c.hat !== 'helmet') c.hatColor = safeGarment(c.hatColor);
     if (vehicle === 'bmx') {
       // Maligno: remera negra con la M (o verde petróleo con VANS), jean oscuro, casco negro brillante
       for (k in DEF_MALIGNO) if (k !== 'skin' && k !== 'hair') c[k] = DEF_MALIGNO[k];
       if (ch && ch.skin && ch.skin !== '#b9825a') c.skin = ch.skin;
-      if (outfit.id === 'slip-on-checker' || outfit.id === 'knu-skool') { c.shirt = '#12494b'; c.logo = 'VANS'; }
+      if (outfit.id === 'slip-on-checker' || outfit.id === 'knu-skool') { c.shirt = '#ece8de'; c.logo = 'VANS'; }
     }
     if (c.pantsFit === 'jeans' && lum(c.pants) < 0.02) c.pants = '#4a4d55';
     if (c.pantsFit === 'skirt') c.pantsFit = 'shorts';
@@ -952,7 +984,7 @@
   };
   var SOLE_Y = -0.051, QA = 0.0495, QB = 0.079, QZ = -0.024, VZ = 0.064, VC = 0.127, VA = 0.0535;
   // hormas: perfil superior [z, alto sobre la suela] trazado de las fotos de producto
-  var LAST_LOW = [-0.1095, 0.05, -0.098, 0.071, -0.07, 0.066, -0.03, 0.057, 0.0, 0.06, 0.03, 0.077, 0.06, 0.069, 0.09, 0.057, 0.12, 0.045, 0.15, 0.034, 0.172, 0.024, 0.1895, 0.008];
+  var LAST_LOW = [-0.1095, 0.05, -0.098, 0.071, -0.07, 0.066, -0.03, 0.057, 0.0, 0.06, 0.03, 0.077, 0.06, 0.069, 0.09, 0.056, 0.12, 0.043, 0.15, 0.031, 0.172, 0.02, 0.1895, 0.007];
   var LAST_HI = [-0.1095, 0.12, -0.098, 0.154, -0.06, 0.162, -0.02, 0.162, 0.006, 0.152, 0.03, 0.102, 0.055, 0.075, 0.09, 0.057, 0.12, 0.045, 0.15, 0.034, 0.172, 0.024, 0.1895, 0.008];
   function subGeo(g, keep) {           // misma malla, solo las caras que pasan el filtro (centroide)
     var p = g.attributes.position, ix = g.index.array, out = [], k, a, b2, c;
@@ -1002,7 +1034,7 @@
     var lining = shade(upC, lum(upC) > 0.3 ? 0.55 : 1.9), gum = col('#b07d4b'), line = col(opts.line || (lum(upC) < 0.2 ? '#17171a' : upC));
     var laceC = col(opts.lace || '#f4f1ea'), upPbr = SUEDE;
     // ── suela: goma blanca con línea de foxing, base caramelo y waffle abajo ──
-    var l0 = SOLE_Y - 0.0105, l1 = SOLE_Y - 0.0065, ga = yb + 0.0035;
+    var l0 = SOLE_Y - 0.0105, l1 = SOLE_Y - 0.0065, ga = yb + 0.006;
     // c: 0 caramelo, 1 blanco, 2 línea
     var rings = [{ y: yb, k: 0.9, c: 0 }, { y: yb + 0.0035, k: 1.0, c: 0 }, { y: ga, k: 1.005, c: 0 }, { y: ga + e, k: 1.005, c: 1 }, { y: l0, k: 1.012, lift: 0.004, c: 1 }, { y: l0 + e, k: 1.012, lift: 0.004, c: 2 }, { y: l1, k: 1.012, lift: 0.006, c: 2 }, { y: l1 + e, k: 1.012, lift: 0.006, c: 1 }, { y: SOLE_Y + 0.004, k: 1.008, lift: 0.01, c: 1 }, { y: SOLE_Y + 0.008, k: 0.95, lift: 0.01, c: 1 }];
     if (platform) { var pm = yb + ts * 0.45; rings.splice(4, 0, { y: pm, k: 1.012, c: 1 }, { y: pm + e, k: 1.012, c: 2 }, { y: pm + 0.003, k: 1.012, c: 2 }, { y: pm + 0.003 + e, k: 1.012, c: 1 }); }
@@ -1013,16 +1045,18 @@
     var bot = new T.ShapeGeometry(sh, 1); bot.rotateX(PI / 2);
     // ShapeGeometry mira a +Z; con rotateX(90°) mira a -Y y el eje y de la forma pasa a +Z
     b.add(bot, { c: '#b07d4b', pbr: RUB, uv: R_WAFFLE, uvFn: function (v) { return [clamp(v.x / 0.11 + 0.5, 0, 1), clamp((v.z + 0.11) / 0.30, 0, 1)]; }, p: [0, yb - 0.0002, 0] });
+    // canto de la suela waffle: dientes en el borde de abajo
+    if (HI) for (i = 0; i < 46; i++) { var wa = i / 46 * TAU, wz = 0.04 - 0.15 * Math.cos(wa), wx = (Math.sin(wa) >= 0 ? 1 : -1) * soleHalf(wz) * 1.004; b.add(rbox(0.0035, 0.0045, 0.0035, 0.001, 1), { c: '#8a5f36', pbr: RUB, p: [wx, yb + 0.003, wz], r: [0, PI / 4, 0] }); }
     // taco rojo
     b.add(rbox(0.036, Math.min(0.02, ts * 0.55), 0.005, 0.0018, 1), { c: RED, pbr: RUB, uv: R_HEEL, p: [0, yb + ts * 0.56, -0.1125], r: [0, PI, 0] });
 
     // ── capellada: se arma por secciones a lo largo de una horma (perfil lateral trazado de las fotos) ──
-    var prf = sp.hi ? LAST_HI : LAST_LOW, hk = sp.puffy ? 1.1 : (slip ? 0.95 : 1), zO0 = -0.084, zO1 = sp.hi ? 0.0 : 0.016;
+    var prf = sp.hi ? LAST_HI : LAST_LOW, hk = sp.puffy ? 1.15 : (slip ? 0.95 : 1), zO0 = -0.084, zO1 = sp.hi ? 0.0 : 0.016;
     var Hh = function (z) { return Math.max(0.006, trk(z, prf)) * (z < 0.12 ? hk : lerp(hk, 1, sstep(0.12, 0.17, z))); };
     var Ww = function (z) { return Math.max(0.0015, soleHalf(clamp(z, -0.1095, 0.1895)) * 0.955); };
     var Aa = function (z) { return lerp(0.5, 0.86, sstep(-0.02, 0.17, z)); };
     var open = function (z) { return sstep(zO0 - 0.014, zO0 + 0.012, z) * sstep(zO1 + 0.014, zO1 - 0.012, z); };
-    var roll = sp.puffy ? 1.7 : (sp.hi ? 1.2 : 1);
+    var roll = sp.puffy ? 2.4 : (sp.hi ? 1.2 : 1);
     // punto de la superficie: u = alrededor (0 = costado +x abajo, 0.5 = arriba), z a lo largo
     var surf = function (u, z, o) {
       var th = PI * u, c = Math.cos(th), s = Math.sin(th), H = Hh(z), w = Ww(z), mo = open(z);
@@ -1054,8 +1088,8 @@
     var inZ = function (z0, z1) { return function (cx, cy, cz) { return cz >= z0 && cz < z1; }; };
     if (slip) {
       // damero en la pala y el talón; panel lateral negro y elásticos
-      var ckT = function (v) { return [clamp(v.x / 0.26 + 0.5, 0.02, 0.98), clamp((v.z + 0.075) / 0.27, 0.02, 0.98)]; };
-      var ckS = function (v) { return [clamp((v.z + 0.112) / 0.26, 0.02, 0.98), clamp((v.y + 0.06) / 0.26, 0.02, 0.98)]; };
+      var ckT = function (v) { return [clamp(v.x / 0.185 + 0.5, 0.02, 0.98), clamp((v.z - 0.022) / 0.185, 0.02, 0.98)]; };
+      var ckS = function (v) { return [clamp((v.z + 0.112) / 0.185, 0.02, 0.98), clamp((v.y + 0.06) / 0.185, 0.02, 0.98)]; };
       b.add(subGeo(up, inZ(0.028, 9)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckT });
       b.add(subGeo(up, inZ(-9, -0.066)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckS });
       b.add(subGeo(up, inZ(-0.066, 0.028)), { c: function (v, c) { upCol(v, c); if (!(open(v.z) > 0.3 && v.y - SOLE_Y > Hh(v.z) * 0.6)) c.set('#141416').multiplyScalar(lerp(0.72, 1, sstep(0, 0.014, v.y - SOLE_Y))); }, pbr: upPbr });
@@ -1068,7 +1102,7 @@
     var topY = function (z) { return SOLE_Y + Hh(z); };
     if (!slip) {
       // ── lengüeta (asoma por delante del cuello) con etiqueta ──
-      var tz0 = zO1 - 0.02, tz1 = 0.112, tw = sp.puffy ? 0.03 : 0.025, tpf = sp.puffy ? 0.012 : 0.004;
+      var tz0 = zO1 - 0.02, tz1 = 0.112, tw = sp.puffy ? 0.03 : 0.025, tpf = sp.puffy ? 0.017 : 0.004;
       b.add(gridSurf(6, 10, function (u, v, o) {
         var z = lerp(tz0, tz1, v), xx = (u - 0.5) * 2 * tw, back = sstep(zO1 + 0.02, tz0, z);
         o.set(xx, topY(Math.max(z, zO1 + 0.004)) + 0.0015 + tpf * (1 - xx * xx / (tw * tw)) + (sp.hi ? 0.012 : 0.02) * back - 4.5 * xx * xx, z - (sp.hi ? 0.004 : 0) * back);
@@ -1076,7 +1110,7 @@
       b.add(rbox(0.016, 0.003, 0.012, 0.0012, 1), { c: RED, pbr: FAB, p: [0, topY(zO1 + 0.006) + tpf + 0.016, zO1 - 0.008], r: [0.35, 0, 0] });
       // ── cordones con espesor, cruzados sobre la lengüeta, y ojales ──
       var LZ = sp.hi ? [0.106, 0.088, 0.07, 0.052, 0.036, 0.024, 0.014, 0.005] : (sp.puffy ? [0.104, 0.084, 0.064, 0.044, 0.026] : [0.106, 0.09, 0.074, 0.058, 0.042, 0.027]);
-      var lw = sp.puffy ? 0.0058 : 0.0042, hwL = sp.puffy ? 0.031 : 0.027, j, pz = null, py = 0;
+      var lw = sp.puffy ? 0.0066 : 0.0042, hwL = sp.puffy ? 0.031 : 0.027, j, pz = null, py = 0;
       for (j = 0; j < LZ.length; j++) {
         var lz = LZ[j], ly = topY(lz) + tpf * 0.6 + 0.003, ey = topY(lz) - 0.006 - 4.5 * hwL * hwL, cross = (j & 1) ? 1 : -1;
         tube(b, [[-hwL, ey, lz - cross * 0.004], [0, ly, lz], [hwL, ey, lz + cross * 0.004]], lw, { c: laceC, pbr: FAB }, HI ? 8 : 5, HI ? 8 : 4, false);
@@ -1093,7 +1127,7 @@
     // ── Sidestripe: banda en relieve que sigue la curva real ──
     if (sp.stripe) {
       var path = [-0.102, 0.03, -0.06, 0.026, -0.02, 0.031, 0.018, 0.04, 0.048, 0.035, 0.074, 0.02, 0.09, 0.008];
-      var sr = sp.puffy ? 0.0094 : 0.0068, flat = sp.puffy ? 0.62 : 0.34, ns = HI ? 30 : 14;
+      var sr = sp.puffy ? 0.0108 : 0.0068, flat = sp.puffy ? 0.75 : 0.34, ns = HI ? 30 : 14;
       for (i = 0; i < 2; i++) {
         sx = i ? -1 : 1;
         var pts = [], q, hh2 = sp.puffy ? 1.08 : 1;
@@ -1202,6 +1236,16 @@
       if (hoodie && v.y < hem + 0.04) c.copy(shirtD);
     }, pbr: FAB, uv: R_FABRIC });
     var band = function (y0, y1) { return bandOf(tprof, y0, y1, 6); };
+    var backPrint = function () {
+      var dsg = ch.design || 'logo';
+      if (dsg === 'rose') b.add(patch(band(0.12, 0.355), 0, 8, PI - 0.42, 0.84, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_ROSEK : R_ROSEW });
+      else if (dsg === 'badge') b.add(patch(band(0.14, 0.355), 0, 8, PI - 0.52, 1.04, tF, 0.003), { c: shirt, pbr: FAB, uv: R_BADGE });
+      else b.add(patch(band(0.215, 0.345), 0, 10, PI - 0.66, 1.32, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_VANSK : R_VANSW });
+      if (dsg === 'checker') {         // guarda de damero en el ruedo
+        var cr2 = [R_CHECK[0], R_CHECK[1], R_CHECK[2], R_CHECK[1] + (R_CHECK[3] - R_CHECK[1]) * 0.25], hb = band(hem + (hoodie ? 0.046 : 0.004), hem + (hoodie ? 0.086 : 0.044)), k9;
+        for (k9 = 0; k9 < 4; k9++) b.add(patch(hb, 0, 7, k9 * PI / 2, PI / 2, tF, 0.0026), { c: '#8c8b88', pbr: FAB, uv: cr2 });
+      }
+    };
     // cuello
     var nk = D.neck;
     if (hoodie) {
@@ -1226,16 +1270,17 @@
       if (!crop) {
         b.add(patch(band(-0.02, 0.115), 0, 10, -0.66, 1.32, function (v) { tF(v); }, 0.007), { c: shirtD, pbr: FAB, uv: R_FABRIC });      // bolsillo canguro
       }
+      backPrint();
     } else if (ch.logo === 'M') {
       b.add(patch(band(0.285, 0.335), 0, 4, 0.14, 0.2, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                                 // marca chiquita al pecho
       b.add(patch(band(0.1, 0.355), 0, 10, PI - 0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                              // M con cuernos, grande en la espalda
       b.add(patch(band(0.045, 0.082), 0, 6, PI - 0.3, 0.6, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
     } else if (ch.logo === 'VANS') {
-      b.add(patch(band(0.215, 0.335), 0, 8, -0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_VANSW });
+      b.add(patch(band(0.215, 0.335), 0, 8, -0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_VANSK : R_VANSW });
       b.add(patch(band(0.1, 0.355), 0, 10, PI - 0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });
     } else {
       b.add(patch(band(0.275, 0.335), 0, 5, 0.12, 0.42, tF, 0.0028), { c: shirt, pbr: FAB, uv: redShirt || !lightShirt ? R_VANSW : R_VANSK });   // logo chico al pecho
-      if (ch.backPrint !== false) b.add(patch(band(0.18, 0.34), 0, 8, PI - 0.55, 1.1, tF, 0.0028), { c: shirt, pbr: FAB, uv: redShirt ? R_VANSW : (lightShirt ? R_VANSR : R_VANSW) });
+      if (ch.backPrint !== false) backPrint();
     }
     if (ch.chain) {       // cadenita dorada
       var gold = { c: '#e2b64e', pbr: [0.28, 0.55] }, cy = D.neckY;
@@ -1277,7 +1322,7 @@
         b.add(limb(L, [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]], 18, function (v, t, a) {
           folds(v, t, a, baggy || wide || jogger ? 0.04 : 0.018, sstep(0.6, 0.95, t) + sstep(0.22, 0.02, t) * 0.6, 30);
           if (v.z > 0) v.z += 0.006 * gauss((t - 0.96) * (t - 0.96) / 0.012);
-        }, true, 0.5), { c: pants, pbr: FAB, uv: PUV });
+        }, true, 0.5), { c: jeans ? function (v, c) { c.copy(pants); var t = v.y / L, f = (v.z > 0 ? 1 : 0.35) * (0.3 * gauss((t - 0.45) * (t - 0.45) / 0.05) + 0.34 * gauss((t - 0.97) * (t - 0.97) / 0.01)); c.lerp(_c2.setRGB(0.82, 0.86, 0.9), clamp(f, 0, 0.4)); } : pants, pbr: FAB, uv: PUV });
         if (jeans || jogger) for (var sI2 = -1; sI2 <= 1; sI2 += 2) tube(b, [[sI2 * (rH + 0.002), 0.02, 0], [sI2 * (lerp(rH, rK, 0.42) + 0.003), L * 0.45, 0], [sI2 * (rK + 0.002), L, 0]], 0.0026, { c: seamC, pbr: FAB }, 4, 6, false);
       }
       var th = b.mesh('thigh'); hips.add(th); H.thigh.push(th);

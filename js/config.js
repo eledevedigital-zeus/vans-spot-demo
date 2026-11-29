@@ -48,13 +48,13 @@
       id: 'old-skool', shoe: 'old-skool',
       name: { es: 'Old Skool', en: 'Old Skool' },
       shoeColors: { upper: '#111111', accent: '#ffffff', sole: '#f4f1ea' },
-      clothes: { top: '#d3202f', pants: '#1b1b1f', cap: '#111111' }
+      clothes: { top: '#121214', pants: '#1b1b1f', cap: '#111111' }
     },
     {
       id: 'slip-on-checker', shoe: 'slip-on-checker',
       name: { es: 'Slip-On Checkerboard', en: 'Slip-On Checkerboard' },
       shoeColors: { upper: '#111111', accent: '#ffffff', sole: '#f4f1ea' },
-      clothes: { top: '#f2f2f2', pants: '#2b3a55', cap: '#d3202f' }
+      clothes: { top: '#f2f2f2', pants: '#2b3a55', cap: '#121214' }
     },
     {
       id: 'knu-skool', shoe: 'knu-skool',
@@ -131,7 +131,7 @@
   var characters = {
     maligno: {
       id: 'maligno', name: 'Maligno', vehicle: 'bmx',
-      skin: '#b9825a', hair: '#141414', top: '#d3202f', pants: '#17171a', cap: '#0d0d0d'
+      skin: '#b9825a', hair: '#141414', top: '#121214', pants: '#17171a', cap: '#0d0d0d'
     }
   };
 
