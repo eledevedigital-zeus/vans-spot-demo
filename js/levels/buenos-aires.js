@@ -8,7 +8,7 @@ window.VS_LEVELS['buenos-aires'] = {
   name: { es: 'Buenos Aires · Obelisco', en: 'Buenos Aires · Obelisk' },
   theme: { sky: ['#f6c79a', '#5fa8d3'], fog: '#e8cdb0', sun: '#ffd9a8', time: 'sunset' },
   spawn: { x: 0, z: -60, heading: 0 },
-  session: { seconds: 120 },
+  session: { seconds: 90 },
 
   playArea: [
     { x1: -47, z1: -105, x2: 47, z2: 105 },   // 9 de Julio (calzadas + plazoletas + veredas)

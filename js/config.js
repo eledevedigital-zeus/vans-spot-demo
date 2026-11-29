@@ -161,9 +161,9 @@
   /* Beneficios por país (de menor a mayor). El servidor puede pisarlos con VS_API.config(country). */
   function defaultBenefits() {
     return [
-      { level: 1, points: 2500, name: { es: 'Envío gratis', en: 'Free shipping' }, desc: { es: 'Envío gratis en tu compra.', en: 'Free shipping on your order.' } },
-      { level: 2, points: 5000, name: { es: '5% OFF pagando con transferencia', en: '5% OFF paying by bank transfer' }, desc: { es: 'Descuento en tu compra si pagás con transferencia.', en: 'Discount on your order when you pay by bank transfer.' } },
-      { level: 3, points: 8000, name: { es: '10% OFF en toda la compra', en: '10% OFF your whole purchase' }, desc: { es: 'Descuento en todo tu carrito.', en: 'Discount on your whole cart.' } }
+      { level: 1, points: 2000, name: { es: 'Envío gratis', en: 'Free shipping' }, desc: { es: 'Envío gratis en tu compra.', en: 'Free shipping on your order.' } },
+      { level: 2, points: 4000, name: { es: '5% OFF pagando con transferencia', en: '5% OFF paying by bank transfer' }, desc: { es: 'Descuento en tu compra si pagás con transferencia.', en: 'Discount on your order when you pay by bank transfer.' } },
+      { level: 3, points: 6000, name: { es: '10% OFF en toda la compra', en: '10% OFF your whole purchase' }, desc: { es: 'Descuento en todo tu carrito.', en: 'Discount on your whole cart.' } }
     ];
   }
   var benefitsByCountry = {};

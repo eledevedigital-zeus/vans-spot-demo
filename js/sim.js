@@ -81,7 +81,7 @@
     checkerRadius: 0.9, checkerPoints: 10, checkerBonusEvery: 25, checkerBonus: 250, checkerCenter: 0.9,
     letterPoints: 250,
     // misión
-    missionCap: 180, comboTimeMax: 3, comboTimeDiv: 400, checkersPerSecond: 10, completeBonus: 1500, timeBonusPerSec: 15, pickupRadius: 1.8, pickupVTol: 1.4, pickupCenter: 0.9
+    missionCap: 90, comboTimeMax: 3, comboTimeDiv: 400, checkersPerSecond: 10, completeBonus: 1500, timeBonusPerSec: 30, pickupRadius: 1.8, pickupVTol: 1.4, pickupCenter: 0.9
   };
 
   /* ---------- utilidades ---------- */
@@ -177,7 +177,7 @@
       x: sp.x, y: 0, z: sp.z, heading: sp.heading || 0, speed: 0, vy: 0, pitch: 0, lean: 0,
       grounded: true, surface: 'asphalt', grinding: null, manual: false, trick: null, spin: 0, bail: 0,
       score: 0, combo: { count: 0, multiplier: 1, pending: 0, window: 0 },
-      timeLeft: 180, done: false,
+      timeLeft: 90, done: false,
       mission: { next: 'V', elapsed: 0, bonusTime: 0, time: 0, completed: false },
       trickHint: 'kickflip', trickHints: { t1: 'Kickflip', t2: 'Heelflip', t3: 'Pop Shove-it' }, grabbing: false,
       stats: { tricks: 0, bails: 0, maxCombo: 0, landings: 0 },

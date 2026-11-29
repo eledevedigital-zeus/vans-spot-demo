@@ -65,6 +65,14 @@
   function mixc(a, b, t) { return col(a).lerp(col(b), t); }
   // las telas muy oscuras se aclaran apenas para que los pliegues y el volumen se lean
   function cloth(hex) { var c = col(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; if (l < 0.03) c.lerp(_c2.setRGB(0.036, 0.036, 0.042), 1 - l / 0.03); return c; }
+  // color natural para barba y cejas: nada de azul/rosa, ni colorado sobre piel oscura
+  function naturalHair(hc, skin) {
+    var h = {}, c = col(hc), sl = lum(skin); c.getHSL(h);
+    if ((h.h > 0.2 && h.s > 0.3) || (h.h < 0.09 && h.s > 0.45 && sl < 0.4) || (sl < 0.2 && h.l > 0.45)) c.set('#1c1410');
+    if (lum(c) > sl * 0.55) c.multiplyScalar(clamp(sl * 0.55 / Math.max(1e-3, lum(c)), 0.25, 1));
+    if (sl < 0.16) c.set('#0e0b09');
+    return c;
+  }
   function lum(hex) { var c = col(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
 
   /* ───────────────────────── atlas de texturas (un solo canvas) ───────────────────────── */
@@ -671,9 +679,9 @@
   function buildHead(ch, dim) {
     var b = new Builder(), fem = ch.gender === 'female', skin = col(ch.skin), hc = col(ch.hair || '#2b1d14'), hat = ch.hat || 'none';
     var hs = ch.hairStyle || 'short', sway = [], i, sx;
-    var skL = clamp(lum(skin) * 2.2, 0.35, 1), blush = mixc(skin, '#e2686a', (fem ? 0.2 : 0.13) * skL), stub = mixc(skin, hc, 0.6), beard = ch.beard || 0;
+    var skL = clamp(lum(skin) * 2.2, 0.35, 1), blush = mixc(skin, '#e2686a', (fem ? 0.2 : 0.13) * skL), facC = naturalHair(hc, skin), stub = mixc(skin, facC, 0.55), beard = ch.beard || 0;
     var lipC = mixc(skin, fem ? '#c24a5e' : '#a8584f', fem ? 0.58 : 0.3), dark = mixc(skin, '#3a1c18', 0.62);
-    var browC = hs === 'none' ? shade(skin, 0.45) : shade(hc, lum(hc) > 0.4 ? 0.55 : 0.85);
+    var browC = hs === 'none' ? shade(skin, 0.45) : (lum(hc) > 0.35 && lum(skin) > 0.3 ? shade(naturalHair(hc, skin), 1.0) : naturalHair(hc, skin));
     // cráneo + cara esculpidos, con rubor y sombra de barba por vértice
     b.add(sculpt(sph(1, 36, 28), function (v) { headPoint(v.x, v.y, v.z, fem, v, 1); }), {
       pbr: SKIN, c: function (v, c) {
@@ -729,16 +737,16 @@
       }
       for (i = 0; i < bix.length; i += 3) if (Math.max(BM[bix[i]], BM[bix[i + 1]], BM[bix[i + 2]]) > 0.02) bkeep.push(bix[i], bix[i + 1], bix[i + 2]);
       bg.setIndex(bkeep);
-      var bcol = mixc(hc, skin, 0.14); b.add(smooth(bg), { c: function (v, c, u) { c.copy(skin).lerp(bcol, sstep(0.0, 0.55, u)); }, pbr: [0.8, 0] });
+      var bcol = facC; b.add(smooth(bg), { c: function (v, c, u) { var gk = sstep(0.04, 0.7, u); c.copy(skin).multiplyScalar(1 - 0.3 * gk).lerp(bcol, gk * gk); }, pbr: [0.8, 0], uv: R_FABRIC, uvFn: function (v) { return [clamp(v.x / 0.3 + 0.5, 0.02, 0.98), clamp((v.y - 0.02) / 0.2, 0.02, 0.98)]; } });
     }
     if (fac === 'beard' || fac === 'goatee' || fac === 'moustache') {
-      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [facePt(sx * 0.02, -0.31, fem, 1.035), facePt(sx * 0.15, -0.325, fem, 1.03), facePt(sx * 0.27, fac === 'moustache' ? -0.37 : -0.4, fem, 1.02), facePt(sx * (fac === 'moustache' ? 0.34 : 0.31), fac === 'moustache' ? -0.4 : -0.56, fem, 1.012)], function (t) { return 0.0048 * (1 - 0.4 * t); }, { c: mixc(hc, skin, 0.1), pbr: [0.8, 0] }, 6, 8); }
+      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [facePt(sx * 0.02, -0.31, fem, 1.035), facePt(sx * 0.15, -0.325, fem, 1.03), facePt(sx * 0.27, fac === 'moustache' ? -0.37 : -0.4, fem, 1.02), facePt(sx * (fac === 'moustache' ? 0.34 : 0.31), fac === 'moustache' ? -0.4 : -0.56, fem, 1.012)], function (t) { return 0.0048 * (1 - 0.4 * t); }, { c: facC, pbr: [0.8, 0] }, 6, 8); }
     }
     var hasHair = hs !== 'none';
     var hairC = function (v, c) { c.copy(hc); var f = 0.82 + 0.3 * sstep(HCY - 0.1, HCY + 0.16, v.y); c.multiplyScalar(f); };
     if (hasHair && hat !== 'helmet') {
       var covered = hat !== 'none';
-      b.add(hairShell(ch, fem, hat), { c: hs === 'buzz' ? function (v, c) { c.copy(hc).lerp(skin, 0.3); } : hairC, pbr: HAIR });
+      b.add(hairShell(ch, fem, hat), { c: hs === 'buzz' ? function (v, c) { c.copy(hc).lerp(skin, 0.3); } : hairC, pbr: HAIR, uv: R_FABRIC, uvFn: function (v) { return [clamp(Math.atan2(v.x, v.z) / TAU + 0.5, 0.02, 0.98), clamp((v.y + 0.12) / 0.5, 0.02, 0.98)]; } });
       if (!covered && (hs === 'short' || hs === 'bob' || hs === 'long')) {
         var nl = hs === 'short' ? 5 : 6, li;
         for (li = 0; li < nl; li++) {
@@ -1803,7 +1811,7 @@
       // despegue / aterrizaje
       if (d.air && !S.prevAir && S.init) {
         S.airT = 0; S.takeY = st.y || 0; S.takeVy = d.vy;
-        S.pop = (!S.prevGrind && d.vy > 4.2 && Math.abs(S.prevPitch) < 0.1 && !d.bail) ? 1 : 0;
+        S.pop = d.bail ? 0 : (S.prevGrind ? (d.vy > 1.5 ? 2 : 0) : (d.vy > 4.2 && Math.abs(S.prevPitch) < 0.1 ? 1 : 0));
       }
       if (d.air) { S.airT += dt; S.lastAirVy = d.vy; }
       if (S.prevAir && !d.air && !d.bail) { S.sqv += clamp(-S.lastAirVy / 6.5, 0.15, 1.15) * 8.5; S.landT = 0.75; if (S.airT > 0.3 && !d.grind) S.grinT = 1.2; }
@@ -1819,7 +1827,7 @@
       var h = Math.max(0, (st.y || 0) - S.groundY);
       d.tLand = d.air ? (d.vy + Math.sqrt(d.vy * d.vy + 2 * GRAV * h)) / GRAV : 0;
       // retraso visual del despegue: el cuerpo se agacha y recién después sube (anticipación)
-      if (d.air && S.pop && !d.bail) S.lagY = Math.max(0, (st.y || 0) - S.takeY) * (1 - sstep(0.035, 0.2, S.airT));
+      if (d.air && S.pop === 1 && !d.bail) S.lagY = Math.max(0, (st.y || 0) - S.takeY) * (1 - sstep(0.035, 0.2, S.airT));
       else S.lagY = S.lagY > 0.002 ? damp(S.lagY, 0, 28, dt) : 0;
       // caída: fijar variante, dirección y distancia de la rodada al empezar
       if (d.bail > 0 && S.bailPrev <= 0) {
@@ -1880,22 +1888,26 @@
       } else if (d.air) {
         // postura de aire según la fase: recogido arriba, piernas buscan el piso al caer
         var land = sstep(0.3, 0.07, d.tLand) * (d.vy < 0 ? 1 : 0), rise = clamp(d.vy / 7, 0, 1);
-        t.drop = lerp(0.36, 0.13, land); t.pitch = 0.14 + 0.12 * (1 - land);
+        t.drop = lerp(0.38, 0.12, land); t.pitch = 0.14 + 0.12 * (1 - land) + 0.06 * land;
         t.lx = 0.32; t.ly = -0.1 - 0.14 * land + 0.08 * rise; t.lz = 0.2; t.rx = 0.36; t.ry = -0.2 - 0.12 * land + 0.06 * rise; t.rz = -0.06;
         t.headP = 0.22; t.curlL = t.curlR = 0.1;
         t.ffp = t.bfp = 0;
         if (S.pop && a < 0.55 && !kd) {
           // ollie: chasquido de tail, el pie de adelante raspa hasta la nose y nivela
-          t.bpitch = trk(a, [0, -0.12, 0.05, -0.56, 0.13, -0.5, 0.23, -0.12, 0.31, 0.09, 0.42, 0.02, 0.55, 0]);
-          bt.tail = 1 - sstep(0.1, 0.24, a);
-          t.ffz = trk(a, [0, -0.06, 0.05, -0.05, 0.2, 0.17, 0.34, 0.12, 0.55, 0]);
-          t.bfz = trk(a, [0, -0.09, 0.09, -0.11, 0.26, -0.03, 0.4, 0]);
-          t.ffp = -0.35 * bump(a, 0.03, 0.26);
-          t.drop = trk(a, [0, 0.27, 0.045, 0.32, 0.12, 0.1, 0.2, 0.22, 0.32, 0.37, 0.55, 0.36]);
-          t.pitch = trk(a, [0, 0.3, 0.06, 0.34, 0.14, 0.08, 0.3, 0.2, 0.55, 0.22]);
-          t.hz = trk(a, [0, -0.05, 0.07, -0.07, 0.2, 0.03, 0.4, 0]);
-          var up = trk(a, [0, 0, 0.05, -0.12, 0.2, 1, 0.4, 0.8, 0.55, 0.7]);
-          t.lx = 0.22 + 0.1 * up; t.ly = -0.4 + 0.36 * up; t.lz = 0.1 + 0.12 * up; t.rx = 0.26 + 0.1 * up; t.ry = -0.4 + 0.22 * up; t.rz = -0.06 * up;
+          var pk = S.pop === 2 ? 0.55 : 1;                      // saliendo de un grind: mismo gesto, más corto y sin apoyo en el piso
+          t.bpitch = pk * trk(a, [0, -0.1, 0.04, -0.64, 0.11, -0.58, 0.19, -0.22, 0.27, 0.11, 0.36, 0.03, 0.55, 0]);
+          bt.tail = S.pop === 1 ? 1 - sstep(0.09, 0.22, a) : 0;
+          t.ffz = pk * trk(a, [0, -0.07, 0.04, -0.06, 0.12, 0.06, 0.2, 0.19, 0.3, 0.14, 0.42, 0.04, 0.55, 0]);
+          t.bfz = pk * trk(a, [0, -0.09, 0.08, -0.12, 0.2, -0.06, 0.32, -0.01, 0.42, 0]);
+          t.ffp = -0.42 * pk * bump(a, 0.03, 0.24); t.ffx = -0.03 * pk * bump(a, 0.05, 0.25); t.bfp = 0.3 * pk * bump(a, 0.0, 0.12);
+          t.ffy = 0.03 * bump(a, 0.12, 0.3); t.bfy = 0.05 * bump(a, 0.1, 0.34);
+          t.drop = trk(a, [0, 0.3, 0.04, 0.35, 0.11, 0.07, 0.18, 0.2, 0.28, 0.4, 0.42, 0.42, 0.55, 0.38]);
+          t.pitch = trk(a, [0, 0.32, 0.05, 0.38, 0.12, 0.04, 0.22, 0.14, 0.32, 0.26, 0.55, 0.24]);
+          t.hz = trk(a, [0, -0.06, 0.06, -0.09, 0.14, -0.03, 0.24, 0.05, 0.4, 0.01, 0.55, 0]);
+          t.twist = 0.42 + 0.14 * bump(a, 0.02, 0.3); t.hipRoll = -0.05 * bump(a, 0.02, 0.2);
+          var up = trk(a, [0, -0.1, 0.045, -0.3, 0.13, 0.55, 0.22, 1.05, 0.34, 0.9, 0.55, 0.7]);     // brazos: bajan para tomar envión y suben
+          t.lx = 0.22 + 0.12 * up; t.ly = -0.38 + 0.36 * up; t.lz = 0.1 + 0.14 * up; t.rx = 0.26 + 0.1 * up; t.ry = -0.38 + 0.24 * up; t.rz = -0.02 - 0.08 * up;
+          t.headP = 0.3;
         }
         var catchK = bump(tt, 0.74, 0.92);                       // los pies atrapan la tabla
         if (kd === 'kickflip' || kd === 'heelflip' || kd === 'flip' || kd === 'varial' || kd === 'treflip') {
@@ -2025,10 +2037,12 @@
         t.bpitch = clamp(d.vy * 0.022, -0.16, 0.2) * (kd ? 0.3 : 1);
         if (S.pop && a < 0.6 && !kd) {
           // bunny hop: precarga, tira del manubrio (rueda delantera arriba), empuja y recoge las piernas
-          t.bpitch = trk(a, [0, 0, 0.06, 0.3, 0.15, 0.52, 0.26, 0.2, 0.36, -0.12, 0.48, -0.05, 0.6, 0.02]);
-          t.hy = trk(a, [0, 0.82, 0.05, 0.8, 0.14, 1.08, 0.24, 1.02, 0.36, 0.9, 0.6, 0.9]);
-          t.hz = trk(a, [0, -0.1, 0.05, -0.08, 0.15, -0.42, 0.26, -0.36, 0.38, -0.2, 0.6, -0.26]);
-          t.pitch = trk(a, [0, 0.8, 0.06, 0.82, 0.16, 0.3, 0.3, 0.5, 0.6, 0.52]);
+          var pb = S.pop === 2 ? 0.5 : 1;
+          t.bpitch = pb * trk(a, [0, -0.03, 0.045, 0.18, 0.13, 0.5, 0.22, 0.34, 0.31, -0.02, 0.39, -0.16, 0.5, -0.06, 0.6, 0.02]);
+          t.hy = trk(a, [0, 0.8, 0.045, 0.76, 0.13, 1.14, 0.22, 1.1, 0.33, 0.88, 0.46, 0.86, 0.6, 0.9]);
+          t.hz = trk(a, [0, -0.06, 0.045, -0.02, 0.13, -0.4, 0.22, -0.36, 0.33, -0.16, 0.46, -0.22, 0.6, -0.26]);
+          t.pitch = trk(a, [0, 0.82, 0.05, 0.9, 0.14, 0.34, 0.24, 0.44, 0.34, 0.66, 0.6, 0.52]);
+          t.headP = 0.1 + 0.25 * bump(a, 0.2, 0.5); t.twist = 0.06 * bump(a, 0.1, 0.4);
         }
         if (kd === 'barspin') {
           var e = eio((tt - 0.04) / 0.76), thr = d.dir > 0 ? 1 : 0;
@@ -2093,8 +2107,9 @@
         // manual: la bici se para sobre la rueda trasera, el cuerpo cuelga atrás y corrige el equilibrio
         if (mw > 0.001) {
           var wm = wob(tm * 2.1, S.seedB);
-          t.bpitch = (0.6 + 0.07 * wm) * mw;
-          t.hy = lerp(t.hy, 0.88 - 0.03 * wm, mw); t.hz = lerp(t.hz, -0.74 + 0.05 * wm, mw); t.pitch = lerp(t.pitch, -0.12 - 0.08 * wm, mw);
+          var mB = sstep(0.0, 0.55, mw), mL = sstep(0.25, 1, mw);
+          t.bpitch = (0.6 + 0.07 * wm) * mL;
+          t.hy = lerp(t.hy, 0.88 - 0.03 * wm - 0.06 * (mB - mL), mB); t.hz = lerp(t.hz, -0.74 + 0.05 * wm, mB); t.pitch = lerp(t.pitch, -0.12 - 0.08 * wm, mL);
           t.headP += 0.2 * mw;
         }
         t.hy -= 0.2 * d.crouch;
