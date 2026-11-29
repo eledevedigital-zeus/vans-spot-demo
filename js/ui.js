@@ -1,0 +1,1305 @@
+/* VS_UI — pantallas, formulario, HUD, controles táctiles y popups de Vans Spot */
+(function () {
+  'use strict';
+
+  var C = window.VS_CONFIG, I = window.VS_I18N, L = window.VS_Leads;
+  var ui = null, cbs = {}, cur = '', initialized = false;
+  var MENUS = ['lang', 'lead', 'country', 'city', 'rider', 'brief', 'pause', 'end'];
+  var secs = {};
+  var isTouch = false;
+  var copyTimer = null;
+
+  var S = {
+    lang: 'es',
+    lead: null,
+    editing: false,
+    form: { name: '', email: '', age: '', consent: false, optin: false },
+    countryId: null,
+    cityId: null,
+    vehicle: 'skate',
+    outfitId: C.outfits[0].id,
+    seed: 0,
+    levelId: null,
+    runId: null,
+    runPromise: null,
+    simHints: false,
+    gender: 'male',
+    character: null,
+    tilt: false,
+    tiltMsg: '',
+    end: null,
+    lastScore: 0
+  };
+
+  /* ---------- utilidades ---------- */
+  function t(key, vars) { return I.get(S.lang, key, vars); }
+  function h(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function loc(obj) { return obj && typeof obj === 'object' ? (obj[S.lang] || obj.es || '') : (obj || ''); }
+  function $(sel, root) { return (root || ui).querySelector(sel); }
+  function safe(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function fmt(n) { return Math.round(n).toLocaleString(S.lang === 'es' ? 'es-AR' : 'en-US'); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function storedLang() {
+    var l = safe(function () { return window.localStorage.getItem('vansspot.lang'); });
+    if (l === 'es' || l === 'en') return l;
+    var n = (navigator.language || 'es').toLowerCase();
+    return n.indexOf('es') === 0 ? 'es' : (n.indexOf('en') === 0 ? 'en' : (C.defaultLang || 'es'));
+  }
+  function setLang(l) {
+    if (l !== 'es' && l !== 'en') return;
+    S.lang = l;
+    I.lang = l;
+    document.documentElement.lang = l;
+    safe(function () { window.localStorage.setItem('vansspot.lang', l); });
+  }
+
+  /* ---------- rider aleatorio (respaldo si VS_Riders no existe) ---------- */
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var x = a;
+      x = Math.imul(x ^ (x >>> 15), x | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function fallbackSkater(seed, gender) {
+    var r = rng(seed);
+    var pick = function (a) { return a[Math.floor(r() * a.length)]; };
+    return {
+      id: 'skater-' + gender + '-' + seed, name: 'Skater', vehicle: 'skate', seed: seed, gender: gender,
+      skin: pick(['#f1c8a5', '#e0a982', '#c68642', '#a06a45', '#7a4b2e', '#5a3622']),
+      hair: pick(['#141414', '#3b2314', '#7a4a1e', '#c9a227', '#8a1c1c']), hairLong: gender === 'female',
+      top: pick(['#d3202f', '#f2f2f2', '#1a1a1a', '#2b5db3', '#e0a21b', '#2f8f5b']),
+      pants: pick(['#1b1b1f', '#2b3a55', '#5b6b4a', '#6b5a49', '#3a3a3a']),
+      cap: pick(['#111111', '#f2f2f2', '#d3202f', null])
+    };
+  }
+  function ensureChar() {
+    if (S.vehicle === 'bmx') return C.characters.maligno;
+    if (!S.character) {
+      var ch = null;
+      if (window.VS_Riders && typeof window.VS_Riders.randomSkater === 'function') {
+        ch = safe(function () { return window.VS_Riders.randomSkater(S.seed, { gender: S.gender }); });
+      }
+      S.character = ch || fallbackSkater(S.seed, S.gender);
+      S.character.gender = S.gender;
+    }
+    return S.character;
+  }
+  function setGender(g) {
+    S.gender = g === 'female' ? 'female' : 'male';
+    safe(function () { window.localStorage.setItem('vansspot.gender', S.gender); });
+    S.character = null;
+  }
+  function newSeed() { S.seed = Math.floor(Math.random() * 4294967295) + 1; S.character = null; }
+
+  function selection() {
+    var city = C.findCity(S.cityId);
+    S.levelId = city ? city.levelId : null;
+    return {
+      lang: S.lang,
+      lead: S.lead,
+      countryId: S.countryId,
+      cityId: S.cityId,
+      levelId: city ? city.levelId : null,
+      vehicle: S.vehicle,
+      outfitId: S.outfitId,
+      character: ensureChar()
+    };
+  }
+
+  /* ---------- beneficios y carrera (VS_API) ---------- */
+  function benefitName(b) {
+    if (!b) return '';
+    if (typeof b === 'string') return b;
+    if (b.name) return typeof b.name === 'string' ? b.name : loc(b.name);
+    if (b.es || b.en) return loc(b);
+    return '';
+  }
+  function benefitDesc(b) { return b && b.desc ? (typeof b.desc === 'string' ? b.desc : loc(b.desc)) : ''; }
+  function benefitByLevel(l) {
+    for (var i = 0; i < C.couponTiers.length; i++) if (C.couponTiers[i].level === l) return C.couponTiers[i];
+    return null;
+  }
+  function benefitByPoints(p) {
+    for (var i = 0; i < C.couponTiers.length; i++) if (C.couponTiers[i].points === p) return C.couponTiers[i];
+    return null;
+  }
+  function normBenefits(cfg) {
+    var arr = cfg && (cfg.benefits || cfg.tiers || cfg.levels);
+    if (!arr || !arr.length) return null;
+    return arr.map(function (it, i) {
+      var nm = it.name, ds = it.desc || it.description;
+      if (!nm || typeof nm === 'string') nm = { es: it.name_es || nm || '', en: it.name_en || nm || it.name_es || '' };
+      if (!ds || typeof ds === 'string') ds = { es: it.desc_es || ds || '', en: it.desc_en || ds || it.desc_es || '' };
+      return { level: it.level || it.tier || i + 1, points: it.points || it.pts || 0, name: nm, desc: ds, url: it.url || it.link || '' };
+    }).filter(function (b) { return b.points > 0; });
+  }
+  function applyCountry(id) {
+    C.useCountry(id || 'ar');
+    cache = {};
+    var API = window.VS_API;
+    if (!API || typeof API.config !== 'function') return;
+    try {
+      Promise.resolve(API.config(id || 'ar')).then(function (cfg) {
+        var list = normBenefits(cfg);
+        if (list && list.length) { C.setBenefits(id || 'ar', list, { site: cfg.site }); cache = {}; }
+        if (cur === 'end' || cur === 'rider') render(cur);
+      }, function () { /* modo demo */ });
+    } catch (e) { /* nada */ }
+  }
+  function startRun() {
+    var API = window.VS_API;
+    S.runId = null;
+    if (API && typeof API.runStart === 'function') {
+      S.runPromise = Promise.resolve(API.runStart({ email: S.lead && S.lead.email, country: S.countryId, levelId: S.levelId, vehicle: S.vehicle }))
+        .then(function (r) { S.runId = (r && r.runId) || null; return r; }, function () { return null; });
+    } else S.runPromise = Promise.resolve(null);
+  }
+
+  /* ---------- iconos y dibujos ---------- */
+  var ICONS = {
+    obelisk: '<path d="M20 42 22.5 12 24 5 25.5 12 28 42Z"/><path d="M15 42h18M17 38h14"/>',
+    monument: '<path d="M18 42V16h12v26M14 42h20M20 16l4-9 4 9M24 7V3"/><path d="M18 24h12"/>',
+    cabildo: '<path d="M6 42V26h36v16M6 26 24 18 42 26M20 18v-8h8v8M24 10V5M19 42v-8a5 5 0 0 1 10 0v8"/>',
+    palace: '<path d="M16 42V20h16v22M19 20l5-9 5 9M24 11V4M12 42h24M20 28h8M20 35h8"/>',
+    fingers: '<path d="M11 40V27M18 40V15M25 40V9M32 40V15M39 40V28" stroke-width="5" stroke-linecap="round"/><path d="M6 43h36"/>',
+    lighthouse: '<path d="M19 42l2-24h6l2 24M20 18h8l-1-6h-6zM21.5 12V7h5v5M13 42h22M24 7V3M17 8l-5-2M31 8l5-2"/>',
+    angel: '<path d="M20 42V20h8v22M15 42h18M24 20V13M24 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6M13 11l7 4M35 11l-7 4"/>',
+    cathedral: '<path d="M7 42V27h34v15M7 27l7-9h20l7 9M16 18V7M32 18V7M13 42h22M20 42v-7h8v7"/>',
+    mountain: '<path d="M4 42 14 20l5 7 6-14 5 11 14 18Z"/>',
+    bridge: '<path d="M9 42V10h4v32M35 42V10h4v32M11 10Q24 32 37 10M3 37Q7 26 11 14M37 14Q41 26 45 37M3 42h42"/>',
+    skatepark: '<path d="M6 14v8a18 16 0 0 0 36 0v-8M3 14h10M35 14h10M14 41h20"/>',
+    gate: '<path d="M10 42V6h4v36M34 42V6h4v36M12 6Q24 34 36 6M2 36Q8 30 12 26M36 26Q40 30 46 36M10 16h4M34 16h4M10 26h4M34 26h4M2 42h44"/>'
+  };
+  function icon(name) {
+    return '<svg class="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.obelisk) + '</svg>';
+  }
+
+  function shoeSvg(o, plat) {
+    var c = o.shoeColors, id = 'chk-' + o.id, hi = o.shoe === 'sk8-hi';
+    var upperPath = hi
+      ? 'M10 48V8Q10 4 16 4H40L43 25Q52 31 62 33Q86 36 106 40Q116 42 116 48Z'
+      : 'M10 48V22Q10 18 16 18H38Q44 27 56 31Q80 36 106 40Q116 42 116 48Z';
+    var fill = o.shoe === 'slip-on-checker' ? 'url(#' + id + ')' : c.upper;
+    var defs = o.shoe === 'slip-on-checker'
+      ? '<defs><pattern id="' + id + '" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fff"/><rect width="6" height="6" fill="#111"/><rect x="6" y="6" width="6" height="6" fill="#111"/></pattern></defs>'
+      : '';
+    var detail = '';
+    if (o.shoe === 'old-skool') detail = '<path d="M20 42Q52 22 92 36" stroke="' + c.accent + '" stroke-width="5" fill="none" stroke-linecap="round"/>';
+    if (o.shoe === 'knu-skool') detail = '<path d="M16 42Q50 20 98 38" stroke="' + c.accent + '" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M38 18Q44 12 54 16" stroke="#333" stroke-width="5" fill="none" stroke-linecap="round"/>';
+    if (o.shoe === 'sk8-hi') detail = '<path d="M20 42Q52 26 94 37" stroke="' + c.accent + '" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M12 14H40" stroke="' + c.accent + '" stroke-width="3"/>';
+    var laces = '<path d="M46 29l6-5M54 32l6-5M62 34l6-5" stroke="#8a8a8a" stroke-width="2.4" stroke-linecap="round"/>';
+    var sole = plat
+      ? '<path d="M6 46H118Q122 46 122 54V60Q122 66 116 66H12Q6 66 6 60Z" fill="' + c.sole + '" stroke="#000" stroke-width="2"/><path d="M8 56H120" stroke="#cfc8b8" stroke-width="2"/>'
+      : '<path d="M6 46H118Q122 46 122 52V54Q122 58 118 58H10Q6 58 6 54Z" fill="' + c.sole + '" stroke="#000" stroke-width="2"/><path d="M8 53H120" stroke="#cfc8b8" stroke-width="2"/>';
+    return '<svg class="shoe" viewBox="0 0 124 ' + (plat ? 70 : 62) + '" aria-hidden="true">' + defs +
+      '<path d="' + upperPath + '" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/>' + detail + laces +
+      sole + '</svg>';
+  }
+
+  function pick(c, keys, def) {
+    for (var i = 0; i < keys.length; i++) if (c && c[keys[i]]) return c[keys[i]];
+    return def;
+  }
+  function riderSvg(c, vehicle) {
+    var fem = c && c.gender === 'female' && vehicle !== 'bmx';
+    var skin = pick(c, ['skin', 'skinColor'], '#d9a77f');
+    var top = pick(c, ['top', 'shirt', 'shirtColor'], '#d3202f');
+    var pants = pick(c, ['pants', 'pantsColor'], '#222');
+    var cap = pick(c, ['cap', 'hat', 'beanie', 'capColor'], null);
+    var hair = pick(c, ['hair', 'hairColor'], '#222');
+    var vh = vehicle === 'bmx'
+      ? '<circle cx="14" cy="66" r="9" fill="none" stroke="#fff" stroke-width="3"/><circle cx="46" cy="66" r="9" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 66 26 54H40L46 66M26 54l-2-6h-5M40 54l-2-10" stroke="#d3202f" stroke-width="3" fill="none" stroke-linecap="round"/>'
+      : '<rect x="8" y="68" width="44" height="5" rx="2.5" fill="#f2f2f2"/><circle cx="16" cy="76" r="3" fill="#d3202f"/><circle cx="44" cy="76" r="3" fill="#d3202f"/>';
+    return '<svg class="rider-fig" viewBox="0 0 60 82" aria-hidden="true">' + vh +
+      (fem ? '<rect x="21" y="60" width="9" height="7" rx="2" fill="#fff" stroke="#000"/><rect x="30" y="60" width="9" height="7" rx="2" fill="#fff" stroke="#000"/>' : '') +
+      '<rect x="22" y="40" width="7" height="22" rx="3" fill="' + pants + '"/><rect x="31" y="40" width="7" height="22" rx="3" fill="' + pants + '"/>' +
+      '<rect x="19" y="22" width="22" height="22" rx="6" fill="' + top + '"/>' +
+      '<circle cx="30" cy="14" r="8.5" fill="' + skin + '"/>' +
+      (fem ? '<path d="M20 16Q17 30 22 34L25 22Z M40 16Q43 30 38 34L35 22Z" fill="' + hair + '"/>' : '') +
+      (fem ? '<path d="M19 12a11 8 0 0 1 22 0z" fill="#fff"/><path d="M16 13H44" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M22 6h4v3h-4zM30 4h4v3h-4zM26 9h4v3h-4zM34 9h4v3h-4z" fill="#111"/>' : cap ? '<path d="M21 13a9 9 0 0 1 18 0z" fill="' + cap + '"/><rect x="29" y="11" width="13" height="3.5" rx="1.7" fill="' + cap + '"/>' : '<path d="M21 12a9 9 0 0 1 18 0Q30 7 21 12z" fill="' + hair + '"/>') +
+      '</svg>';
+  }
+
+  /* Logo oficial Vans Off The Wall (SVG de la marca, versión blanca para paneles oscuros). */
+  function vansLogo() {
+    return '<img class="vlogo" src="assets/brand/vans-off-the-wall-blanco.svg" alt="Vans Off The Wall" draggable="false">';
+  }
+  function brand(small) {
+    return '<div class="brand' + (small ? ' small' : '') + '">' + vansLogo() + '</div>';
+  }
+  function backBtn(to) {
+    return '<button type="button" class="back" data-act="back" data-to="' + to + '"><span aria-hidden="true">‹</span> ' + h(t('nav.back')) + '</button>';
+  }
+
+  /* ---------- render por pantalla ---------- */
+  var R = {};
+
+  R.lang = function () {
+    return '<div class="panel center">' + brand(false) +
+      '<h1 class="h1" tabindex="-1">' + h(I.get('es', 'lang.pick')) + '<small>' + h(I.get('en', 'lang.pickAlt')) + '</small></h1>' +
+      '<div class="lang-row">' +
+      '<button type="button" class="btn big" data-act="lang" data-v="es"><span class="lcode">ES</span> Español</button>' +
+      '<button type="button" class="btn big" data-act="lang" data-v="en"><span class="lcode">EN</span> English</button>' +
+      '</div></div>';
+  };
+
+  R.lead = function () {
+    var lead = S.lead;
+    if (lead && !S.editing) {
+      return '<div class="panel center">' + backBtn('lang') + brand(true) +
+        '<h1 class="h1" tabindex="-1">' + h(t('lead.welcomeBack', { name: lead.name })) + '</h1>' +
+        '<p class="intro">' + h(t('lead.welcomeSub')) + '</p>' +
+        '<div class="stack">' +
+        '<button type="button" class="btn primary big" data-act="leadContinue">' + h(t('lead.continueAs', { name: lead.name })) + '</button>' +
+        '<button type="button" class="btn ghost" data-act="notYou">' + h(t('lead.notYou')) + '</button>' +
+        '</div></div>';
+    }
+    var f = S.form;
+    var terms = '<a href="' + h(C.termsUrl) + '"' + (C.termsUrl !== '#' ? ' target="_blank" rel="noopener"' : '') + '>' + h(t('lead.terms')) + '</a>';
+    var priv = '<a href="' + h(C.privacyUrl) + '"' + (C.privacyUrl !== '#' ? ' target="_blank" rel="noopener"' : '') + '>' + h(t('lead.privacy')) + '</a>';
+    var consent = h(t('lead.consent', { terms: '{terms}', privacy: '{privacy}' })).replace('{terms}', terms).replace('{privacy}', priv);
+    return '<form class="panel" id="lead-form" novalidate>' + backBtn('lang') + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('lead.title')) + '</h1>' +
+      '<p class="intro">' + h(t('lead.intro')) + '</p>' +
+      '<div class="field"><label for="f-name">' + h(t('lead.name')) + '</label>' +
+      '<input id="f-name" name="name" type="text" autocomplete="name" maxlength="60" placeholder="' + h(t('lead.name.ph')) + '" value="' + h(f.name) + '" aria-describedby="e-name">' +
+      '<div class="err" id="e-name" role="alert"></div></div>' +
+      '<div class="field"><label for="f-email">' + h(t('lead.email')) + '</label>' +
+      '<input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" placeholder="' + h(t('lead.email.ph')) + '" value="' + h(f.email) + '" aria-describedby="e-email">' +
+      '<div class="err" id="e-email" role="alert"></div></div>' +
+      '<div class="field"><label for="f-age">' + h(t('lead.age')) + '</label>' +
+      '<input id="f-age" name="age" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="3" placeholder="' + h(t('lead.age.ph')) + '" value="' + h(f.age) + '" aria-describedby="e-age">' +
+      '<div class="err" id="e-age" role="alert"></div></div>' +
+      '<label class="check"><input type="checkbox" name="consent" id="f-consent"' + (f.consent ? ' checked' : '') + ' aria-describedby="e-consent"><span class="box" aria-hidden="true"></span><span class="ctext">' + consent + '</span></label>' +
+      '<div class="err" id="e-consent" role="alert"></div>' +
+      '<label class="check"><input type="checkbox" name="optin" id="f-optin"' + (f.optin ? ' checked' : '') + '><span class="box" aria-hidden="true"></span><span class="ctext">' + h(t('lead.optin')) + '</span></label>' +
+      '<p class="note">' + h(t('lead.dataNote')) + '</p>' +
+      '<div class="err" id="e-form" role="alert"></div>' +
+      '<button type="submit" class="btn primary big" id="lead-submit">' + h(t('lead.submit')) + '</button>' +
+      '</form>';
+  };
+
+  R.country = function () {
+    var cards = C.countries.map(function (c) {
+      var ready = c.cities.some(function (x) { return x.status === 'ready'; });
+      return '<button type="button" class="card country" data-act="country" data-v="' + c.id + '">' +
+        '<span class="flag flag-' + c.flag + '" aria-hidden="true"></span>' +
+        '<span class="cname">' + h(loc(c.name)) + '</span>' +
+        '<span class="csub">' + h(t('country.cities', { n: c.cities.length })) + '</span>' +
+        '<span class="tag' + (ready ? ' ok' : '') + '">' + h(ready ? t('country.playable') : t('country.soon')) + '</span>' +
+        '</button>';
+    }).join('');
+    return '<div class="panel wide">' + backBtn('lead') + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('country.title')) + '</h1>' +
+      '<p class="intro">' + h(t('country.intro')) + '</p>' +
+      '<div class="grid g4">' + cards + '</div>' +
+      '<p class="note center-t">' + h(t('country.soonNote')) + '</p></div>';
+  };
+
+  R.city = function () {
+    var country = C.findCountry(S.countryId) || C.countries[0];
+    var cards = country.cities.map(function (c) {
+      var ready = c.status === 'ready';
+      return '<button type="button" class="card city' + (ready ? '' : ' locked') + '" data-act="city" data-v="' + c.id + '"' + (ready ? '' : ' aria-disabled="true" aria-label="' + h(loc(c.name) + ', ' + loc(c.landmark) + '. ' + t('city.locked')) + '"') + '>' +
+        icon(c.icon) +
+        '<span class="cname">' + h(loc(c.name)) + '</span>' +
+        '<span class="csub">' + h(loc(c.landmark)) + '</span>' +
+        '<span class="tag' + (ready ? ' ok' : '') + '">' + (ready ? '' : '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z" fill="currentColor"/></svg> ') + h(ready ? t('city.ready') : t('city.soon')) + '</span>' +
+        '</button>';
+    }).join('');
+    return '<div class="panel wide">' + backBtn('country') + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('city.title')) + ' <small class="inl">' + h(loc(country.name)) + '</small></h1>' +
+      '<p class="intro">' + h(t('city.intro')) + '</p>' +
+      '<div class="grid g3">' + cards + '</div></div>';
+  };
+
+  /* ---------- miniaturas 3D de las zapatillas (render en vivo con VS_Riders.buildShoe) ---------- */
+  var thumbs = {}, thumbPending = [], thumbTimer = null, thumbsFailed = false;
+  function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
+  function shoeBlock(o, plat) {
+    var k = thumbKey(o, plat);
+    if (thumbs[k]) return '<span class="shoewrap" data-shoek="' + h(k) + '"><img class="shoe3d" alt="" src="' + thumbs[k] + '"></span>';
+    if (!thumbsFailed) {
+      if (!thumbPending.some(function (p) { return p.k === k; })) thumbPending.push({ k: k, o: o, plat: plat });
+      if (!thumbTimer) thumbTimer = setTimeout(makeThumbs, 40);
+    }
+    return '<span class="shoewrap" data-shoek="' + h(k) + '">' + shoeSvg(o, plat) + '</span>';
+  }
+  function makeThumbs() {
+    thumbTimer = null;
+    var list = thumbPending.splice(0);
+    if (!list.length) return;
+    var T = window.THREE, R3 = window.VS_Riders, r = null;
+    if (!T || !R3 || typeof R3.buildShoe !== 'function') { thumbsFailed = true; return; }
+    try {
+      var cv = document.createElement('canvas');
+      cv.width = 480; cv.height = 300;
+      r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true });
+      r.setPixelRatio(1); r.setSize(480, 300, false); r.setClearColor(0x000000, 0);
+      if ('outputColorSpace' in r && T.SRGBColorSpace) r.outputColorSpace = T.SRGBColorSpace;
+      else if (T.sRGBEncoding) r.outputEncoding = T.sRGBEncoding;
+      list.forEach(function (it) {
+        var scene = new T.Scene();
+        scene.add(new T.HemisphereLight(0xffffff, 0x8a93a6, 0.95));
+        var sun = new T.DirectionalLight(0xfff1dc, 1.7); sun.position.set(-1.2, 1.8, 1.0); scene.add(sun);
+        var fill = new T.DirectionalLight(0xbcd0ff, 0.6); fill.position.set(1, 0.4, -1); scene.add(fill);
+        var rim = new T.DirectionalLight(0xffffff, 0.9); rim.position.set(0.2, 1.2, -1.6); scene.add(rim);
+        var front = new T.DirectionalLight(0xffffff, 0.5); front.position.set(-0.4, 0.5, 1.8); scene.add(front);
+        var shoe = R3.buildShoe(it.o.shoe, { platform: !!it.plat, color: it.o.shoeColors.upper, accent: it.o.shoeColors.accent, scale: 1, detail: 'high' });
+        scene.add(shoe);
+        var box = new T.Box3().setFromObject(shoe), sph = box.getBoundingSphere(new T.Sphere()), cam = new T.PerspectiveCamera(24, 480 / 300, 0.01, 20);
+        var dir = new T.Vector3(-0.82, 0.46, 0.88).normalize();
+        var dist = sph.radius / Math.sin(24 * Math.PI / 360) * 0.92;
+        cam.position.copy(sph.center).addScaledVector(dir, dist);
+        cam.lookAt(sph.center);
+        r.render(scene, cam);
+        thumbs[it.k] = cv.toDataURL('image/png');
+        ui.querySelectorAll('[data-shoek="' + it.k + '"]').forEach(function (el) { el.innerHTML = '<img class="shoe3d" alt="" src="' + thumbs[it.k] + '">'; });
+      });
+    } catch (e) { thumbsFailed = true; }
+    safe(function () { if (r) { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); } });
+  }
+
+  /* ---------- plato giratorio 3D del personaje (render en vivo) ---------- */
+  var TT = { r: null, canvas: null, scene: null, cam: null, rider: null, raf: 0, key: '', ang: 0.6, last: 0, failed: false };
+  function ttDisposeRider() {
+    if (TT.rider) { safe(function () { TT.scene.remove(TT.rider.root); TT.rider.dispose(); }); TT.rider = null; }
+  }
+  function ttStop(full) {
+    if (TT.raf) { cancelAnimationFrame(TT.raf); TT.raf = 0; }
+    if (!full) return;
+    ttDisposeRider();
+    if (TT.r) { safe(function () { TT.r.dispose(); if (TT.r.forceContextLoss) TT.r.forceContextLoss(); }); }
+    TT.r = null; TT.canvas = null; TT.scene = null; TT.key = '';
+  }
+  function ttLoop(ts) {
+    if (cur !== 'rider' || !TT.rider) { TT.raf = 0; return; }
+    TT.raf = requestAnimationFrame(ttLoop);
+    if (ts - TT.last < 32) return;
+    var dt = TT.last ? Math.min(0.05, (ts - TT.last) / 1000) : 0.033;
+    TT.last = ts;
+    var reduce = safe(function () { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; });
+    if (!reduce) TT.ang += dt * 0.7;
+    try {
+      TT.rider.update({ x: 0, y: 0, z: 0, heading: TT.ang, speed: 0, vy: 0, pitch: 0, lean: 0, grounded: true, surface: 'plaza', grinding: null, manual: false, trick: null, spin: 0, bail: 0 }, dt);
+      TT.r.render(TT.scene, TT.cam);
+    } catch (e) { TT.failed = true; ttStop(true); var host = $('#tt-host'); if (host) host.innerHTML = riderSvg(ensureChar(), S.vehicle); }
+  }
+  function ttAttach() {
+    var host = $('#tt-host');
+    if (!host || TT.failed) return;
+    var T = window.THREE, R3 = window.VS_Riders;
+    if (!T || !R3 || typeof R3.create !== 'function') { TT.failed = true; return; }
+    try {
+      if (!TT.r) {
+        var cv = document.createElement('canvas'); cv.className = 'tt-canvas'; cv.setAttribute('aria-hidden', 'true');
+        var r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+        r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setSize(200, 250, false); r.setClearColor(0x000000, 0);
+        if ('outputColorSpace' in r && T.SRGBColorSpace) r.outputColorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) r.outputEncoding = T.sRGBEncoding;
+        r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
+        var sc = new T.Scene();
+        sc.add(new T.HemisphereLight(0xffffff, 0x7d8697, 0.9));
+        var key = new T.DirectionalLight(0xfff0d8, 1.8); key.position.set(-2, 3.5, 3); sc.add(key);
+        var rim = new T.DirectionalLight(0xaec8ff, 1.0); rim.position.set(2.5, 2, -3); sc.add(rim);
+        var cam = new T.PerspectiveCamera(30, 200 / 250, 0.1, 40);
+        cam.position.set(0, 1.12, 4.6); cam.lookAt(0, 0.88, 0);
+        TT.r = r; TT.canvas = cv; TT.scene = sc; TT.cam = cam;
+      }
+      host.innerHTML = '';
+      host.appendChild(TT.canvas);
+      var ch = ensureChar();
+      var key2 = [S.vehicle, S.gender, S.outfitId, ch && (ch.id || ch.seed)].join('|');
+      if (key2 !== TT.key || !TT.rider) {
+        ttDisposeRider();
+        TT.rider = R3.create(TT.scene, { vehicle: S.vehicle, outfitId: S.outfitId, character: ch });
+        TT.key = key2;
+      }
+      if (!TT.raf) { TT.last = 0; TT.raf = requestAnimationFrame(ttLoop); }
+    } catch (e) {
+      TT.failed = true; ttStop(true);
+      host.innerHTML = riderSvg(ensureChar(), S.vehicle);
+    }
+  }
+
+  /* ---------- trucos por vehículo ---------- */
+  var TRICKS = {
+    skate: { x: 'Kickflip', xu: 'Varial kickflip', xd: 'Tre flip', c: 'Heelflip', z: 'Pop shove-it', hold: 'Grab indy', manual: 'Manual', rail: '50-50 / Boardslide' },
+    bmx: { x: 'Barspin', xu: 'Superman', xd: 'No-hander', c: 'Tailwhip', z: 'X-up', hold: 'No-footer', manual: 'Manual', rail: 'Peg grind' }
+  };
+
+  function helpHtml() {
+    var rows = isTouch
+      ? [['help.t.joy', 'help.t.joy.d'], ['help.t.jump', 'help.t.jump.d'], ['help.t.trick', 'help.t.trick.d'], ['help.t.tilt', 'help.t.tilt.d']]
+      : [['help.kb.move', 'help.kb.move.d'], ['help.kb.jump', 'help.kb.jump.d'], ['help.kb.trick', 'help.kb.trick.d'], ['help.kb.pause', 'help.kb.pause.d']];
+    return '<div class="help"><h2 class="h2">' + h(t('help.title')) + '</h2><dl>' +
+      rows.map(function (r) { return '<div><dt>' + h(t(r[0])) + '</dt><dd>' + h(t(r[1])) + '</dd></div>'; }).join('') +
+      '</dl><p class="note">' + h(t('help.tip')) + '</p></div>';
+  }
+
+  function slotsHtml(cls) {
+    return '<div class="slots ' + (cls || '') + '" aria-hidden="true"><span>V</span><span>A</span><span>N</span><span>S</span></div>';
+  }
+
+  R.rider = function () {
+    var ch = ensureChar();
+    var bmx = S.vehicle === 'bmx';
+    var fem = !bmx && S.gender === 'female';
+    var outfits = C.outfits.map(function (o) {
+      var sel = o.id === S.outfitId;
+      return '<button type="button" class="card outfit' + (sel ? ' sel' : '') + '" role="radio" aria-checked="' + sel + '" data-act="outfit" data-v="' + o.id + '">' +
+        shoeBlock(o, fem) +
+        '<span class="cname">' + h(fem ? t('outfit.f.' + o.id) : loc(o.name)) + '</span>' +
+        (o.tag ? '<span class="ptag">' + h(loc(fem ? o.tagF : o.tag)) + '</span>' : '') +
+        '<span class="dots" aria-hidden="true"><i style="background:' + o.clothes.top + '"></i><i style="background:' + o.clothes.pants + '"></i><i style="background:' + o.clothes.cap + '"></i></span>' +
+        '</button>';
+    }).join('');
+    var cur_o = C.findOutfit(S.outfitId), capTxt = loc(fem ? cur_o.infoF : cur_o.info);
+    var seg = bmx ? '' : '<div class="seg" role="radiogroup" aria-label="' + h(t('rider.who')) + '">' +
+      '<button type="button" role="radio" aria-checked="' + fem + '" title="' + h(t('rider.female')) + '" aria-label="' + h(t('rider.female')) + '" data-act="gender" data-v="female">F</button>' +
+      '<button type="button" role="radio" aria-checked="' + !fem + '" title="' + h(t('rider.male')) + '" aria-label="' + h(t('rider.male')) + '" data-act="gender" data-v="male">M</button></div>';
+    return '<div class="panel wide">' + backBtn('city') + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('rider.title')) + '</h1>' +
+      '<p class="mission-line">' + h(t('mission.short')) + '</p>' +
+      '<h2 class="h2">' + h(t('rider.discipline')) + '</h2>' +
+      '<div class="grid g2" role="radiogroup" aria-label="' + h(t('rider.discipline')) + '">' +
+      '<button type="button" class="card disc' + (bmx ? '' : ' sel') + '" role="radio" aria-checked="' + !bmx + '" data-act="vehicle" data-v="skate"><span class="cname">' + h(t('rider.skate')) + '</span><span class="csub">' + h(t('rider.skateDesc')) + '</span></button>' +
+      '<button type="button" class="card disc' + (bmx ? ' sel' : '') + '" role="radio" aria-checked="' + bmx + '" data-act="vehicle" data-v="bmx"><span class="cname">' + h(t('rider.bmx')) + '</span><span class="csub">' + h(t('rider.bmxDesc')) + '</span></button>' +
+      '</div>' +
+      '<div class="rider-card"><div class="tt-host" id="tt-host">' + riderSvg(ch, S.vehicle) + '</div>' +
+      '<div class="rinfo"><span class="cname">' + h(bmx ? C.characters.maligno.name : t('rider.random')) + '</span>' + seg +
+      (bmx ? '' : '<button type="button" class="btn ghost small" data-act="reroll"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('rider.reroll')) + '</button>') +
+      '</div></div>' +
+      (capTxt ? '<p class="pcap" id="pcap">' + h(capTxt) + '</p>' : '') +
+      '<h2 class="h2">' + h(t('rider.outfit')) + '</h2>' +
+      '<div class="grid g3 outfits" role="radiogroup" aria-label="' + h(t('rider.outfit')) + '">' + outfits + '</div>' +
+      helpHtml() +
+      '<button type="button" class="btn primary big play" data-act="play">' + h(t('rider.go')) + '</button></div>';
+  };
+
+  var startTimer = null;
+  function armStart() {
+    clearTimeout(startTimer);
+    startTimer = setTimeout(function () {
+      var b = $('#start-btn');
+      if (b) { b.disabled = false; b.classList.add('ready'); }
+    }, 1000);
+  }
+  R.brief = function () {
+    var site = C.siteFor(S.countryId).site;
+    return '<div class="panel center narrow">' + backBtn('rider') + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('mission.title')) + '</h1>' +
+      slotsHtml('big on-all') +
+      '<p class="intro mission-txt">' + h(t('mission.body')) + '</p>' +
+      '<ol class="msteps"><li>' + h(t('mission.step1')) + '</li><li>' + h(t('mission.step2')) + '</li><li>' + h(t('mission.step3')) + '</li></ol>' +
+      '<p class="note center-t">' + h(t('mission.looks', { site: site })) + '</p>' +
+      '<p class="note center-t">' + h(t('mission.invite')) + '</p>' +
+      '<div class="stack">' + shareBlock() +
+      '<button type="button" class="btn primary big startbtn" id="start-btn" data-act="start" disabled><i class="fill"></i><span>' + h(t('mission.start')) + '</span></button></div></div>';
+  };
+
+  function guideHtml() {
+    var veh = S.vehicle === 'bmx' ? 'bmx' : 'skate', T = TRICKS[veh];
+    var diagram = isTouch
+      ? '<div class="gd gd-touch" aria-hidden="true"><div class="gd-l"><span class="gb big">' + h(t('touch.jump')) + '</span><span class="gbrow"><span class="gb">X</span><span class="gb">C</span><span class="gb">Z</span></span></div><div class="gd-r"><span class="gj"><i></i></span></div></div>' +
+        '<p class="gd-cap">' + h(t('guide.touch.left')) + '<br>' + h(t('guide.touch.right')) + '</p>'
+      : '<div class="gd gd-kb" aria-hidden="true"><div class="keys"><kbd class="up">↑</kbd><kbd class="lf">←</kbd><kbd class="dn">↓</kbd><kbd class="rt">→</kbd></div><div class="keys2"><kbd class="wide">' + (S.lang === 'es' ? 'Espacio' : 'Space') + '</kbd><span class="krow"><kbd>X</kbd><kbd>C</kbd><kbd>Z</kbd></span></div></div>' +
+        '<p class="gd-cap">← ↑ ↓ → ' + h(t('guide.kb.arrows')) + ' · ' + h(t('guide.kb.space')) + ': ' + (S.lang === 'es' ? 'Espacio' : 'Space') + ' · ' + h(t('guide.kb.x')) + ': X / C / Z</p>';
+    var rows = [['guide.k.x', T.x], ['guide.k.xu', T.xu], ['guide.k.xd', T.xd], ['guide.k.c', T.c], ['guide.k.z', T.z], ['guide.hold', T.hold], ['guide.manual', T.manual], ['guide.rail', T.rail]];
+    return '<div class="guide"><h2 class="h2">' + h(t('guide.title')) + '</h2>' + diagram +
+      '<p class="note center-t">' + h(t('guide.how')) + '</p>' +
+      '<h3 class="h3">' + h(t('guide.tricks', { vehicle: t(veh === 'bmx' ? 'rider.bmx' : 'rider.skate') })) + '</h3>' +
+      '<table class="tricks"><tbody>' + rows.map(function (r) { return '<tr><th scope="row">' + h(t(r[0])) + '</th><td>' + h(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<p class="note center-t">' + h(t('guide.combo')) + '</p></div>';
+  }
+
+  R.pause = function () {
+    var showTilt = isTouch || ('DeviceOrientationEvent' in window && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+    return '<div class="panel wide">' + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(t('pause.title')) + '</h1>' +
+      '<div class="pause-grid"><div class="stack">' +
+      '<button type="button" class="btn primary big" data-act="resume">' + h(t('pause.resume')) + '</button>' +
+      '<button type="button" class="btn" data-act="restart">' + h(t('pause.restart')) + '</button>' +
+      '<button type="button" class="btn" data-act="quit">' + h(t('pause.city')) + '</button>' +
+      shareBlock() +
+      (showTilt ? '<button type="button" class="btn ghost" data-act="tilt" aria-pressed="' + S.tilt + '">' + h(S.tilt ? t('pause.tiltOff') : t('pause.tilt')) + '</button>' : '') +
+      (showTilt && S.tilt ? '<button type="button" class="btn ghost small" data-act="recenter">' + h(t('pause.recenter')) + '</button>' : '') +
+      '<p class="note center-t" id="tilt-msg" role="status" aria-live="polite">' + h(S.tiltMsg) + '</p></div>' +
+      guideHtml() + '</div></div>';
+  };
+
+  function fmtTimeD(sec) {
+    sec = Math.max(0, sec || 0);
+    var m = Math.floor(sec / 60), r = sec - m * 60;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1);
+  }
+
+  function chooseHtml(e) {
+    var lv = e.eligible.slice(0, 3);
+    var cards = lv.map(function (l) {
+      var b = benefitByLevel(l), sel = e.picked === l;
+      return '<button type="button" class="card bcard' + (sel ? ' sel' : '') + '" role="radio" aria-checked="' + sel + '" data-act="pickTier" data-v="' + l + '"' + (e.claiming ? ' disabled' : '') + '>' +
+        '<span class="lvl">' + h(t('end.level', { n: l })) + '</span>' +
+        '<span class="cname">' + h(benefitName(b)) + '</span>' +
+        (benefitDesc(b) ? '<span class="csub">' + h(benefitDesc(b)) + '</span>' : '') +
+        '<span class="tag">' + h(t('end.pts', { n: b ? fmt(b.points) : '' })) + '</span></button>';
+    }).join('');
+    return '<div class="coupon pick"><div class="cp-top">' + h(t('end.choose')) + '</div>' +
+      '<div class="bcards n' + lv.length + '" role="radiogroup" aria-label="' + h(t('end.reached')) + '">' + cards + '</div>' +
+      '<p class="note center-t"><b>' + h(t('end.chooseNote')) + '</b></p>' +
+      (e.err ? '<p class="err show">' + h(e.err) + '</p>' : '') +
+      '<button type="button" class="btn primary big" data-act="claim"' + (!e.picked || e.claiming ? ' disabled' : '') + '>' + h(t(e.claiming ? 'end.claiming' : 'end.seeCoupon')) + '</button></div>';
+  }
+  function couponHtml(e) {
+    var c = e.coupon, url = (benefitByLevel(c.tier) && benefitByLevel(c.tier).url) || C.siteFor(S.countryId).url;
+    var email = S.lead && S.lead.email;
+    return '<div class="coupon"><div class="cp-top">' + h(t('end.yourBenefit')) + '</div>' +
+      '<div class="cp-off long">' + h(c.benefit) + '</div>' +
+      (c.already ? '<p class="note center-t"><b>' + h(t('end.already')) + '</b></p>' : '') +
+      '<div class="cp-label">' + h(t('end.code')) + (c.demo ? ' <span class="demo">' + h(t('end.demo')) + '</span>' : '') + '</div>' +
+      '<div class="cp-code" id="cp-code">' + h(c.code) + '</div>' +
+      '<div class="row"><button type="button" class="btn" id="cp-copy" data-act="copy">' + h(t('end.copy')) + '</button>' +
+      '<a class="btn primary" href="' + h(url) + '" target="_blank" rel="noopener">' + h(t('end.use', { site: C.siteFor(S.countryId).site })) + '</a></div>' +
+      '<div class="note center-t" id="cp-msg" role="status" aria-live="polite"></div>' +
+      (c.emailSent && email ? '<p class="note center-t">' + h(t('end.sentTo', { email: email })) + '</p>' : '') +
+      (c.demo ? '<p class="note center-t">' + h(t('end.demoNote')) + '</p>' : '') + '</div>';
+  }
+
+  R.end = function () {
+    var e = S.end || { score: 0, best: 0, eligible: [], loading: false };
+    var tiers = C.couponTiers;
+    var mis = e.time != null;
+    var html = '<div class="panel center mid">' + brand(true) +
+      '<h1 class="h1" tabindex="-1">' + h(mis ? t(e.completed ? 'end.missionDone' : 'end.missionFail') : t('end.title')) + '</h1>';
+    if (mis) {
+      html += '<p class="intro">' + h(t(e.completed ? 'end.missionDoneSub' : 'end.missionFailSub', { time: fmtTimeD(e.time) })) + '</p>' +
+        '<div class="scoreline"><div><span class="lbl">' + h(t('end.time')) + '</span><b class="big-n">' + fmtTimeD(e.time) + '</b></div>' +
+        '<div><span class="lbl">' + h(t('end.score')) + '</span><b class="big-n">' + fmt(e.score) + '</b></div></div>' +
+        '<p class="note center-t">' + h(t('end.best')) + ': <b>' + fmt(e.best) + '</b></p>';
+    } else {
+      html += '<div class="scoreline"><div><span class="lbl">' + h(t('end.score')) + '</span><b class="big-n">' + fmt(e.score) + '</b></div>' +
+        '<div><span class="lbl">' + h(t('end.best')) + '</span><b class="mid-n">' + fmt(e.best) + '</b></div></div>';
+    }
+    if (e.score > 0 && e.score >= e.best) html += '<div class="newbest">' + h(t('end.newBest')) + '</div>';
+
+    var top = 0, i;
+    if (e.loading) {
+      html += '<p class="intro">' + h(t('end.validating')) + '</p>';
+    } else if (e.coupon) {
+      html += couponHtml(e);
+      top = 99;
+    } else if (e.eligible && e.eligible.length) {
+      html += chooseHtml(e);
+      top = Math.max.apply(null, e.eligible);
+    } else if (tiers.length) {
+      html += '<div class="coupon miss"><p class="intro">' + h(t('end.missing', { n: fmt(Math.max(0, tiers[0].points - e.score)), name: benefitName(tiers[0]) })) + '</p></div>';
+    }
+    if (!e.loading && !e.coupon) {
+      var next = null;
+      for (i = 0; i < tiers.length; i++) if (tiers[i].points > e.score) { next = tiers[i]; break; }
+      if (next && e.eligible && e.eligible.length) html += '<p class="note center-t">' + h(t('end.next', { n: fmt(next.points - e.score), name: benefitName(next) })) + '</p>';
+    }
+
+    html += '<div class="stack"><button type="button" class="btn ' + (e.coupon || !(e.eligible && e.eligible.length) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
+      shareBlock() +
+      '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
+    return html;
+  };
+
+  function doClaim() {
+    var e = S.end;
+    if (!e || !e.picked || e.claiming) return;
+    e.claiming = true; e.err = '';
+    render('end', '[data-act="claim"]');
+    var level = e.picked, b = benefitByLevel(level), API = window.VS_API;
+    var req = (API && typeof API.claim === 'function' && S.runId) ? API.claim({ runId: S.runId, tier: level }) : Promise.resolve({ demo: true });
+    Promise.resolve(req).then(function (r) {
+      r = r || { demo: true };
+      var got = r.tier || level;
+      var bn = benefitName(r.benefit) || benefitName(benefitByLevel(got));
+      var already = !!(r.already || r.existing || r.alreadyClaimed || r.alreadyHad);
+      if (r.code) return { code: String(r.code), tier: got, benefit: bn, emailSent: !!r.emailSent, already: already, demo: !!r.demo };
+      return L.issueCoupon(S.lead, { level: level, points: b ? b.points : 0, name: b ? b.name : null }, e.score).then(function (c) {
+        return { code: c.code, tier: level, benefit: benefitName(b), emailSent: false, already: false, demo: true };
+      });
+    }).then(function (c) {
+      e.coupon = c; e.claiming = false;
+      if (cur === 'end') render('end');
+    }, function () {
+      e.claiming = false; e.err = t('end.claimErr');
+      if (cur === 'end') render('end', '[data-act="claim"]');
+    });
+  }
+
+  function shareBlock() {
+    return '<button type="button" class="btn ghost" data-act="share"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M14 7a2.5 2.5 0 1 0-2.4-3.2L7 6.5a2.5 2.5 0 1 0 0 3.5l4.6 2.7A2.5 2.5 0 1 0 12.4 11L7.8 8.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('share.btn')) + '</button>' +
+      '<div class="sharebox" id="share-box" hidden><a class="btn small" id="share-wa" target="_blank" rel="noopener" href="#">' + h(t('share.whatsapp')) + '</a>' +
+      '<button type="button" class="btn small" data-act="copyLink">' + h(t('share.copyLink')) + '</button>' +
+      '<div class="note center-t" id="share-msg" role="status" aria-live="polite"></div></div>';
+  }
+  function shareUrl() {
+    var base = window.location.origin && window.location.origin !== 'null' ? window.location.origin + window.location.pathname : window.location.href.split(/[?#]/)[0];
+    return base + '?ref=share';
+  }
+  function shareText() {
+    var city = C.findCity(S.cityId);
+    var score = cur === 'end' && S.end ? S.end.score : S.lastScore;
+    if (cur === 'brief' || (cur !== 'end' && !score)) return t('share.invite', { city: city ? loc(city.name) : '', site: C.siteFor(S.countryId).site }).replace(/\s{2,}/g, ' ').trim();
+    return t('share.text', { score: fmt(score), city: city ? loc(city.name) : '', site: C.siteFor(S.countryId).site }).replace(/\s{2,}/g, ' ').trim();
+  }
+  function doShare() {
+    var url = shareUrl(), text = shareText();
+    var data = { title: t('share.title'), text: text, url: url };
+    if (navigator.share) {
+      navigator.share(data).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        openShareBox(url, text);
+      });
+    } else openShareBox(url, text);
+  }
+  function openShareBox(url, text) {
+    var box = $('#share-box');
+    if (!box) return;
+    box.hidden = false;
+    $('#share-wa').href = 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url);
+  }
+  function copyLink() {
+    var url = shareUrl(), msg = $('#share-msg');
+    var ok = function (v) { if (msg) msg.textContent = v ? t('share.copied') : t('share.copyFail'); };
+    var fb = function () {
+      var good = false;
+      safe(function () {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+        document.body.appendChild(ta); ta.select(); good = document.execCommand('copy'); document.body.removeChild(ta);
+      });
+      ok(good);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { ok(true); }, fb); else fb();
+  }
+
+  function render(name, keepFocusSel) {
+    if (!R[name] || !secs[name]) return;
+    secs[name].innerHTML = R[name]();
+    secs[name].scrollTop = 0;
+    if (name === 'rider') ttAttach();
+    if (name === 'brief') armStart();
+    if (keepFocusSel) {
+      var el = $(keepFocusSel, secs[name]);
+      if (el) { el.focus({ preventScroll: true }); return; }
+    }
+    var head = $('.h1', secs[name]);
+    if (head) head.focus({ preventScroll: true });
+  }
+
+  /* ---------- validación del formulario ---------- */
+  function validateField(name, silent) {
+    var f = S.form, msg = '';
+    if (name === 'name') { if (!f.name.trim()) msg = t('lead.err.name'); }
+    else if (name === 'email') { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) msg = t('lead.err.email'); }
+    else if (name === 'age') {
+      var a = parseInt(f.age, 10);
+      if (!/^\d{1,3}$/.test(String(f.age).trim()) || a < 1 || a > 120) msg = t('lead.err.age');
+      else if (a < C.minAge) msg = t('lead.underage', { minAge: C.minAge });
+    } else if (name === 'consent') { if (!f.consent) msg = t('lead.err.consent'); }
+    if (!silent) setErr(name, msg);
+    return msg;
+  }
+  function setErr(name, msg) {
+    var box = $('#e-' + name);
+    if (box) { box.textContent = msg; box.classList.toggle('show', !!msg); }
+    var inp = $('#f-' + name);
+    if (inp) {
+      if (msg) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+    }
+  }
+  function submitLead() {
+    var order = ['name', 'email', 'age', 'consent'], first = null;
+    order.forEach(function (n) { var m = validateField(n); if (m && !first) first = n; });
+    if (first) { var el = $('#f-' + first); if (el) el.focus(); return; }
+    var btn = $('#lead-submit');
+    btn.disabled = true; btn.textContent = t('lead.saving');
+    L.submit({
+      name: S.form.name, email: S.form.email, age: S.form.age, lang: S.lang,
+      consent: S.form.consent, marketingOptIn: S.form.optin, country: S.countryId
+    }).then(function (lead) {
+      S.lead = lead; S.editing = false; api.screen('country');
+    }).catch(function (err) {
+      var code = err && err.code;
+      if (code === 'underage') setErr('age', t('lead.underage', { minAge: C.minAge }));
+      else if (code && ['name', 'email', 'age', 'consent'].indexOf(code) >= 0) setErr(code, t('lead.err.' + code));
+      else setErr('form', t('lead.err.generic'));
+      btn.disabled = false; btn.textContent = t('lead.submit');
+    });
+  }
+
+  /* ---------- copiar ---------- */
+  function copyCode() {
+    var code = S.end && S.end.coupon && S.end.coupon.code;
+    if (!code) return;
+    var done = function (ok) {
+      var btn = $('#cp-copy'), msg = $('#cp-msg');
+      if (btn) btn.textContent = ok ? t('end.copied') : t('end.copy');
+      if (msg) msg.textContent = ok ? '' : t('end.copyFail');
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function () { var b = $('#cp-copy'); if (b) b.textContent = t('end.copy'); }, 2200);
+    };
+    var fallback = function () {
+      var ok = false;
+      safe(function () {
+        var ta = document.createElement('textarea');
+        ta.value = code; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, code.length);
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+      if (!ok) {
+        var el = $('#cp-code');
+        if (el && window.getSelection) {
+          var r = document.createRange(); r.selectNodeContents(el);
+          var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        }
+      }
+      done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
+
+  /* ---------- inclinación ---------- */
+  function toggleTilt() {
+    if (typeof Motion === 'undefined') { S.tiltMsg = t('pause.tilt.missing'); render('pause', '[data-act="tilt"]'); return; }
+    if (S.tilt) {
+      safe(function () { Motion.stop(); });
+      S.tilt = false; S.tiltMsg = t('pause.tilt.off');
+      render('pause', '[data-act="tilt"]');
+      return;
+    }
+    var p = Motion.enable();
+    Promise.resolve(p).then(function (res) {
+      S.tilt = res === 'on';
+      S.tiltMsg = t('pause.tilt.' + (['on', 'https', 'missing', 'denied'].indexOf(res) >= 0 ? res : 'missing'));
+      render('pause', '[data-act="tilt"]');
+    });
+  }
+
+  /* ---------- clicks ---------- */
+  function onClick(e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b || !ui.contains(b)) return;
+    var act = b.getAttribute('data-act'), v = b.getAttribute('data-v');
+    switch (act) {
+      case 'lang': setLang(v); api.screen('lead'); break;
+      case 'toggleLang': setLang(S.lang === 'es' ? 'en' : 'es'); updateLangTog(); if (MENUS.indexOf(cur) >= 0 && cur !== 'lang') render(cur); applyStaticText(); break;
+      case 'back': api.screen(b.getAttribute('data-to')); break;
+      case 'leadContinue': api.screen('country'); break;
+      case 'notYou':
+        L.forget(); S.lead = null; S.editing = true;
+        S.form = { name: '', email: '', age: '', consent: false, optin: false };
+        render('lead'); break;
+      case 'country':
+        S.countryId = v; applyCountry(v);
+        if (S.lead) safe(function () { L.update({ country: v }); });
+        api.screen('city'); break;
+      case 'city':
+        if (b.getAttribute('aria-disabled') === 'true') { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); break; }
+        S.cityId = v; api.screen('rider'); break;
+      case 'vehicle': S.vehicle = v; render('rider', '[data-act="vehicle"][data-v="' + v + '"]'); break;
+      case 'gender': setGender(v); render('rider', '[data-act="gender"][data-v="' + v + '"]'); break;
+      case 'reroll': newSeed(); render('rider', '[data-act="reroll"]'); break;
+      case 'outfit': S.outfitId = v; render('rider', '[data-act="outfit"][data-v="' + v + '"]'); break;
+      case 'play': api.screen('brief'); break;
+      case 'start':
+        if (b.disabled) break;
+        var sel = selection(); startRun();
+        if (cbs.onPlay) cbs.onPlay(sel); break;
+      case 'pickTier':
+        if (S.end && !S.end.claiming && !S.end.coupon) { S.end.picked = parseInt(v, 10); render('end', '[data-act="pickTier"][data-v="' + v + '"]'); }
+        break;
+      case 'claim': doClaim(); break;
+      case 'pause': api.screen('pause'); if (cbs.onPause) cbs.onPause(); break;
+      case 'resume': api.screen('play'); if (cbs.onResume) cbs.onResume(); break;
+      case 'restart': case 'retry': selection(); startRun(); api.screen('play'); if (cbs.onRetry) cbs.onRetry(); break;
+      case 'quit': case 'change': api.screen('city'); if (cbs.onQuit) cbs.onQuit(); break;
+      case 'tilt': toggleTilt(); break;
+      case 'recenter': if (typeof Motion !== 'undefined') safe(function () { Motion.recenter(); }); break;
+      case 'copy': copyCode(); break;
+      case 'share': doShare(); break;
+      case 'mute': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
+      case 'tutSkip': tutEnd(); break;
+      case 'copyLink': copyLink(); break;
+    }
+  }
+
+  function onInput(e) {
+    var el = e.target;
+    if (!el || !el.name) return;
+    var f = S.form;
+    if (el.name === 'name' || el.name === 'email' || el.name === 'age') {
+      if (el.name === 'age') { var cleaned = el.value.replace(/\D/g, '').slice(0, 3); if (cleaned !== el.value) el.value = cleaned; }
+      f[el.name] = el.value;
+      var box = $('#e-' + el.name);
+      if (box && box.classList.contains('show')) validateField(el.name);
+      if (el.name === 'age' && /^\d{1,3}$/.test(el.value) && parseInt(el.value, 10) < C.minAge && parseInt(el.value, 10) > 0 && el.value.length >= 2) validateField('age');
+    } else if (el.name === 'consent') { f.consent = el.checked; if (el.checked) setErr('consent', ''); }
+    else if (el.name === 'optin') { f.optin = el.checked; }
+  }
+  function onFocusOut(e) {
+    var el = e.target;
+    if (el && (el.name === 'name' || el.name === 'email' || el.name === 'age') && el.value) validateField(el.name);
+  }
+
+  /* ---------- HUD ---------- */
+  var hud = {};
+  var cache = {};
+  function buildHud() {
+    var h1 = '<div id="hud" class="hud" hidden>' +
+      '<div class="hud-top">' +
+      '<div class="hud-l"><div class="hud-box"><span class="lbl" data-t="hud.score"></span><b id="h-score">0</b></div><div id="h-combo" class="hud-combo" hidden><b id="h-mult"></b><span id="h-pend"></span></div></div>' +
+      '<div class="hud-c"><div class="hud-box" id="h-timebox"><span class="lbl" data-t="hud.time"></span><b id="h-time">0:00</b></div></div>' +
+      '<div class="hud-r"><div class="hud-btns"><button type="button" class="pause-btn mute-btn" data-act="mute" aria-pressed="false"></button><button type="button" class="pause-btn" id="h-pause" data-act="pause" data-tl="hud.pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>' +
+      '</div>' +
+      '<div class="hud-mid"><div class="lrow"><div class="slots letters" id="h-letters"><span>V</span><span>A</span><span>N</span><span>S</span></div>' +
+      '<div class="chk" id="h-chk" hidden><i class="checker" aria-hidden="true"></i><b id="h-chkn">0/0</b></div></div>' +
+      '<div class="compass" id="h-comp" hidden><svg id="h-arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z"/></svg><b id="h-compl"></b><span id="h-dist"></span></div>' +
+      '<div class="tier"><div class="tier-bar"><i id="h-fill"></i></div><div class="tier-lbl" id="h-tier"></div></div></div>' +
+      '<div class="live" id="h-live" aria-hidden="true"></div>' +
+      '<div class="pops" id="h-pops" aria-live="polite"></div>' +
+      '<div class="legend" id="h-legend" hidden aria-hidden="true"><span data-t="legend.move"></span><span data-t="legend.jump"></span><span data-t="legend.trick"></span><span data-t="legend.mute"></span></div>' +
+      '<div class="tut" id="tut" hidden role="status" aria-live="polite"><div class="tut-card"><b id="tut-t"></b><p id="tut-p"></p><div class="tut-dots" id="tut-d"><i></i><i></i><i></i></div></div><button type="button" class="tut-skip" data-act="tutSkip" data-t="tut.skip"></button></div>' +
+      '</div>';
+    var tc = '<div id="touch" class="touch" hidden>' +
+      '<div class="tz" id="t-zone" aria-hidden="true"><div class="joy" id="t-joy"><i id="t-knob"></i></div></div>' +
+      '<button type="button" class="tbtn tk t1" id="t-t1"><span class="tl">X</span><small id="t-h1"></small></button>' +
+      '<button type="button" class="tbtn tk t2" id="t-t2"><span class="tl">C</span><small id="t-h2"></small></button>' +
+      '<button type="button" class="tbtn tk t3" id="t-t3"><span class="tl">Z</span><small id="t-h3"></small></button>' +
+      '<button type="button" class="tbtn jump" id="t-jump"><span class="tl" data-t="touch.jump"></span><small data-t="touch.jumpHint"></small></button>' +
+      '</div>';
+    return h1 + tc + '<div id="flash" class="flash" aria-hidden="true"></div>';
+  }
+  function cacheHud() {
+    ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-fill', 'h-tier', 'h-live', 'h-pops', 'hud', 'touch', 'flash', 't-zone', 't-joy', 't-knob', 't-jump', 't-trick', 'h-pause', 'h-chk', 'h-chkn', 'h-comp', 'h-arr', 'h-compl', 'h-dist', 'h-legend', 't-t1', 't-t2', 't-t3', 't-h1', 't-h2', 't-h3', 'tut', 'tut-t', 'tut-p', 'tut-d'].forEach(function (id) {
+      hud[id] = document.getElementById(id);
+    });
+  }
+  function applyStaticText() {
+    ui.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
+    ui.querySelectorAll('[data-tl]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-tl'))); });
+    cache = {};
+    updateMute();
+  }
+
+  function fmtTime(s) {
+    s = Math.max(0, Math.ceil(s));
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function hudUpdate(st, opts) {
+    if (!initialized || !st) return;
+    opts = opts || {};
+    var score = Math.floor(st.score || 0);
+    S.lastScore = score;
+    if (cache.score !== score) {
+      if (cache.score !== undefined && score > cache.score) { hud['h-score'].classList.remove('bump'); void hud['h-score'].offsetWidth; hud['h-score'].classList.add('bump'); }
+      cache.score = score; hud['h-score'].textContent = fmt(score);
+    }
+    var ms = st.mission || null;
+    if (ms) {
+      var tv = ms.completed && ms.time != null ? ms.time : Math.max(0, (ms.elapsed || 0) - (ms.bonusTime || 0));
+      var tl2 = fmtTimeD(tv);
+      if (cache.time !== tl2) {
+        cache.time = tl2; hud['h-time'].textContent = tl2;
+        hud['h-timebox'].classList.toggle('urgent', tv >= 150);
+      }
+      var bt = ms.bonusTime || 0;
+      if (cache.bonus !== undefined && bt - cache.bonus > 0.05) pop('bonus', t('ev.bonusTime', { s: (bt - cache.bonus).toFixed(1) }));
+      cache.bonus = bt;
+    } else {
+      var tl = fmtTime(st.timeLeft);
+      if (cache.time !== tl) {
+        cache.time = tl; hud['h-time'].textContent = tl;
+        hud['h-timebox'].classList.toggle('urgent', st.timeLeft <= 10);
+      }
+    }
+    var cb = st.combo || {};
+    var key = (cb.count || 0) + '|' + (cb.multiplier || 1) + '|' + Math.round(cb.pending || 0);
+    if (cache.combo !== key) {
+      cache.combo = key;
+      var on = (cb.count || 0) > 0;
+      hud['h-combo'].hidden = !on;
+      if (on) { hud['h-mult'].textContent = '×' + (cb.multiplier || 1); hud['h-pend'].textContent = '+' + fmt(cb.pending || 0); }
+    }
+    var letters = st.letters || '';
+    var nextL = ms ? (ms.next || '') : '';
+    var lkey = ms ? 'm' + nextL : 'l' + letters;
+    if (cache.letters !== lkey) {
+      cache.letters = lkey;
+      var sp = hud['h-letters'].children, doneN = ms ? (nextL ? 'VANS'.indexOf(nextL) : 4) : 0, got = '';
+      for (var i = 0; i < sp.length; i++) {
+        var L1 = sp[i].textContent, on = ms ? i < doneN : letters.indexOf(L1) >= 0;
+        if (on) got += L1;
+        sp[i].classList.toggle('on', on);
+        sp[i].classList.toggle('next', !!ms && L1 === nextL);
+      }
+      hud['h-letters'].setAttribute('aria-label', got ? t('hud.letters', { letters: got.split('').join(' ') }) : t('hud.lettersNone'));
+    }
+    var comp = hud['h-comp'];
+    var lv = window.VS_LEVELS && S.levelId ? window.VS_LEVELS[S.levelId] : null, tg = null;
+    if (nextL && lv && lv.pickups) {
+      for (var pi = 0; pi < lv.pickups.length; pi++) if (lv.pickups[pi].letter === nextL) { tg = lv.pickups[pi]; break; }
+    }
+    if (tg) {
+      var dx = tg.x - st.x, dz = tg.z - st.z;
+      var ang = Math.atan2(dx, dz) - (st.heading || 0);
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      var deg = Math.round(-ang * 180 / Math.PI);
+      if (cache.arr !== deg) { cache.arr = deg; hud['h-arr'].style.transform = 'rotate(' + deg + 'deg)'; }
+      var dm = Math.round(Math.sqrt(dx * dx + dz * dz));
+      if (cache.dist !== dm) { cache.dist = dm; hud['h-dist'].textContent = dm + ' m'; }
+      if (cache.compL !== nextL) { cache.compL = nextL; hud['h-compl'].textContent = nextL; comp.setAttribute('aria-label', t('hud.compass', { letter: nextL })); }
+      if (comp.hidden) comp.hidden = false;
+    } else if (!comp.hidden) comp.hidden = true;
+    if (st.trickHints) {
+      S.simHints = true;
+      var th = st.trickHints;
+      setHints(I.trick(S.lang, th.t1 || ''), I.trick(S.lang, th.t2 || ''), I.trick(S.lang, th.t3 || ''));
+    }
+    var ct = st.checkersTotal | 0, cn = st.checkers | 0;
+    var ck = ct ? cn + '/' + ct : '';
+    if (cache.chk !== ck) {
+      cache.chk = ck;
+      hud['h-chk'].hidden = !ct;
+      if (ct) {
+        hud['h-chkn'].textContent = ck;
+        hud['h-chk'].setAttribute('aria-label', t('hud.checkers', { n: cn, total: ct }));
+      }
+    }
+    var nt = opts.nextTier || null;
+    var tk = nt ? nt.points + ':' + Math.floor(score / 10) : 'done';
+    if (cache.tier !== tk) {
+      cache.tier = tk;
+      if (nt) {
+        var base = 0, tiers = C.couponTiers;
+        for (var j = 0; j < tiers.length; j++) if (tiers[j].points < nt.points) base = tiers[j].points;
+        hud['h-fill'].style.width = (clamp((score - base) / Math.max(1, nt.points - base), 0, 1) * 100).toFixed(1) + '%';
+        hud['h-tier'].textContent = t('hud.nextBenefit', { name: benefitName(nt) || benefitName(benefitByPoints(nt.points)), points: fmt(nt.points) });
+      } else {
+        hud['h-fill'].style.width = '100%';
+        hud['h-tier'].textContent = t('hud.allCoupons');
+      }
+    }
+    var tr = st.trick && (st.trick.name || '');
+    if (cache.live !== tr) {
+      cache.live = tr;
+      hud['h-live'].textContent = tr ? I.trick(S.lang, tr) : '';
+      hud['h-live'].classList.toggle('show', !!tr);
+    }
+  }
+
+  function pop(cls, main, sub) {
+    var box = hud['h-pops'];
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = 'pop ' + cls;
+    d.innerHTML = '<b>' + h(main) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '');
+    box.appendChild(d);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1400);
+  }
+
+  function hudEvent(ev) {
+    if (!initialized || !ev) return;
+    switch (ev.type) {
+      case 'trick': pop('trick', I.trick(S.lang, ev.name), ev.points ? '+' + fmt(ev.points) : ''); break;
+      case 'combo': pop('combo', t('ev.combo', { mult: ev.multiplier || 1 }), ev.points ? '+' + fmt(ev.points) : ''); break;
+      case 'bail':
+        pop('bail', t('ev.bail'));
+        hud.flash.classList.remove('on'); void hud.flash.offsetWidth; hud.flash.classList.add('on');
+        break;
+      case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), ev.points ? '+' + fmt(ev.points) : ''); break;
+      case 'letterNext': pop('letter', t('ev.nextLetter', { letter: ev.letter || '' })); break;
+      case 'checker':
+        if (hud['h-chk']) { hud['h-chk'].classList.remove('bump'); void hud['h-chk'].offsetWidth; hud['h-chk'].classList.add('bump'); }
+        break;
+      case 'checkerBonus':
+        pop('combo', t('ev.checkerBonus', { n: ev.count || ev.n || ev.checkers || '' }).replace(/\s+/g, ' '), ev.points ? '+' + fmt(ev.points) : '');
+        break;
+      case 'vans': pop('vans', t('ev.vans'), ev.points ? '+' + fmt(ev.points) : ''); break;
+    }
+  }
+
+  /* ---------- controles táctiles ---------- */
+  var touch = { steer: 0, drive: 0, jumpHeld: false, trick1Held: false, trick2Held: false, trick3Held: false };
+  var joyId = null, joyOx = 0, joyOy = 0, JOY_R = 56;
+
+  var hintKey = null;
+  function setHints(a, b, c) {
+    var k = a + '|' + b + '|' + c;
+    if (k === hintKey || !hud['t-h1']) return;
+    hintKey = k;
+    hud['t-h1'].textContent = a; hud['t-h2'].textContent = b; hud['t-h3'].textContent = c;
+  }
+  function trickHint() {
+    if (S.simHints) return;
+    var ax = touch.steer, ay = touch.drive, d = 'x';
+    if (Math.max(Math.abs(ax), Math.abs(ay)) >= 0.45 && Math.abs(ay) >= Math.abs(ax)) d = ay > 0 ? 'xu' : 'xd';
+    var T = TRICKS[S.vehicle === 'bmx' ? 'bmx' : 'skate'];
+    setHints(T[d], T.c, T.z);
+  }
+  function resetTouch() {
+    touch.steer = 0; touch.drive = 0; touch.jumpHeld = false; touch.trick1Held = false; touch.trick2Held = false; touch.trick3Held = false;
+    joyId = null;
+    if (hud['t-knob']) hud['t-knob'].style.transform = '';
+    if (hud['t-joy']) { hud['t-joy'].classList.remove('active'); hud['t-joy'].style.left = ''; hud['t-joy'].style.top = ''; }
+    if (hud['t-jump']) hud['t-jump'].classList.remove('on');
+    ['t-t1', 't-t2', 't-t3'].forEach(function (id) { if (hud[id]) hud[id].classList.remove('on'); });
+    trickHint();
+  }
+  function buzz() { safe(function () { if (navigator.vibrate) navigator.vibrate(8); }); }
+
+  function bindHold(btn, prop) {
+    var pid = null;
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (pid !== null) return;
+      pid = e.pointerId; touch[prop] = true; btn.classList.add('on');
+      safe(function () { btn.setPointerCapture(pid); });
+      buzz();
+    });
+    var up = function (e) {
+      if (e.pointerId !== pid) return;
+      pid = null; touch[prop] = false; btn.classList.remove('on');
+    };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+  }
+
+  function bindTouch() {
+    var zone = hud['t-zone'], joy = hud['t-joy'], knob = hud['t-knob'];
+    zone.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (joyId !== null) return;
+      joyId = e.pointerId;
+      var r = zone.getBoundingClientRect();
+      joyOx = e.clientX; joyOy = e.clientY;
+      JOY_R = clamp(Math.min(window.innerWidth, window.innerHeight) * 0.14, 44, 64);
+      joy.style.left = (joyOx - r.left) + 'px'; joy.style.top = (joyOy - r.top) + 'px';
+      joy.classList.add('active');
+      safe(function () { zone.setPointerCapture(joyId); });
+    });
+    zone.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== joyId) return;
+      var dx = e.clientX - joyOx, dy = e.clientY - joyOy;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > JOY_R) { dx = dx / d * JOY_R; dy = dy / d * JOY_R; }
+      knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      var nx = dx / JOY_R, ny = dy / JOY_R, dz = 0.12;
+      var dead = function (v) { var a = Math.abs(v); return a < dz ? 0 : Math.sign(v) * (a - dz) / (1 - dz); };
+      touch.steer = clamp(-dead(nx), -1, 1);
+      touch.drive = clamp(-dead(ny), -1, 1);
+      trickHint();
+    });
+    var end = function (e) {
+      if (e.pointerId !== joyId) return;
+      joyId = null; touch.steer = 0; touch.drive = 0;
+      knob.style.transform = ''; joy.classList.remove('active'); joy.style.left = ''; joy.style.top = '';
+      trickHint();
+    };
+    zone.addEventListener('pointerup', end);
+    zone.addEventListener('pointercancel', end);
+    zone.addEventListener('lostpointercapture', end);
+    bindHold(hud['t-jump'], 'jumpHeld');
+    bindHold(hud['t-t1'], 'trick1Held');
+    bindHold(hud['t-t2'], 'trick2Held');
+    bindHold(hud['t-t3'], 'trick3Held');
+  }
+
+  /* ---------- silencio ---------- */
+  var ICON_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var ICON_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function updateMute() {
+    var A = window.VS_Audio, has = !!(A && typeof A.toggle === 'function'), muted = !!(A && A.muted);
+    if (!ui) return;
+    ui.querySelectorAll('[data-act="mute"]').forEach(function (b) {
+      b.hidden = !has && b.id === 'mutetog' ? true : b.hidden;
+      b.style.display = has ? '' : 'none';
+      b.innerHTML = muted ? ICON_OFF : ICON_ON;
+      b.setAttribute('aria-pressed', String(muted));
+      b.setAttribute('aria-label', t(muted ? 'audio.unmute' : 'audio.mute'));
+      b.title = t(muted ? 'audio.unmute' : 'audio.mute');
+    });
+  }
+
+  /* ---------- tutorial de la primera partida (una sola vez, máx. 10 s) ---------- */
+  var tut = { timer: null, i: 0 };
+  function tutSeen() { return safe(function () { return window.localStorage.getItem('vansspot.tutorial.v1') === '1'; }) === true; }
+  function tutMark() { safe(function () { window.localStorage.setItem('vansspot.tutorial.v1', '1'); }); }
+  function tutShow(i) {
+    tut.i = i;
+    var kb = !isTouch;
+    var cards = [
+      [t('tut.1.title'), t(kb ? 'tut.1.kb' : 'tut.1.touch')],
+      [t('tut.2.title'), t(kb ? 'tut.2.kb' : 'tut.2.touch')],
+      [t('tut.3.title'), t('tut.3.text')]
+    ];
+    hud['tut-t'].textContent = cards[i][0];
+    hud['tut-p'].textContent = cards[i][1];
+    var dots = hud['tut-d'].children;
+    for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i);
+    var card = hud.tut.firstChild;
+    card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
+  }
+  function tutEnd() {
+    clearTimeout(tut.timer); tut.timer = null;
+    if (hud.tut) hud.tut.hidden = true;
+  }
+  function tutStart() {
+    if (tutSeen()) return;
+    tutMark();
+    hud.tut.hidden = false;
+    tutShow(0);
+    var step = function () {
+      if (tut.i >= 2) { tut.timer = setTimeout(tutEnd, 3300); return; }
+      tut.timer = setTimeout(function () { tutShow(tut.i + 1); step(); }, 3300);
+    };
+    step();
+  }
+
+  /* ---------- selector de idioma ---------- */
+  function updateLangTog() {
+    var el = document.getElementById('langtog');
+    if (!el) return;
+    el.innerHTML = '<b class="' + (S.lang === 'es' ? 'on' : '') + '">ES</b><i>/</i><b class="' + (S.lang === 'en' ? 'on' : '') + '">EN</b>';
+    el.setAttribute('aria-label', t('lang.toggle'));
+  }
+
+  /* ---------- API ---------- */
+  var api = {
+    init: function (callbacks) {
+      cbs = callbacks || {};
+      ui = document.getElementById('ui');
+      setLang(storedLang());
+      S.lead = L.current();
+      if (S.lead && S.lead.lang && !safe(function () { return window.localStorage.getItem('vansspot.lang'); })) setLang(S.lead.lang);
+      S.gender = safe(function () { return window.localStorage.getItem('vansspot.gender'); }) === 'female' ? 'female' : 'male';
+      newSeed();
+      var coarse = safe(function () { return window.matchMedia('(pointer: coarse)').matches; });
+      isTouch = !!coarse || (navigator.maxTouchPoints > 0 && !safe(function () { return window.matchMedia('(pointer: fine)').matches; }));
+
+      ui.innerHTML = MENUS.map(function (n) {
+        return '<section class="screen" data-screen="' + n + '" hidden></section>';
+      }).join('') + buildHud() + '<button type="button" id="mutetog" class="langtog mutetog" data-act="mute" aria-pressed="false" hidden></button><button type="button" id="langtog" class="langtog" data-act="toggleLang" hidden></button><div id="foot" class="foot" hidden>' + h(C.countries[0].site) + '</div>';
+      MENUS.forEach(function (n) { secs[n] = ui.querySelector('[data-screen="' + n + '"]'); });
+      cacheHud();
+      applyStaticText();
+      updateLangTog();
+      bindTouch();
+
+      ui.addEventListener('click', onClick);
+      ui.addEventListener('input', onInput);
+      ui.addEventListener('change', onInput);
+      ui.addEventListener('focusout', onFocusOut);
+      ui.addEventListener('submit', function (e) { e.preventDefault(); if (e.target && e.target.id === 'lead-form') submitLead(); });
+      ui.addEventListener('contextmenu', function (e) { if (cur === 'play' || cur === 'pause') e.preventDefault(); });
+      ui.addEventListener('touchmove', function (e) { if (cur === 'play') e.preventDefault(); }, { passive: false });
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+      document.addEventListener('dblclick', function (e) { if (cur === 'play') e.preventDefault(); });
+      window.addEventListener('touchstart', function onFirstTouch() {
+        window.removeEventListener('touchstart', onFirstTouch, true);
+        if (!isTouch) { isTouch = true; if (cur === 'rider') render('rider'); if (cur === 'play') { hud.touch.hidden = false; hud['h-legend'].hidden = true; hintKey = null; S.simHints = false; trickHint(); } }
+      }, { capture: true, passive: true });
+      window.addEventListener('blur', resetTouch);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) resetTouch(); });
+      window.addEventListener('audiochange', updateMute);
+      updateMute();
+      initialized = true;
+      applyCountry('ar');
+    },
+
+    screen: function (name) {
+      if (!initialized) return;
+      var prev = cur;
+      cur = name;
+      if (name !== 'rider') ttStop(true);
+      var menu = MENUS.indexOf(name) >= 0;
+      MENUS.forEach(function (n) { secs[n].hidden = n !== name; });
+      if (menu) render(name);
+      var inGame = name === 'play' || name === 'pause';
+      hud.hud.hidden = !inGame;
+      hud.hud.classList.toggle('dim', name === 'pause');
+      hud.touch.hidden = !(name === 'play' && isTouch);
+      hud['h-legend'].hidden = isTouch;
+      if (name === 'play') { hintKey = null; S.simHints = false; trickHint(); }
+      if (name !== 'play') resetTouch();
+      if (name === 'play' && prev !== 'pause') { applyStaticText(); hud['h-pops'].innerHTML = ''; hud['h-live'].classList.remove('show'); cache = {}; }
+      var tog = document.getElementById('langtog');
+      tog.hidden = !(menu && name !== 'pause' && name !== 'lang');
+      document.getElementById('foot').hidden = !menu;
+      document.getElementById('mutetog').hidden = !menu;
+      updateMute();
+      if (name !== 'play') { if (name !== 'pause') tutEnd(); else if (hud.tut) hud.tut.hidden = true; }
+      if (name === 'play' && prev !== 'pause') tutStart();
+      if (name === 'lang') updateLangTog();
+      if (!menu && prev !== name) safe(function () { var a = document.activeElement; if (a && a.blur && ui.contains(a)) a.blur(); });
+    },
+
+    hud: hudUpdate,
+    event: hudEvent,
+
+    showEnd: function (data) {
+      data = data || {};
+      var e = S.end = {
+        score: data.score || 0, best: data.best || 0,
+        time: data.time != null ? data.time : null, completed: !!data.completed,
+        eligible: null, picked: null, coupon: null, claiming: false, err: '', loading: true
+      };
+      api.screen('end');
+      var API = window.VS_API;
+      var local = function () {
+        var out = [];
+        C.couponTiers.forEach(function (b) { if (e.score >= b.points) out.push(b.level); });
+        return out;
+      };
+      (S.runPromise || Promise.resolve(null)).then(function () {
+        if (API && typeof API.runEnd === 'function' && S.runId) {
+          return Promise.resolve(API.runEnd({ runId: S.runId, score: e.score, time: e.time, completed: e.completed, stats: data.stats || {} })).catch(function () { return null; });
+        }
+        return null;
+      }).then(function (res) {
+        var el = res && res.eligibleTiers && res.eligibleTiers.length ? res.eligibleTiers.slice() : (res && !res.demo && res.eligibleTiers ? [] : local());
+        e.eligible = el.sort(function (a, b) { return a - b; });
+        if (res && res.claimed && res.claimed.code) {
+          var b = benefitByLevel(res.claimed.tier);
+          e.coupon = { code: String(res.claimed.code), tier: res.claimed.tier, benefit: benefitName(res.claimed.benefit) || benefitName(b), emailSent: false, already: true, demo: !!res.demo };
+        }
+        e.loading = false;
+        if (cur === 'end' && S.end === e) render('end');
+      });
+    },
+
+    touchInput: function () {
+      return { steer: touch.steer, drive: touch.drive, jumpHeld: touch.jumpHeld, trick1Held: touch.trick1Held, trick2Held: touch.trick2Held, trick3Held: touch.trick3Held, trickHeld: touch.trick1Held };
+    },
+
+    t: t,
+    selection: selection,
+    resetTouch: resetTouch,
+    setLang: function (l) { setLang(l); updateLangTog(); applyStaticText(); if (MENUS.indexOf(cur) >= 0) render(cur); },
+    get lang() { return S.lang; },
+    get isTouch() { return isTouch; },
+    get current() { return cur; }
+  };
+
+  window.VS_UI = api;
+})();

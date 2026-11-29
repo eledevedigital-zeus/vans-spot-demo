@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Vans Spot · Skate y BMX con descuentos</title>
+  <meta name="description" content="Patiná las ciudades más icónicas, hacé trucos y ganá cupones de descuento de Vans. Jugá desde el celu o la compu.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vans Argentina">
+  <meta property="og:title" content="Vans Spot · Patiná, hacé trucos y ganá descuentos">
+  <meta property="og:description" content="Skate y BMX por Buenos Aires. Sumá puntos, juntá V-A-N-S y desbloqueá tu cupón.">
+  <meta property="og:image" content="assets/og-vans-spot.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:alt" content="Vans Spot: skate y BMX por Buenos Aires">
+  <meta property="og:locale" content="es_AR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vans Spot · Patiná, hacé trucos y ganá descuentos">
+  <meta name="twitter:description" content="Skate y BMX por Buenos Aires. Sumá puntos, juntá V-A-N-S y desbloqueá tu cupón.">
+  <meta name="twitter:image" content="assets/og-vans-spot.jpg">
+  <meta name="twitter:image:alt" content="Vans Spot: skate y BMX por Buenos Aires">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Vans Spot">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="ui"></div>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:600 18px system-ui;text-align:center;padding:24px">Vans Spot necesita JavaScript / needs JavaScript.</p></noscript>
+
+  <script src="three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/levels/buenos-aires.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/render/world.js"></script>
+  <script src="js/render/riders.js"></script>
+  <script src="js/render/camera.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/leads.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/main.js"></script>
+<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px/1.4 Arial,sans-serif;color:#fff;background:rgba(211,32,47,.9);padding:3px 10px;border-radius:10px;pointer-events:none">DEMO · los datos no se guardan y los cupones no son reales</div>
+</body>
+</html>
