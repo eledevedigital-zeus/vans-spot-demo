@@ -325,8 +325,88 @@
   /* ---------- miniaturas 3D de las zapatillas (render en vivo con VS_Riders.buildShoe) ---------- */
   var thumbs = {}, thumbPending = [], thumbTimer = null, thumbsFailed = false;
   function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
+  /* ---------- fotos reales del producto (se les quita el fondo beige en el navegador) ---------- */
+  var photos = {}, photoFail = {}, photoBusy = {};
+  function processPhoto(src) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image();
+      im.onerror = function () { reject(new Error('img')); };
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth, hh = im.naturalHeight;
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+          var g = cv.getContext('2d', { willReadFrequently: true });
+          g.drawImage(im, 0, 0);
+          var id = g.getImageData(0, 0, w, hh), px = id.data, N = w * hh, i, x, y;
+          // color de fondo = promedio de las cuatro esquinas
+          var br = 0, bg = 0, bb = 0, n = 0, cs = [[0, 0], [w - 6, 0], [0, hh - 6], [w - 6, hh - 6]];
+          cs.forEach(function (c) {
+            for (y = c[1]; y < c[1] + 6; y++) for (x = c[0]; x < c[0] + 6; x++) { var o = (y * w + x) * 4; br += px[o]; bg += px[o + 1]; bb += px[o + 2]; n++; }
+          });
+          br /= n; bg /= n; bb /= n;
+          var T1 = 6, T2 = 12;
+          var dist = function (p) { var dr = px[p] - br, dg = px[p + 1] - bg, db = px[p + 2] - bb; return Math.sqrt(dr * dr + dg * dg + db * db); };
+          var seen = new Uint8Array(N), stack = new Int32Array(N), sp = 0;
+          // pasa si es casi el color del fondo, o si es una sombra beige (más oscura y con tinte cálido) pegada al fondo
+          var okPx = function (p) {
+            var dd = dist(p);
+            if (dd < T2) return true;
+            var r = px[p], g2 = px[p + 1], b2 = px[p + 2];
+            return r - b2 >= 6 && r >= g2 && g2 >= b2 && dd < 70 && r <= br + 2;
+          };
+          var push = function (idx) { if (!seen[idx] && okPx(idx * 4)) { seen[idx] = 1; stack[sp++] = idx; } };
+          for (x = 0; x < w; x++) { push(x); push((hh - 1) * w + x); }
+          for (y = 0; y < hh; y++) { push(y * w); push(y * w + w - 1); }
+          while (sp) {
+            i = stack[--sp];
+            var p = i * 4, d = dist(p), a = d <= T1 ? 0 : (d < T2 ? (d - T1) / (T2 - T1) : 0);
+            if (a > 0) {
+              // quita el aporte del fondo en los bordes suavizados
+              px[p] = clamp((px[p] - br * (1 - a)) / a, 0, 255); px[p + 1] = clamp((px[p + 1] - bg * (1 - a)) / a, 0, 255); px[p + 2] = clamp((px[p + 2] - bb * (1 - a)) / a, 0, 255);
+            }
+            px[p + 3] = Math.round(a * 255);
+            x = i % w; y = (i - x) / w;
+            if (x > 0) push(i - 1);
+            if (x < w - 1) push(i + 1);
+            if (y > 0) push(i - w);
+            if (y < hh - 1) push(i + w);
+          }
+          g.putImageData(id, 0, 0);
+          // recorte al contenido
+          var x0 = w, x1 = 0, y0 = hh, y1 = 0;
+          for (y = 0; y < hh; y++) for (x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          if (x1 <= x0 || y1 <= y0) throw new Error('vacío');
+          var pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(hh - 1, y1 + pad);
+          var out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+          out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+          resolve(out.toDataURL('image/png'));
+        } catch (e) { reject(e); }
+      };
+      im.src = src;
+    });
+  }
+  function queuePhoto(o) {
+    if (photoBusy[o.id] || photos[o.id] || photoFail[o.id] || !o.photo) return;
+    photoBusy[o.id] = true;
+    processPhoto(o.photo).then(function (url) {
+      photos[o.id] = url; photoBusy[o.id] = false;
+      ui.querySelectorAll('[data-shoeid="' + o.id + '"]').forEach(function (el) { el.innerHTML = '<img class="shoe3d photo" alt="" src="' + url + '">'; });
+    }, function () {
+      photoFail[o.id] = true; photoBusy[o.id] = false;
+      if (cur === 'rider') render('rider');
+    });
+  }
+  function photoBlock(o) {
+    queuePhoto(o);
+    return '<span class="shoewrap mini" data-shoeid="' + h(o.id) + '">' + (photos[o.id] ? '<img class="shoe3d photo" alt="" src="' + photos[o.id] + '">' : '') + '</span>';
+  }
+
+  var thumbs = {}, thumbPending = [], thumbTimer = null, thumbsFailed = false;
+  function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
   function shoeBlock(o, plat) {
     var k = thumbKey(o, plat);
+    if (photos[o.id]) return '<span class="shoewrap" data-shoeid="' + h(o.id) + '"><img class="shoe3d photo" alt="" src="' + photos[o.id] + '"></span>';
+    if (o.photo && !photoFail[o.id]) { queuePhoto(o); return '<span class="shoewrap" data-shoeid="' + h(o.id) + '">' + shoeSvg(o, plat) + '</span>'; }
     if (thumbs[k]) return '<span class="shoewrap" data-shoek="' + h(k) + '"><img class="shoe3d" alt="" src="' + thumbs[k] + '"></span>';
     if (!thumbsFailed) {
       if (!thumbPending.some(function (p) { return p.k === k; })) thumbPending.push({ k: k, o: o, plat: plat });
@@ -478,7 +558,7 @@
       '<div class="rinfo"><span class="cname">' + h(bmx ? C.characters.maligno.name : t('rider.random')) + '</span>' + seg +
       (bmx ? '' : '<button type="button" class="btn ghost small" data-act="reroll"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('rider.reroll')) + '</button>') +
       '</div></div>' +
-      (capTxt ? '<p class="pcap" id="pcap">' + h(capTxt) + '</p>' : '') +
+      (capTxt ? '<div class="pcap" id="pcap">' + (cur_o.photo && !photoFail[cur_o.id] ? photoBlock(cur_o) : '') + '<p>' + h(capTxt) + '</p></div>' : '') +
       '<h2 class="h2">' + h(t('rider.outfit')) + '</h2>' +
       '<div class="grid g3 outfits" role="radiogroup" aria-label="' + h(t('rider.outfit')) + '">' + outfits + '</div>' +
       helpHtml() +
@@ -608,8 +688,11 @@
       if (next && e.eligible && e.eligible.length) html += '<p class="note center-t">' + h(t('end.next', { n: fmt(next.points - e.score), name: benefitName(next) })) + '</p>';
     }
 
-    html += '<div class="stack"><button type="button" class="btn ' + (e.coupon || !(e.eligible && e.eligible.length) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
-      shareBlock() +
+    var notDone = mis && !e.completed;
+    if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
+    html += '<div class="stack">' + (notDone ? shareBlock(true) : '') +
+      '<button type="button" class="btn ' + (!notDone && (e.coupon || !(e.eligible && e.eligible.length)) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
+      (notDone ? '' : shareBlock()) +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
     return html;
   };
@@ -639,8 +722,8 @@
     });
   }
 
-  function shareBlock() {
-    return '<button type="button" class="btn ghost" data-act="share"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M14 7a2.5 2.5 0 1 0-2.4-3.2L7 6.5a2.5 2.5 0 1 0 0 3.5l4.6 2.7A2.5 2.5 0 1 0 12.4 11L7.8 8.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('share.btn')) + '</button>' +
+  function shareBlock(hl) {
+    return '<button type="button" class="btn ' + (hl ? 'primary big pulse' : 'ghost') + '" data-act="share"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M14 7a2.5 2.5 0 1 0-2.4-3.2L7 6.5a2.5 2.5 0 1 0 0 3.5l4.6 2.7A2.5 2.5 0 1 0 12.4 11L7.8 8.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('share.btn')) + '</button>' +
       '<div class="sharebox" id="share-box" hidden><a class="btn small" id="share-wa" target="_blank" rel="noopener" href="#">' + h(t('share.whatsapp')) + '</a>' +
       '<button type="button" class="btn small" data-act="copyLink">' + h(t('share.copyLink')) + '</button>' +
       '<div class="note center-t" id="share-msg" role="status" aria-live="polite"></div></div>';

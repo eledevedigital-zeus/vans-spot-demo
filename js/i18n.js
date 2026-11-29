@@ -4,6 +4,7 @@
 
   var es = {
     'app.title': 'Vans Spot',
+    'end.shareCall': '¡Casi! Compartí el juego con tus amigos para que también vivan la experiencia VANS y vuelvan a intentarlo juntos.',
     'audio.mute': 'Silenciar',
     'audio.unmute': 'Activar sonido',
     'legend.mute': 'M: silenciar',
@@ -216,6 +217,7 @@
 
   var en = {
     'app.title': 'Vans Spot',
+    'end.shareCall': 'So close! Share the game with your friends so they can live the VANS experience too and try again together.',
     'audio.mute': 'Mute',
     'audio.unmute': 'Turn sound on',
     'legend.mute': 'M: mute',

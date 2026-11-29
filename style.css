@@ -510,3 +510,14 @@ kbd.wide { min-width: 130px; }
 .tut-dots i.on { background: var(--red); }
 .tut-skip { pointer-events: auto; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0, 0, 0, .6); color: #fff; font: 700 13px var(--body); cursor: pointer; touch-action: manipulation; }
 @media (max-height: 520px) { .tut { top: 36%; } .tut-card b { font-size: 20px; } }
+
+/* ================= ola 8 ================= */
+.shoe3d.photo { filter: drop-shadow(0 7px 6px rgba(0, 0, 0, .5)); max-height: 118px; width: 100%; object-fit: contain; }
+.shoewrap.mini { width: 92px; min-height: 0; flex: none; }
+.shoewrap.mini .shoe3d.photo { max-height: 62px; }
+.pcap { display: flex; align-items: center; gap: 10px; }
+.pcap p { margin: 0; }
+.sharecall { margin: 12px 0 8px; padding: 12px 14px; border-radius: 14px; background: rgba(211, 32, 47, .3); border: 2px solid var(--red); }
+.sharecall p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: #fff; }
+.btn.pulse { animation: sharePulse 1.2s ease-in-out infinite alternate; }
+@keyframes sharePulse { to { transform: scale(1.03); box-shadow: 0 4px 0 var(--red-d), 0 0 22px rgba(211, 32, 47, .8); } }

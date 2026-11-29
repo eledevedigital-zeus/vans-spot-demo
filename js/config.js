@@ -121,6 +121,13 @@
       }
     }
   };
+  var PHOTOS = {
+    'old-skool': 'assets/ads/modelo-old-skool.jpg',
+    'slip-on-checker': 'assets/ads/slip-on-checker-lateral.png',
+    'sk8-hi': 'assets/ads/modelo-sk8-hi.jpg',
+    'knu-skool': 'assets/ads/modelo-knu-skool.jpg'
+  };
+  outfits.forEach(function (o) { o.photo = PHOTOS[o.id] || null; });
   outfits.forEach(function (o) {
     var p = PRODUCT_INFO[o.id];
     if (!p) return;

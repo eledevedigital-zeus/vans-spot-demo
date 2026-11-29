@@ -74,6 +74,15 @@ window.VS_LEVELS['buenos-aires'] = {
     { kind: 'circle', x: -45.6, z: 9.6, r: 0.15, h: 3.4, model: 'none' },
     { kind: 'circle', x: 45.6, z: -9.6, r: 0.15, h: 3.4, model: 'none' },
     { kind: 'circle', x: -45.6, z: -9.6, r: 0.15, h: 3.4, model: 'none' },
+    // vidrios, bancos y validadores de las paradas del Metrobus (los dibuja world.js)
+    { kind: 'box', x: 17, z: 39, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: 17, z: 53, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: 17, z: -39, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: 17, z: -53, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: -17, z: 39, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: -17, z: 53, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: -17, z: -39, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
+    { kind: 'box', x: -17, z: -53, w: 0.9, d: 4.0, h: 2.4, rot: 0, model: 'none' },
     // carteles A de vereda (los dibuja world.js)
     { kind: 'box', x: 52, z: 7.9, w: 0.7, d: 0.55, h: 0.85, rot: 0, model: 'none' },
     { kind: 'box', x: 59.5, z: 7.9, w: 0.7, d: 0.55, h: 0.85, rot: 0, model: 'none' },
