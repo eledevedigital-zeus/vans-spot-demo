@@ -1018,7 +1018,7 @@
       var p0 = V(bx, 0.086 - Math.abs(f - 1.4) * 0.004, 0.002), th = a1, pts = [p0.clone().add(V(0, -0.016, 0)), p0], p = p0.clone();
       var segs = [0.46, 0.3, 0.24], angs = [a1, a2, a3], k;
       for (k = 0; k < 3; k++) { if (k) th += angs[k]; p = p.clone().add(V(Math.sin(sp) * Math.cos(th), Math.cos(th), Math.sin(th)).multiplyScalar(L * segs[k])); pts.push(p); }
-      b.add(chainGeo(pts, [rad[f] * 1.05, rad[f], rad[f] * 0.94, rad[f] * 0.86, rad[f] * 0.78], ref, 7), o);
+      b.add(chainGeo(pts, [rad[f] * 1.05, rad[f], rad[f] * 0.94, rad[f] * 0.86, rad[f] * 0.78], ref, 5), o);
     }
     var tx = -side, t0 = V(tx * 0.03, 0.028, 0.006);
     var t1 = curl ? V(tx * 0.03, 0.05, 0.03) : V(tx * 0.054, 0.05, 0.016);
@@ -1264,10 +1264,51 @@
     var r0 = pts[0][1], r1 = pts[pts.length - 1][1], p = [[-r0 * cap0, 0], [-r0 * 0.72 * cap0, r0 * 0.7]], i;
     for (i = 0; i < pts.length; i++) p.push([pts[i][0] * len, pts[i][1]]);
     if (capEnd !== false) p.push([len + r1 * 0.72, r1 * 0.7], [len + r1, 0]);
-    var g = lathe(p, radial || 16, 8 + pts.length * 3);
+    var g = lathe(p, radial || 16, 6 + pts.length * 2);
     return fn ? sculpt(g, function (v) { fn(v, v.y / len, Math.atan2(v.x, v.z)); }) : g;
   }
   function folds(v, t, a, amp, mask, freq) { var k = 1 + amp * mask * Math.sin(t * (freq || 34) + 2.2 * Math.sin(a * 2 + 1.3)); v.x *= k; v.z *= k; }
+
+  var COT = [0.97, 0], DEN = [0.9, 0];                           // algodón y denim: mates, sin brillo de plástico
+  function foldS(t, a, freq) { return Math.sin(t * freq + 2.2 * Math.sin(a * 2 + 1.3)); }       // mismo patrón que folds(): sirve para hornear luz en los pliegues
+  function profR(pf, y) { var j, a, b2; for (j = 0; j < pf.length - 1; j++) { a = pf[j]; b2 = pf[j + 1]; if (b2.y > a.y && a.y <= y && b2.y >= y) return a.x + (b2.x - a.x) * (y - a.y) / (b2.y - a.y); } return y < pf[0].y ? pf[0].x : pf[pf.length - 1].x; }
+  // borde del pantalón alrededor del tobillo, calculado sobre la zapatilla real: atrás apoya sobre el cuello y al frente queda por encima de los cordones
+  function hemModel(ft, R, contain, slim) {
+    var pts = [], N = 32, k, j, v = new T.Vector3(), hy = [];
+    ft.updateMatrixWorld(true);
+    ft.traverse(function (m) { if (m.isMesh && m.geometry.attributes.position) { var p = m.geometry.attributes.position, q; for (q = 0; q < p.count; q++) { v.fromBufferAttribute(p, q).applyMatrix4(m.matrixWorld); if (v.y > -0.05) pts.push(v.x, v.y, v.z); } } });
+    var zb = 0; for (j = 0; j < pts.length; j += 3) if (pts[j + 1] > -0.015 && -pts[j + 2] > zb) zb = -pts[j + 2];
+    var Rz = R, ez = 0, cz = 0; if (contain) { var zf = 0.052, zbk = zb + 0.015; Rz = (zf + zbk) / 2; cz = (zf - zbk) / 2; ez = Rz / R - 1; }      // el aro del ruedo se corre hacia atrás: abarca el talón y no avanza sobre los cordones
+    for (k = 0; k < N; k++) {
+      var ph = k / N * TAU, best = -0.03, cph = Math.cos(ph), fw = sstep(0.25, 0.9, cph);
+      for (j = 0; j < pts.length; j += 3) {
+        var ex = pts[j] / R, e2 = (pts[j + 2] - cz) / Rz; if (ex * ex + e2 * e2 > 1.1) continue;
+        var d = Math.abs(angDiff(ph, Math.atan2(ex, e2))); if (d > 0.7) continue;
+        var h = pts[j + 1] - 0.025 * d / 0.35; if (h > best) best = h;
+      }
+      hy.push(best + (slim ? lerp(0.012, 0.02, fw) : -0.012 + 0.012 * sstep(-0.7, 0.0, cph) + 0.016 * fw));
+    }
+    for (j = 0; j < 2; j++) hy = hy.map(function (y, i) { return (hy[(i + N - 1) % N] + 2 * y + hy[(i + 1) % N]) / 4; });
+    return { N: N, cz: cz, ez: ez, he: hy, at: function (a) { var u = (((a % TAU) + TAU) % TAU) / TAU * this.N, i = Math.floor(u) % this.N, f = u - Math.floor(u); return this.he[i] * (1 - f) + this.he[(i + 1) % this.N] * f; } };
+  }
+  // pliegues que se profundizan al doblar (rodilla / codo): solo se tocan los vértices cercanos a la articulación
+  function kneeSet(mesh, len, side, w0) {
+    var g = mesh.geometry, p = g.attributes.position, c = g.attributes.color, idx = [], rs = [], k;
+    for (k = 0; k < p.count; k++) { var y = p.getY(k), d = side > 0 ? y : len - y; if (d < w0 && d > -0.06) { idx.push(k); rs.push(p.getX(k), y, p.getZ(k), c.getX(k), c.getY(k), c.getZ(k), d); } }
+    return { m: mesh, idx: idx, rs: rs, last: -9 };
+  }
+  function kneeApply(ks, bn, amp) {
+    if (!ks || Math.abs(ks.last - bn) < 0.015) return; ks.last = bn;
+    var g = ks.m.geometry, p = g.attributes.position, c = g.attributes.color, r = ks.rs, n = ks.idx.length, k, o, x, z, d, ca, bk, fr, kk, sh, cr, g0;
+    for (k = 0; k < n; k++) {
+      o = k * 7; x = r[o]; z = r[o + 2]; d = r[o + 6]; ca = z / (Math.sqrt(x * x + z * z) + 1e-5);
+      bk = sstep(0.15, -0.9, ca); fr = sstep(-0.2, 0.8, ca); cr = gauss((d - 0.06) * (d - 0.06) / 0.0007); g0 = gauss(d * d / 0.003);
+      kk = 1 + bn * amp * (1.15 * bk * g0) - bn * amp * 0.45 * fr * cr;
+      sh = 1 - bn * (0.26 * fr * cr + 0.1 * bk * g0);
+      p.setXYZ(ks.idx[k], x * kk, r[o + 1], z * kk); c.setXYZ(ks.idx[k], r[o + 3] * sh, r[o + 4] * sh, r[o + 5] * sh);
+    }
+    p.needsUpdate = true; c.needsUpdate = true;
+  }
 
   function buildHuman(ch, isB) {
     var D = dims(ch, isB), fem = D.fem, i, sx, b;
@@ -1281,19 +1322,41 @@
     if (jersey && redShirt) accent = col('#141414');
     var H = { dim: D, thigh: [], shin: [], foot: [], upper: [], fore: [], hand: [], sway: [] };
 
-    // ── pelvis ──
+    // ── pelvis (cintura, pasadores, bolsillos, bragueta) ──
     var hips = new T.Group(); hips.name = 'hips'; H.hips = hips;
-    var pw = (fem ? 1.1 : 1.0) * (wide ? 1.08 : (baggy || shorts ? 1.04 : 0.97));
-    var pelP = prof([[-0.15, 0], [-0.142, 0.06], [-0.1, 0.132], [-0.05, 0.156], [0.0, 0.146], [0.04, 0.132], [0.09, 0.122], [0.135, 0.118], [0.15, 0.117], [0.156, 0.1]], 16);
-    var pelF = function (v) { v.x *= pw; v.z *= 0.7 * (wide ? 1.06 : 1); if (v.z < 0) v.z -= 0.008 * gauss((v.y + 0.06) * (v.y + 0.06) / 0.006) * sstep(0.0, -0.08, v.z); };
-    b = new Builder();
-    b.add(sculpt(new T.LatheGeometry(pelP, 24), pelF), { c: function (v, c) { c.copy(v.y > 0.118 ? pantsD : pants); }, pbr: FAB, uv: PUV });
-    for (i = 0; i < 2; i++) {          // bolsillos traseros
+    var pw = (fem ? 1.1 : 1.0) * (wide ? 1.08 : (baggy || shorts ? 1.04 : 0.97)), zk = 0.7 * (wide ? 1.06 : 1), PBR = jeans ? DEN : COT, thread = jeans ? mixc(pants, '#d9b46a', 0.4) : shade(pants, 0.86);
+    var pelP = prof([[-0.15, 0], [-0.142, 0.06], [-0.1, 0.132], [-0.05, 0.156], [0.0, 0.146], [0.04, 0.132], [0.09, 0.122], [0.135, 0.118], [0.15, 0.117], [0.156, 0.1]], 10);
+    var pelF = function (v) { v.x *= pw; v.z *= zk; if (v.z < 0) v.z -= 0.008 * gauss((v.y + 0.06) * (v.y + 0.06) / 0.006) * sstep(0.0, -0.08, v.z); };
+    var psf = function (y, phi, off) { var r = profR(pelP, y) + (off || 0); return [r * pw * Math.sin(phi), y, r * zk * Math.cos(phi)]; };
+    var pelB = new Builder(), ps, pu;
+    b = pelB;
+    b.add(sculpt(new T.LatheGeometry(pelP, 18), pelF), { c: function (v, c) {
+      c.copy(v.y > 0.118 ? pantsD : pants);
+      var a = Math.atan2(v.x, v.z), k = 1 - 0.16 * sstep(-0.05, -0.15, v.y) * (0.5 + 0.5 * Math.abs(Math.sin(a)));      // la entrepierna cae en sombra
+      k *= 1 + 0.05 * Math.sin(a * 6 + v.y * 40) * sstep(0.12, -0.06, v.y);
+      c.r *= k; c.g *= k; c.b *= k;
+    }, pbr: PBR, uv: PUV });
+    b.add(patch(bandOf(pelP, 0.104, 0.152, 2), 0, 18, 0, TAU, pelF, 0.0035), { c: pantsD, pbr: PBR, uv: PUV });          // pretina
+    [0.44, -0.44, 1.5, -1.5, PI].forEach(function (ph) { b.add(rbox(0.013, 0.036, 0.006, 0.0015, 1), { c: pantsD, pbr: PBR, p: psf(0.128, ph, 0.007), r: [0, ph, 0] }); });   // pasadores del cinturón
+    for (i = 0; i < 2; i++) {
       sx = i ? -1 : 1;
-      b.add(patch(bandOf(pelP, -0.085, 0.02, 4), 0, 5, PI + sx * 0.5 - 0.3, 0.6, pelF, 0.0035), { c: pantsD, pbr: FAB });
+      var pk = [];
+      for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk.push(psf(0.03 - 0.125 * pu, sx * (1.04 - 0.6 * Math.pow(pu, 0.85)), 0.0036)); }                // bolsillo oblicuo del frente
+      tube(b, pk, 0.0024, { c: shade(pants, 0.78), pbr: PBR }, 4, 8, false);
+      if (jeans) {
+        var pk2 = []; for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk2.push(psf(0.016 - 0.12 * pu, sx * (1.0 - 0.6 * Math.pow(pu, 0.85)), 0.0033)); }
+        tube(b, pk2, 0.0014, { c: thread, pbr: PBR }, 3, 8, false);
+        b.add(ell(0.0042, 0.0042, 0.0018, 6, 4), { c: '#b8b2a4', pbr: METAL, p: pk[0] });
+        b.add(ell(0.0042, 0.0042, 0.0018, 6, 4), { c: '#b8b2a4', pbr: METAL, p: pk[6] });
+      }
+      b.add(patch(bandOf(pelP, -0.085, 0.02, 4), 0, 5, PI + sx * 0.5 - 0.3, 0.6, pelF, 0.0035), { c: pantsD, pbr: PBR });   // bolsillos traseros
     }
     b.add(rbox(0.012, 0.02, 0.003, 0.001, 1), { c: RED, pbr: FAB, p: [-0.118 * pw * Math.sin(0.32), 0.005, -0.112 * Math.cos(0.32) - 0.018], r: [0, PI + 0.3, 0] });
-    hips.add(b.mesh('pelvis'));
+    var fl = []; for (ps = 0; ps <= 4; ps++) fl.push(psf(0.012 - 0.11 * ps / 4, 0, 0.0042));                                     // bragueta
+    tube(b, fl, 0.0018, { c: shade(pants, 0.8), pbr: PBR }, 4, 6, false);
+    var jc = []; for (ps = 0; ps <= 6; ps++) { pu = ps / 6; jc.push(psf(-0.01 - 0.088 * pu - 0.012 * pu * pu, 0.075 * Math.cos(pu * PI * 0.62), 0.0036)); }   // costura en J
+    tube(b, jc, 0.0013, { c: thread, pbr: PBR }, 3, 8, false);
+    if (jeans) b.add(ell(0.0055, 0.0055, 0.002, 8, 4), { c: '#b8b2a4', pbr: METAL, p: psf(0.006, 0, 0.0075) });
 
     // ── torso ──
     var torso = new T.Group(); torso.name = 'torso'; torso.position.set(0, 0.06, 0); hips.add(torso); H.torso = torso;
@@ -1303,7 +1366,7 @@
     var hemR = crop && !hoodie ? Math.max(waist * 1.16, 0.14) : Math.max(waist * 1.1, 0.163 * (fem ? 1.06 : 1));
     var tpts = [[hem - 0.012, hemR * 0.9], [hem - 0.004, hemR * 0.99], [hem + 0.012, hemR], [hem + 0.06, lerp(hemR, waist, 0.4)], [Math.max(0.13, hem + 0.1), waist], [0.25, chest], [D.shY - 0.03, shR * 0.99], [D.shY + 0.012, shR * 0.95], [D.shY + 0.05, shR * 0.72], [D.neckY - 0.014, 0.098], [D.neckY + 0.004, 0.068], [D.neckY + 0.008, 0.058]];
     if (hoodie) tpts.splice(0, 3, [hem - 0.0, hemR * 0.9], [hem + 0.006, hemR * 0.985], [hem + 0.03, hemR * 0.99], [hem + 0.045, hemR * 1.06]);
-    var tprof = prof(tpts, 30);
+    var tprof = prof(tpts, 20);
     var tF = function (v) {
       var a = Math.atan2(v.x, v.z), y = v.y, front = v.z > 0 ? 1 : 0, zs = lerp(0.74, 0.6, sstep(-0.05, D.shY, y));
       v.z *= zs;
@@ -1313,12 +1376,19 @@
       if (y < 0.2) { var k = 1 + (hoodie ? 0.012 : 0.02) * Math.sin(a * 5 + y * 26) * sstep(0.2, hem + 0.02, y) * (1 - 0.5 * front); v.x *= k; v.z *= k; }   // caída de la tela
       if (hoodie && y < hem + 0.036) { var rb = 1 + 0.008 * Math.sin(a * 44); v.x *= rb; v.z *= rb; }
     };
-    b = new Builder();
-    b.add(sculpt(new T.LatheGeometry(tprof, 28), tF), { c: function (v, c) {
+    var pelGeo = pelB.build(); pelGeo.translate(0, -0.06, 0);       // el pantalón vive en la misma malla que la remera: una llamada menos y sin cortes entre ambos
+    b = new Builder(); b.add(pelGeo, { raw: true }); var nPel = b.n;
+    b.add(sculpt(new T.LatheGeometry(tprof, 22), tF), { c: function (v, c) {
       c.copy(shirt);
-      if (jersey) { var a = Math.abs(Math.atan2(v.x, v.z)); if (a > 1.2 && a < 1.94 && v.y < D.shY - 0.05) c.copy(accent); if (v.y < hem + 0.02) c.copy(accent); }
+      if (jersey) { var a0 = Math.abs(Math.atan2(v.x, v.z)); if (a0 > 1.2 && a0 < 1.94 && v.y < D.shY - 0.05) c.copy(accent); if (v.y < hem + 0.02) c.copy(accent); }
       if (hoodie && v.y < hem + 0.04) c.copy(shirtD);
-    }, pbr: FAB, uv: R_FABRIC });
+      // luz horneada en el color: pliegues suaves, axila, cintura y costura del ruedo (algodón mate, sin brillo)
+      var a = Math.atan2(v.x, v.z), y = v.y, ax = Math.abs(v.x), kf = 1 + 0.1 * Math.sin(a * 5 + y * 26) * sstep(0.2, hem + 0.02, y);
+      kf *= 1 - 0.12 * sstep(chest * 0.7, chest * 0.96, ax) * gauss((y - 0.28) * (y - 0.28) / 0.002);
+      kf *= 1 - 0.08 * gauss((y - 0.13) * (y - 0.13) / 0.003) * (0.6 + 0.4 * Math.sin(a * 3 + 0.6));
+      kf *= 1 - 0.1 * gauss((y - (hem + 0.014)) * (y - (hem + 0.014)) / 0.00004) - 0.04 * sstep(hem + 0.05, hem, y);
+      c.r *= kf; c.g *= kf; c.b *= kf;
+    }, pbr: COT, uv: R_FABRIC });
     var band = function (y0, y1) { return bandOf(tprof, y0, y1, 6); };
     var backPrint = function () {
       var dsg = ch.design || 'logo';
@@ -1369,33 +1439,55 @@
     // costuras de los hombros
     if (!hoodie) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[sx * 0.07, D.neckY - 0.006, -0.012], [sx * D.shX * 0.72, D.shY + 0.052, -0.012], [sx * (D.shX + 0.005), D.shY + 0.03, -0.01]], 0.0022, { c: shirtD, pbr: FAB }, 4, 6, false); }
     var teeMesh = b.mesh('torso'); torso.add(teeMesh);
-    // la parte baja de la remera acompaña a la cadera y la de arriba al pecho: el torso se dobla sin que la tela atraviese el pantalón
+    // la parte baja de la remera acompaña a la cadera y la de arriba al pecho; además se aparta de la cadera y de los muslos al flexionar (sin atravesar el pantalón)
     (function () {
       var ga = teeMesh.geometry, pa = ga.attributes.position, na = ga.attributes.normal, n = pa.count, k, L = 12;
-      var rest = pa.array.slice(), restN = na.array.slice(), idx = [], lv = [];
-      for (k = 0; k < n; k++) { var yy = rest[k * 3 + 1], uu = sstep(-0.03, 0.18, yy); if (uu < 0.999) { idx.push(k); lv.push(Math.round(uu * (L - 1))); } }
-      var mats = [], eu = new T.Euler(), dm = new T.Object3D();
+      var rest = pa.array.slice(), restN = na.array.slice(), pz = pa.array.slice(), idx = [], lv = [], cl = [];
+      for (k = 0; k < n; k++) { var yy = rest[k * 3 + 1], uu = k < nPel ? 0 : sstep(-0.03, 0.18, yy); if (uu < 0.999) { idx.push(k); lv.push(Math.round(uu * (L - 1))); if (k >= nPel) cl.push(k); } }
+      var mats = [], eu = new T.Euler(), dm = new T.Object3D(), im = new T.Matrix4(), sg = new T.Vector3(), q = new T.Vector3(), w = new T.Vector3();
       for (k = 0; k < L; k++) mats.push(new T.Matrix4());
-      H.tee = { sway: dm, last: [9, 9, 9, 9, 9], apply: function (pi, tw, tr, sx, sz) {
+      var thr = function (t) { var P = H.thP, j = 0; while (j < P.length - 2 && t > P[j + 1][0]) j++; return lerp(P[j][1], P[j + 1][1], clamp((t - P[j][0]) / (P[j + 1][0] - P[j][0]), 0, 1)); };
+      H.tee = { sway: dm, nPel: nPel, last: [9, 9, 9, 9, 9], apply: function (pi, tw, tr, sx, sz) {
         var l = this.last;
         if (Math.abs(l[0] - pi) + Math.abs(l[1] - tw) + Math.abs(l[2] - tr) + Math.abs(l[3] - sx) + Math.abs(l[4] - sz) < 0.002) return;
         l[0] = pi; l[1] = tw; l[2] = tr; l[3] = sx; l[4] = sz;
-        var j, v = new T.Vector3(), nv = new T.Vector3();
+        var j, v = new T.Vector3(), nv = new T.Vector3(), wr = 0.014 * clamp(Math.abs(pi) / 0.7, 0, 1);
         for (j = 0; j < L; j++) { var f = 1 - j / (L - 1); eu.set(-pi * f + sx * f, -tw * f, -tr * f + sz * f, 'ZXY'); mats[j].makeRotationFromEuler(eu); }
-        var pr = pa.array, nr = na.array;
+        var nr = na.array;
         for (j = 0; j < idx.length; j++) {
           var i3 = idx[j] * 3, M = mats[lv[j]];
-          v.set(rest[i3], rest[i3 + 1], rest[i3 + 2]).applyMatrix4(M); pr[i3] = v.x; pr[i3 + 1] = v.y; pr[i3 + 2] = v.z;
+          v.set(rest[i3], rest[i3 + 1], rest[i3 + 2]);
+          if (wr > 0.001 && idx[j] >= nPel) { var ry = rest[i3 + 1], kk = 1 + wr * Math.sin(ry * 74 + Math.atan2(rest[i3], rest[i3 + 2]) * 2) * gauss((ry - 0.1) * (ry - 0.1) / 0.0025); v.x *= kk; v.z *= kk; }      // arruga de la cintura al inclinarse
+          v.applyMatrix4(M); pz[i3] = v.x; pz[i3 + 1] = v.y; pz[i3 + 2] = v.z;
           nv.set(restN[i3], restN[i3 + 1], restN[i3 + 2]).transformDirection(M); nr[i3] = nv.x; nr[i3 + 1] = nv.y; nr[i3 + 2] = nv.z;
         }
-        pa.needsUpdate = true; na.needsUpdate = true;
+        na.needsUpdate = true;
+      }, collide: function (tm, kn) {
+        var pr = pa.array, j, i, o;
+        im.copy(tm).invert();
+        for (j = 0; j < idx.length; j++) { o = idx[j] * 3; pr[o] = pz[o]; pr[o + 1] = pz[o + 1]; pr[o + 2] = pz[o + 2]; }
+        for (j = 0; j < cl.length; j++) {
+          o = cl[j] * 3; w.set(pz[o], pz[o + 1], pz[o + 2]).applyMatrix4(tm);
+          var moved = false;
+          if (w.y > -0.15 && w.y < 0.17) { var rp = profR(pelP, w.y) + 0.009 + 0.014 * sstep(0.0, -0.05, w.z), qx = w.x / (pw * rp), qz = w.z / (zk * rp), qq = qx * qx + qz * qz; if (qq < 1 && qq > 1e-6) { var s = 1 / Math.sqrt(qq); w.x *= s; w.z *= s; moved = true; } }
+          for (i = 0; i < 2; i++) {
+            var Jx = i ? -D.hipX : D.hipX; sg.set(kn[i].x - Jx, kn[i].y - D.hipY, kn[i].z); var l2 = sg.lengthSq(), ln = Math.sqrt(l2);
+            q.set(w.x - Jx, w.y - D.hipY, w.z); var dt = q.dot(sg) / l2, tt = clamp(dt, 0, 1), rr = thr(tt);
+            if (dt < 0) { var u = -dt * ln / (0.5 * H.thP[0][1]); rr *= Math.sqrt(Math.max(0, 1 - u * u)); }
+            rr += 0.008;
+            var cx = Jx + sg.x * tt, cy = D.hipY + sg.y * tt, cz = sg.z * tt, dx = w.x - cx, dy = w.y - cy, dz = w.z - cz, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dd < rr && dd > 1e-4) { var fk = rr / dd; w.set(cx + dx * fk, cy + dy * fk, cz + dz * fk); moved = true; }
+          }
+          if (moved) { w.applyMatrix4(im); pr[o] = w.x; pr[o + 1] = w.y; pr[o + 2] = w.z; }
+        }
+        pa.needsUpdate = true;
       } };
       H.sway.push({ o: dm, len: 0.1, k: 0.9, torso: true });
     })();
     if (ch.chain) {       // cadenita dorada: cuelga del cuello y se balancea sola
       var gold = { c: '#e2b64e', pbr: [0.28, 0.55] }, cg = new T.Group(), cbd = new Builder();
       cg.position.set(0, D.neckY + 0.002, -0.02);
-      tube(cbd, [[-0.062, 0, 0], [-0.068, -0.014, 0.065], [-0.045, -0.057, 0.112], [0, -0.107, 0.132], [0.045, -0.057, 0.112], [0.068, -0.014, 0.065], [0.062, 0, 0]], 0.0022, gold, 5, 20, false);
+      tube(cbd, [[-0.062, 0, 0], [-0.068, -0.014, 0.065], [-0.045, -0.057, 0.112], [0, -0.107, 0.132], [0.045, -0.057, 0.112], [0.068, -0.014, 0.065], [0.062, 0, 0]], 0.0022, gold, 5, 14, false);
       cbd.add(ell(0.006, 0.009, 0.003, 8, 6), { c: gold.c, pbr: gold.pbr, p: [0, -0.118, 0.134] });
       cg.add(cbd.mesh('chain')); torso.add(cg); H.sway.push({ o: cg, len: 0.12, k: 1.3, torso: true, fwdOnly: true, gain: 0.45 });
     }
@@ -1417,24 +1509,64 @@
     // ── piernas ──
     var L = D.leg, rH = wide ? 0.106 : (baggy ? 0.096 : (shorts ? 0.09 : (jogger ? 0.088 : 0.08))), rK = wide ? 0.1 : (baggy ? 0.083 : (shorts ? 0.1 : (jogger ? 0.07 : 0.062))), rA = jeans ? 0.1 : (wide ? 0.101 : (baggy ? 0.077 : (jogger ? 0.056 : 0.05)));
     if (ch.legW) { rK *= ch.legW; rA *= ch.legW; rH *= 0.5 + 0.5 * ch.legW; }
-    var seamC = jeans ? mixc(pants, '#d9b46a', 0.55) : pantsD;
     if (fem) { rH *= 0.97; if (!wide) rK *= 0.96; }
-    var skK = fem ? 0.052 : 0.056;
+    var skK = fem ? 0.052 : 0.056, cotP = jeans ? DEN : COT, light = new T.Color(0.82, 0.86, 0.9);
+    // las dos zapatillas se arman primero: el ruedo del pantalón se calcula sobre su borde real
+    var shoeF = [buildShoe(ch._shoe, !!ch._platform, ch._shoeOpts), buildShoe(ch._shoe, !!ch._platform, ch._shoeOpts)];
+    var hemR = fit === 'slim' ? rA * 1.08 : rA * 1.05, pp, pf, pfH, jB = 9999, hemAO = [];
+    var HM = shorts ? null : hemModel(shoeF[0], jogger ? 0.05 : hemR, !jogger && fit !== 'slim', fit === 'slim' || jogger);
+    var legMask = function (t) { return sstep(0.6, 0.95, t) + sstep(0.22, 0.02, t) * 0.6; };
+    var shinMask = function (t) { return jeans ? sstep(0.55, 0.9, t) + sstep(0.2, 0.02, t) * 0.4 : (jogger ? sstep(0.45, 0.72, t) * sstep(0.8, 0.76, t) + sstep(0.2, 0.02, t) * 0.5 : sstep(0.6, 0.92, t) + sstep(0.2, 0.02, t) * 0.5); };
+    var shinFq = jeans ? 56 : (jogger ? 50 : (baggy || wide ? 44 : 36)), shinAmp = jeans ? 0.07 : (jogger ? 0.05 : (baggy || wide ? 0.05 : 0.02));
+    // ruedo: sube al frente (arriba de los cordones) y apoya atrás sobre el cuello de la zapatilla; se apila en 2 pliegues blandos
+    var Yb = jogger ? L - 0.046 : L, st1 = fit === 'slim' ? 0.028 : (jeans || wide ? 0.075 : 0.065);
+    var hemShift = function (v, w) {
+      if (!HM) return;
+      var a = Math.atan2(v.x, v.z), s = (L - HM.at(a)) - Yb;
+      if (jogger) s = Math.min(0, s);
+      v.y += s * w; v.z = v.z * (1 + HM.ez * w) + HM.cz * w;
+    };
+    if (!shorts) {
+      if (jeans) pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.3)], [L * 0.7, rA]];
+      else if (jogger) { var cf = 0.05; pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.35, lerp(rK, rA, 0.4)], [L - 0.14, rA * 1.12], [L - 0.105, rA * 1.2], [L - 0.092, cf], [L - 0.07, cf * 0.98], [L - 0.05, cf], [L - 0.046, cf * 0.9], [L - 0.06, cf * 0.78]]; }
+      else pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.25) * (fit === 'slim' ? 1.04 : 1)], [L * 0.7, lerp(rK, rA, 0.88)]];
+      if (!jogger) {
+        pp.push([L - 0.15, hemR * 0.995]);
+        pf = prof(pp, jeans ? 14 : 12);
+        var hp = [[L - 0.15, hemR * 0.995], [L - 0.118, hemR * (1 + st1 * 0.5)], [L - 0.1, hemR * (1 + st1 * 1.25)], [L - 0.083, hemR * (1 + st1 * 0.35)], [L - 0.066, hemR * (1 + st1 * 0.95)], [L - 0.05, hemR * (1 + st1 * 1.1)], [L - 0.034, hemR * (1 + st1 * 0.4)],
+          [L - 0.016, hemR * (1 + st1 * 0.6)], [L - 0.004, hemR * (1 + st1 * 0.2)], [L + 0.001, hemR * 0.985], [L - 0.004, hemR * 0.93], [L - 0.03, hemR * 0.88], [L - 0.07, hemR * 0.86]];
+        pfH = prof(hp, 14);
+        var mxy = -9, jj; for (jj = 0; jj < pfH.length; jj++) if (pfH[jj].y > mxy) { mxy = pfH[jj].y; jB = jj; }
+        for (jj = 0; jj < pfH.length; jj++) { var pa0 = pfH[Math.max(0, jj - 1)], pb0 = pfH[Math.min(pfH.length - 1, jj + 1)]; hemAO.push(clamp((pfH[jj].x - 0.5 * (pa0.x + pb0.x)) / (hemR * st1) * 0.07, -0.14, 0.1)); }
+      } else { pf = prof(pp, 26); var mxy2 = -9, jk; for (jk = 0; jk < pf.length; jk++) if (pf[jk].y > mxy2) { mxy2 = pf[jk].y; jB = jk; } }
+    }
+    H.knee = []; H.thP = shorts ? [[0, rH], [0.5, rH * 1.01], [0.8, rK], [1, rK]] : [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]];
+    var lightK = jeans ? 0.42 : 0;
+    var legCol = function (mask, freq, wear) {
+      return function (v, c) {
+        c.copy(pants); var t = v.y / L, a = Math.atan2(v.x, v.z), s = foldS(t, a, freq) * mask(t), k = 1 + 0.15 * s;
+        var sa = Math.abs(a) - 1.57; k *= 1 - 0.07 * gauss(sa * sa / 0.03);                      // costura lateral: apenas más oscura, sin hilo claro
+        if (jeans) c.lerp(light, clamp(wear(v, t, a), 0, lightK));
+        c.r *= k; c.g *= k; c.b *= k;
+      };
+    };
+    var wearThigh = function (v, t) { return (v.z > 0 ? 1 : 0.35) * (0.3 * gauss((t - 0.45) * (t - 0.45) / 0.05) + 0.34 * gauss((t - 0.97) * (t - 0.97) / 0.01)); };
+    var wearShin = function (v, t) { return (v.z > 0 ? 1 : 0.4) * 0.24 * gauss(t * t / 0.012) + 0.22 * gauss((t - 0.8) * (t - 0.8) / 0.03); };
     for (i = 0; i < 2; i++) {
       // muslo
       b = new Builder();
       if (shorts) {
         b.add(limb(L, [[0, 0.074], [0.5, 0.068], [1, skK]], 14, function (v, t) { if (v.z > 0) v.z += 0.006 * gauss((t - 0.95) * (t - 0.95) / 0.01); }), { c: skin, pbr: SKIN });
         var sh = lathe([[-rH * 0.5, 0], [-rH * 0.36, rH * 0.72], [0, rH], [L * 0.4, rH * 1.02], [L * 0.8, rK * 1.0], [L * 0.86, rK * 1.02], [L * 0.868, rK * 0.99], [L * 0.85, rK * 0.93], [L * 0.8, rK * 0.9]], 18, 22);
-        b.add(sculpt(sh, function (v) { folds(v, v.y / L, Math.atan2(v.x, v.z), 0.03, sstep(0.3, 0.8, v.y / L), 26); }), { c: function (v, c) { c.copy(v.y > L * 0.835 ? pantsD : pants); }, pbr: FAB, uv: R_FABRIC });
+        b.add(sculpt(sh, function (v) { folds(v, v.y / L, Math.atan2(v.x, v.z), 0.03, sstep(0.3, 0.8, v.y / L), 26); }), { c: function (v, c) { c.copy(v.y > L * 0.835 ? pantsD : pants); var t = v.y / L, k = 1 + 0.14 * foldS(t, Math.atan2(v.x, v.z), 26) * sstep(0.3, 0.8, t); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
       } else {
-        b.add(limb(L, [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]], 18, function (v, t, a) {
-          folds(v, t, a, baggy || wide || jogger ? 0.04 : 0.018, sstep(0.6, 0.95, t) + sstep(0.22, 0.02, t) * 0.6, 30);
+        b.add(limb(L, [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]], 12, function (v, t, a) {
+          folds(v, t, a, baggy || wide || jogger ? 0.04 : 0.018, legMask(t), 30);
           if (v.z > 0) v.z += 0.006 * gauss((t - 0.96) * (t - 0.96) / 0.012);
-        }, true, 0.5), { c: jeans ? function (v, c) { c.copy(pants); var t = v.y / L, f = (v.z > 0 ? 1 : 0.35) * (0.3 * gauss((t - 0.45) * (t - 0.45) / 0.05) + 0.34 * gauss((t - 0.97) * (t - 0.97) / 0.01)); c.lerp(_c2.setRGB(0.82, 0.86, 0.9), clamp(f, 0, 0.4)); } : pants, pbr: FAB, uv: PUV });
-        if (jeans || jogger) for (var sI2 = -1; sI2 <= 1; sI2 += 2) tube(b, [[sI2 * (rH + 0.002), 0.02, 0], [sI2 * (lerp(rH, rK, 0.42) + 0.003), L * 0.45, 0], [sI2 * (rK + 0.002), L, 0]], 0.0026, { c: seamC, pbr: FAB }, 4, 6, false);
+        }, true, 0.5), { c: legCol(legMask, 30, wearThigh), pbr: cotP, uv: PUV });
       }
       var th = b.mesh('thigh'); hips.add(th); H.thigh.push(th);
+      var kth = shorts ? null : kneeSet(th, L, -1, 0.15);
       // pantorrilla
       b = new Builder();
       if (shorts) {
@@ -1442,28 +1574,38 @@
         var s0 = L * 0.66;
         b.add(lathe([[s0 - 0.004, 0.036], [s0, 0.0475], [s0 + 0.02, 0.0465], [L * 0.9, 0.043], [L + 0.02, 0.042]], 14, 10), { c: function (v, c) { c.copy(sock); var d = v.y - s0; if ((d > 0.016 && d < 0.027) || (d > 0.036 && d < 0.047)) c.copy(lum(sock) > 0.5 ? (i ? col('#16161a') : col(RED)) : col('#f2efe8')); }, pbr: FAB });
       } else {
-        var hemR = fit === 'slim' ? rA * 1.08 : rA * 1.05, pp;
-        if (jeans) {
-          // jean ancho que cae y se apila sobre la zapatilla
-          pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.3)], [L * 0.7, rA], [L - 0.04, hemR], [L + 0.004, hemR * 1.05], [L + 0.014, hemR * 1.02], [L + 0.01, hemR * 0.92], [L - 0.02, hemR * 0.84]];
-        } else if (jogger) {
-          // jogger: se afina, frunce y termina en puño elástico
-          var cf = 0.05;
-          pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.35, lerp(rK, rA, 0.4)], [L - 0.14, rA * 1.12], [L - 0.105, rA * 1.2], [L - 0.092, cf], [L - 0.07, cf * 0.98], [L - 0.05, cf], [L - 0.046, cf * 0.9], [L - 0.06, cf * 0.78]];
-        } else { var Lh = fit === 'slim' ? L - 0.035 : L; pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.25) * (fit === 'slim' ? 1.04 : 1)], [L * 0.75, lerp(rK, rA, 0.9)], [Lh - 0.05, hemR], [Lh - 0.022, hemR * 1.03], [Lh - 0.012, hemR * 1.0], [Lh - 0.016, hemR * 0.9], [Lh - 0.04, hemR * 0.82]]; }
-        b.add(sculpt(lathe(pp, 16, jeans || jogger ? 26 : 20), function (v) {
+        var shinF = function (v) {
           var t = v.y / L, a = Math.atan2(v.x, v.z);
-          if (jeans) folds(v, t, a, 0.07, sstep(0.55, 0.9, t) + sstep(0.2, 0.02, t) * 0.4, 56);
-          else if (jogger) { folds(v, t, a, 0.05, sstep(0.45, 0.72, t) * sstep(0.8, 0.76, t) + sstep(0.2, 0.02, t) * 0.5, 50); if (t > 0.79) { var kr = 1 + 0.035 * Math.sin(a * 20); v.x *= kr; v.z *= kr; } }
-          else folds(v, t, a, baggy || wide ? 0.05 : 0.02, sstep(0.6, 0.92, t) + sstep(0.2, 0.02, t) * 0.5, baggy || wide ? 44 : 36);
+          folds(v, t, a, shinAmp, shinMask(t), shinFq);
+          if (jogger && t > 0.79) { var kr = 1 + 0.035 * Math.sin(a * 20); v.x *= kr; v.z *= kr; }
           if (v.z < 0 && fit === 'slim') v.z -= 0.008 * gauss((t - 0.3) * (t - 0.3) / 0.03);
-          if (fit !== 'slim' && !jogger && t > 0.7) { var hk = sstep(0.7, 0.95, t); v.z = v.z * (1 + 0.24 * hk) - 0.02 * hk; v.x *= 1 + 0.06 * hk; }      // la botamanga se abre hacia el talón y tapa el cuello de la zapatilla
-        }), { c: function (v, c) { c.copy(v.y > L - (jogger ? 0.095 : (jeans ? 0.012 : 0.03)) ? pantsD : pants); }, pbr: FAB, uv: PUV });
-        if (jeans || jogger) for (var sI3 = -1; sI3 <= 1; sI3 += 2) tube(b, [[sI3 * (rK + 0.002), 0, 0], [sI3 * (lerp(rK, rA, jeans ? 0.3 : 0.4) + 0.003), L * 0.33, 0], [sI3 * (rA * (jogger ? 1.12 : 1.0) + 0.003), L * (jogger ? 0.68 : 0.72), 0]], 0.0026, { c: seamC, pbr: FAB }, 4, 6, false);
-        b.add(capsule(0.09, 0.04, 0.037, 12), { c: sock, pbr: FAB, p: [0, L - 0.085, 0] });
+        };
+        var shinC = function (rows, jBn, ao) {
+          return function (v, c, u, vv) {
+            var t = v.y / L, a = Math.atan2(v.x, v.z), j = Math.round(vv * (rows - 1));
+            c.copy(j > jBn && jBn < 9999 ? pantsD : pants);
+            var s = foldS(t, a, shinFq) * shinMask(t), k = 1 + 0.15 * s, sa = Math.abs(a) - 1.57;
+            k *= 1 - 0.07 * gauss(sa * sa / 0.03);
+            var q = ao ? ao[j] || 0 : 0; k *= 1 + q;
+            if (jeans) c.lerp(light, clamp(wearShin(v, t) + (q > 0 ? q * 2.2 : 0), 0, lightK));
+            c.r *= k; c.g *= k; c.b *= k;
+          };
+        };
+        if (jogger) {
+          b.add(sculpt(new T.LatheGeometry(pf, 14), function (v) { shinF(v); hemShift(v, sstep(L - 0.15, Yb, v.y)); }), { c: shinC(pf.length, jB, null), pbr: cotP, uv: PUV });
+        } else {
+          b.add(sculpt(new T.LatheGeometry(pf, 12), shinF), { c: shinC(pf.length, 9999, null), pbr: cotP, uv: PUV });
+          b.add(sculpt(new T.LatheGeometry(pfH, 16), function (v) {
+            var t = v.y / L, a = Math.atan2(v.x, v.z); folds(v, t, a, shinAmp * 0.9, 1, shinFq * 0.9);
+            if (fit !== 'slim') { var kw = 1 + 0.028 * Math.sin(a * 3 + 1.3) * sstep(L - 0.16, L - 0.03, v.y); v.x *= kw; v.z *= kw; }
+            hemShift(v, sstep(L - 0.24, L, v.y));
+          }), { c: shinC(pfH.length, jB, hemAO), pbr: cotP, uv: PUV });
+        }
+        b.add(capsule(0.09, 0.04, 0.034, 12), { c: sock, pbr: COT, p: [0, L - 0.085, -0.03] });          // el calcetín queda atrás, dentro del cuello: no tapa la lengüeta ni los cordones
       }
       var shn = b.mesh('shin'); hips.add(shn); H.shin.push(shn);
-      var ft = buildShoe(ch._shoe, !!ch._platform, ch._shoeOpts); hips.add(ft); H.foot.push(ft);
+      H.knee.push(shorts ? null : { th: kth, sh: kneeSet(shn, L, 1, 0.15) });
+      var ft = shoeF[i]; hips.add(ft); H.foot.push(ft);
     }
 
     // ── brazos ──
@@ -1472,28 +1614,28 @@
     for (i = 0; i < 2; i++) {
       b = new Builder();
       if (longS) {
-        b.add(limb(AU, [[0, slT], [0.3, slR], [0.6, slR * 0.96], [1, slR * 0.86]], 16, function (v, t, a) { folds(v, t, a, 0.035, sstep(0.55, 0.95, t), 30); }), { c: jersey ? function (v, c) { c.copy(v.y < AU * 0.3 ? shirt : accent); } : shirt, pbr: FAB, uv: R_FABRIC });
+        b.add(limb(AU, [[0, slT], [0.3, slR], [0.6, slR * 0.96], [1, slR * 0.86]], 10, function (v, t, a) { folds(v, t, a, 0.035, sstep(0.55, 0.95, t), 30); }), { c: function (v, c) { c.copy(jersey && v.y >= AU * 0.3 ? accent : shirt); var t = v.y / AU, k = 1 + 0.13 * foldS(t, Math.atan2(v.x, v.z), 30) * sstep(0.55, 0.95, t) - 0.12 * gauss(t * t / 0.006); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
       } else {
-        b.add(limb(AU, [[0, sR], [0.4, sR * 1.0], [1, eR]], 14), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
+        b.add(limb(AU, [[0, sR], [0.4, sR * 1.0], [1, eR]], 10), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
         var sl = over ? 0.78 : 0.56;
-        if (!tank) b.add(sculpt(lathe([[-slT, 0], [-slT * 0.7, slT * 0.72], [0, slT], [AU * sl * 0.5, slR * 1.0], [AU * sl, slR * 1.04], [AU * sl + 0.006, slR * 1.02], [AU * sl + 0.002, slR * 0.92], [AU * sl - 0.03, slR * 0.86]], 16, 18), function (v) { folds(v, v.y / AU, Math.atan2(v.x, v.z), 0.03, sstep(0.1, sl, v.y / AU), 24); }),
-          { c: function (v, c) { c.copy(v.y > AU * sl - 0.014 ? shirtD : shirt); }, pbr: FAB, uv: R_FABRIC });
+        if (!tank) b.add(sculpt(lathe([[-slT, 0], [-slT * 0.7, slT * 0.72], [0, slT], [AU * sl * 0.5, slR * 1.0], [AU * sl, slR * 1.04], [AU * sl + 0.006, slR * 1.02], [AU * sl + 0.002, slR * 0.92], [AU * sl - 0.03, slR * 0.86]], 10, 12), function (v) { folds(v, v.y / AU, Math.atan2(v.x, v.z), 0.03, sstep(0.1, sl, v.y / AU), 24); }),
+          { c: function (v, c) { c.copy(v.y > AU * sl - 0.014 ? shirtD : shirt); var t = v.y / AU, k = 1 + 0.14 * foldS(t, Math.atan2(v.x, v.z), 24) * sstep(0.1, sl, t) - 0.12 * gauss(t * t / 0.005) - 0.08 * gauss((t - sl) * (t - sl) / 0.0006); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
       }
-      var ua = b.mesh('upperArm'); torso.add(ua); H.upper.push(ua);
+      var ua = b.mesh('upperArm'); torso.add(ua); H.upper.push(ua); if (!H.elbow) H.elbow = []; H.elbow[i] = longS ? { ua: kneeSet(ua, AU, -1, 0.1) } : null;
       b = new Builder();
       if (longS) {
         var fr = slR * 0.86, cuff = wR + 0.012;
-        b.add(sculpt(lathe([[-fr, 0], [-fr * 0.7, fr * 0.72], [0, fr], [AF * 0.5, fr * 0.96], [AF - 0.06, fr * 0.9], [AF - 0.045, cuff * 1.08], [AF - 0.03, cuff], [AF - 0.004, cuff], [AF, cuff * 0.9], [AF - 0.006, cuff * 0.7]], 16, 24), function (v) {
+        b.add(sculpt(lathe([[-fr, 0], [-fr * 0.7, fr * 0.72], [0, fr], [AF * 0.5, fr * 0.96], [AF - 0.06, fr * 0.9], [AF - 0.045, cuff * 1.08], [AF - 0.03, cuff], [AF - 0.004, cuff], [AF, cuff * 0.9], [AF - 0.006, cuff * 0.7]], 10, 16), function (v) {
           var t = v.y / AF, a = Math.atan2(v.x, v.z); folds(v, t, a, 0.04, sstep(0.3, 0.02, t) + sstep(0.5, 0.82, t) * 0.8, 34);
           if (v.y > AF - 0.04) { var k = 1 + 0.02 * Math.sin(a * 22); v.x *= k; v.z *= k; }
-        }), { c: function (v, c) { c.copy(v.y > AF - 0.042 ? (jersey ? shirt : shirtD) : (jersey ? accent : shirt)); }, pbr: FAB, uv: R_FABRIC });
+        }), { c: function (v, c) { c.copy(v.y > AF - 0.042 ? (jersey ? shirt : shirtD) : (jersey ? accent : shirt)); var t = v.y / AF, k = 1 + 0.13 * foldS(t, Math.atan2(v.x, v.z), 34) * (sstep(0.3, 0.02, t) + sstep(0.5, 0.82, t) * 0.8) - 0.1 * gauss((v.y - (AF - 0.042)) * (v.y - (AF - 0.042)) / 0.00004); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
       } else {
-        b.add(limb(AF, [[0, eR], [0.25, eR * 1.04], [0.7, wR * 1.12], [1, wR]], 14, function (v, t) { v.x *= 1 - 0.14 * sstep(0.5, 1, t); }), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
+        b.add(limb(AF, [[0, eR], [0.25, eR * 1.04], [0.7, wR * 1.12], [1, wR]], 10, function (v, t) { v.x *= 1 - 0.14 * sstep(0.5, 1, t); }), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
         if (i === 1 && ch.wrist !== false && !ch.glove) b.add(tor(wR + 0.004, 0.0055, 6, 14), { c: i ? '#16161a' : RED, pbr: RUB, p: [0, AF - 0.03, 0], r: [PI / 2, 0, 0] });   // pulsera
       }
       var fa = b.mesh('foreArm'); torso.add(fa); H.fore.push(fa);
       if (ch.glove) b.add(lathe([[AF - 0.05, wR + 0.006], [AF - 0.044, wR + 0.011], [AF - 0.01, wR + 0.008], [AF + 0.004, wR + 0.004]], 12, 6), { c: handC, pbr: FAB });      // puño del guante
-      fa.geometry.dispose(); fa.geometry = b.build();
+      fa.geometry.dispose(); fa.geometry = b.build(); if (longS) H.elbow[i].fa = kneeSet(fa, AF, 1, 0.1);
       var hm = buildHand(i === 0 ? 1 : -1, handC, D.hand); torso.add(hm); H.hand.push(hm);
     }
     return H;
@@ -2464,11 +2606,14 @@
         if (vR.lengthSq() < 1e-5) vR.copy(poleLeg[i]);
         placeBone(human.thigh[i], v1, vK, vR);
         placeBone(human.shin[i], vK, vE, vR);
+        kneeH[i].copy(vK);
+        if (human.knee[i]) { var kb = clamp(Math.acos(clamp(v3.copy(vK).sub(v1).normalize().dot(_hn.copy(vE).sub(vK).normalize()), -1, 1)) / 1.9, 0, 1); kneeApply(human.knee[i].th, kb, 0.1); kneeApply(human.knee[i].sh, kb, 0.1); }
         human.foot[i].position.copy(vE);
         qA.copy(hqi).multiply(footQ[i]);
         if (bail) { qB.identity(); qA.slerp(qB, wB * 0.85); }
         human.foot[i].quaternion.copy(qA);
       }
+      if (human.tee) human.tee.collide(torso.matrix, kneeH);
 
       // ── brazos (IK en espacio del torso) ──
       mI.copy(torso.matrix).invert();
@@ -2486,11 +2631,12 @@
         if (vR.lengthSq() < 1e-5) vR.set(0, 0, 1);
         placeBone(human.upper[i], v1, vK, vR);
         placeBone(human.fore[i], vK, vE, vR);
+        if (human.elbow && human.elbow[i]) { var eb = clamp(Math.acos(clamp(v3.copy(vK).sub(v1).normalize().dot(_hn.copy(vE).sub(vK).normalize()), -1, 1)) / 2.0, 0, 1); kneeApply(human.elbow[i].ua, eb, 0.07); kneeApply(human.elbow[i].fa, eb, 0.07); }
         placeHand(i, sa, gw, bail ? wB : 0);
       }
     }
 
-    var grips = [new T.Vector3(), new T.Vector3()];
+    var grips = [new T.Vector3(), new T.Vector3()], kneeH = [new T.Vector3(), new T.Vector3()];
     function farDist(p, tw, tr) {
       torso.rotation.set(p, tw, tr, 'YXZ'); torso.updateMatrix(); var w = 0;
       for (var q = 0; q < 2; q++) { v1.set(q === 0 ? SH_X : -SH_X, SH_Y, 0).applyMatrix4(torso.matrix).applyQuaternion(hq).add(hp); w = Math.max(w, v1.distanceTo(grips[q])); }

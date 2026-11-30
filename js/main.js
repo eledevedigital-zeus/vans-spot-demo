@@ -55,10 +55,12 @@
     var k1 = down(['ShiftLeft', 'ShiftRight', 'KeyX']), k2 = down(['KeyC']), k3 = down(['KeyZ']);
     var t = (window.VS_UI && VS_UI.touchInput && VS_UI.touchInput()) || {};
     var m = (typeof Motion !== 'undefined' && Motion && Motion.active) ? Motion.input() : null;
+    var assist = !!m && !steer && !t.steer;   // manejando con la inclinación
     if (!steer) steer = t.steer || (m && m.steer) || 0;
     if (!drive) drive = t.drive || (m && m.drive) || 0;
     var t1 = k1 || !!t.trick1Held || !!t.trickHeld;
-    return { steer: steer, drive: drive, jumpHeld: jump || !!t.jumpHeld, trickHeld: t1, trick1Held: t1, trick2Held: k2 || !!t.trick2Held, trick3Held: k3 || !!t.trick3Held };
+    if (assist && (t.jumpHeld || t.trick1Held || t.trick2Held || t.trick3Held) && Motion.touching) Motion.touching();
+    return { steer: steer, drive: drive, assist: assist, jumpHeld: jump || !!t.jumpHeld, trickHeld: t1, trick1Held: t1, trick2Held: k2 || !!t.trick2Held, trick3Held: k3 || !!t.trick3Held };
   }
 
   window.addEventListener('keydown', function (e) {

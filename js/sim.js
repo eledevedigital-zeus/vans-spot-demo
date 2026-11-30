@@ -19,6 +19,8 @@
     accelTaper: 0.55, accelMin: 1.5,   // la aceleración se suaviza cerca del tope
     steerSmooth: 14,                   // 1/s, filtro del giro en el piso
     ledgeKeep: 0.12,
+    // cordón: subir pide velocidad (o salto); bajar es una caída chica y suave
+    curbUpSpeed: 2, curbUpLoss: 0.08, curbStep: 0.045, curbUpRate: 2.2, curbDownRate: 1.6,
     brake: 17,
     reverseAccel: 6,
     reverseMax: 3,
@@ -50,6 +52,8 @@
     stomp: 0.5, stompCap: 1.06, stompAlign: 0.45,
     spinRate: 8.5,         // rad/s con steer pleno
     alignTol: PI * 70 / 180,  // 70°
+    // ayuda al manejar inclinando el celular (input.assist)
+    tiltAirDead: 0.4, tiltAlignRate: 9, tiltAlignTime: 0.28, tiltLandTol: 0.5, tiltAlignTol: 1.4, tiltImpact: 1.4,
     landTol: 0.8,          // fracción mínima del truco para no caerse
     fakieTime: 0.5,
     // rampas
@@ -108,8 +112,11 @@
       hx: (q.x2 - q.x1) / 2, hy: (q.z2 - q.z1) / 2, h: h, id: id || null };
   }
 
+  // altura del piso (calle más baja que la vereda): js/ground.js. Sin él, todo plano.
+  function groundH(level, x, z) { var G = root.VS_Ground; return G ? G.height(level, x, z) : 0; }
+
   function build(level) {
-    var P = { areas: [], surfaces: [], obbs: [], circles: [], ramps: [], grinds: [], pickups: [], checkers: [] };
+    var P = { level: level, areas: [], surfaces: [], obbs: [], circles: [], ramps: [], grinds: [], pickups: [], checkers: [] };
     var i;
     var pa = level.playArea || [];
     for (i = 0; i < pa.length; i++) P.areas.push(norm4(pa[i]));
@@ -154,8 +161,9 @@
       var f = ft[i];
       if (f.type === 'ramp') {
         var rr = f.rot || 0, fx = Math.sin(rr), fz = Math.cos(rr);
+        var ry0 = groundH(level, f.x - fx * f.len / 2, f.z - fz * f.len / 2);   // la rampa arranca a nivel de la calle
         P.ramps.push({ kind: 'ramp', id: f.id, x: f.x, z: f.z, fx: fx, fz: fz, lx: fz, lz: -fx,
-          hw: f.w / 2, hl: f.len / 2, h: f.h, angle: Math.atan2(f.h, f.len) });
+          hw: f.w / 2, hl: f.len / 2, h: f.h, y0: ry0, angle: Math.atan2(f.h - ry0, f.len) });
       } else if (f.type === 'rail' || f.type === 'ledge') {
         if (f.type === 'rail' && /(^|-)mb(-|$)|metrobus/i.test(f.id || '')) {
           // postes de la parada de Metrobus (como los dibuja world.js)
@@ -190,7 +198,7 @@
     var sp = level.spawn || { x: 0, z: 0, heading: 0 };
     var s = {
       vehicle: vehicle,
-      x: sp.x, y: 0, z: sp.z, heading: sp.heading || 0, speed: 0, vy: 0, pitch: 0, lean: 0,
+      x: sp.x, y: groundH(level, sp.x, sp.z), z: sp.z, heading: sp.heading || 0, speed: 0, vy: 0, pitch: 0, lean: 0,
       grounded: true, surface: 'asphalt', grinding: null, manual: false, trick: null, spin: 0, bail: 0,
       score: 0, combo: { count: 0, multiplier: 1, pending: 0, window: 0 },
       timeLeft: 90, done: false,
@@ -203,11 +211,12 @@
       dir: sp.heading || 0, sup: null, grind: null,
       _P: build(level), _air: null, _pj: false, _pt: false, _p1: false, _p2: false, _p3: false, _th: false, _th1: false, _jh: false, _rep: {}, _bucket: 800,
       _hit: false, _nsx: 0, _nsz: 1, _blockT: 0, _jb: 0, _tq: 0, _tqKey: 'kickflip', _st: 0, _dT: 0, _coyote: 0, _bailT: 0, _grindCd: 0, _fakieT: 0, _manT: 0, _comboT: 0, _lastKey: '', _time: 0,
-      _picked: {}
+      _picked: {}, _gy: 0, _curbT: 0
     };
     for (var ci = 0; ci < s.checkersTotal; ci++) s.checkerTaken.push(false);
     s.surface = surfaceAt(s, s.x, s.z);
     if (maxPen(s, s.x, s.z) > 0.001) relocate(s);
+    s.y = s._gy = groundH(level, s.x, s.z);
     return s;
   }
 
@@ -405,7 +414,7 @@
     var dx = x - r.x, dz = z - r.z;
     return { u: dx * r.fx + dz * r.fz, v: dx * r.lx + dz * r.lz };
   }
-  function rampH(r, u) { return clamp((u + r.hl) / (2 * r.hl), 0, 1) * r.h; }
+  function rampH(r, u) { return r.y0 + clamp((u + r.hl) / (2 * r.hl), 0, 1) * (r.h - r.y0); }
 
   // Rampas como sólidos (entrada de piso válida = de frente por el borde bajo). Devuelve impacto.
   function rampCollide(s, x0, z0) {
@@ -420,7 +429,7 @@
       if (p.u < -r.hl || p.u > r.hl + Mu || Math.abs(p.v) > r.hw + Mv) continue;
       var H = rampH(r, p.u);
       var Hc = rampH(r, Math.min(r.hl, p.u + hs0 * Math.abs(hdx * r.fx + hdz * r.fz)));
-      if (s.y >= Math.max(H, !(p.u <= -r.hl + tuning.rampEntryLen && Math.abs(p.v) <= r.hw - 0.05) ? Hc : H) - 0.05) continue;
+      if (s.y >= Math.max(H, !(p.u <= -r.hl + tuning.rampEntryLen && Math.abs(p.v) <= r.hw - 0.05) ? Hc : H) - 0.02) continue;
       if (s.grounded) {
         var fwd = (Math.sin(s.dir) * r.fx + Math.cos(s.dir) * r.fz) * (s.speed >= 0 ? 1 : -1);
         if (p.u <= r.hl && p.u <= -r.hl + tuning.rampEntryLen && Math.abs(p.v) <= r.hw - 0.05 && fwd > 0.3 && s.speed > 0) {
@@ -452,7 +461,7 @@
 
   // Mayor superficie sobre la que se puede aterrizar en (x,z), viniendo desde prevY.
   function supportAt(s, prevY) {
-    var P = s._P, best = { h: 0, ref: null }, i;
+    var P = s._P, best = { h: groundH(P.level, s.x, s.z), ref: null }, i;
     for (i = 0; i < P.grinds.length; i++) {
       var g = P.grinds[i];
       if (g.type !== 'ledge') continue;
@@ -615,7 +624,7 @@
     if (isGrab(t)) { endGrab(s); return true; }
     if (t.kind === 'grind' || t.kind === 'manual') return true;
     if (t.done) return true;
-    if (t.t >= tuning.landTol) { completeFlip(s); return true; }
+    if (t.t >= (s._assist ? tuning.tiltLandTol : tuning.landTol)) { completeFlip(s); return true; }
     return false;
   }
 
@@ -623,8 +632,10 @@
   function landOn(s, sp) {
     var T = tuning, bailing = s._bailT > 0;
     s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref;
+    s._gy = sp.ref ? groundH(s._P.level, s.x, s.z) : sp.h;
     var dd = Math.abs(wrap(s.heading - s.dir));
-    var aligned = dd <= T.alignTol, fak = Math.abs(dd - PI) <= T.alignTol;
+    var atol = s._assist ? T.tiltAlignTol : T.alignTol;
+    var aligned = dd <= atol, fak = Math.abs(dd - PI) <= atol;
     var ok = resolveTrickForLanding(s);
     if (!aligned && !fak) ok = false;
     if (s._crash) { ok = false; s._crash = false; }
@@ -804,13 +815,14 @@
       var x0 = s.x, z0 = s.z;
       s.x += Math.sin(s.dir) * s.speed * dt / nsub;
       s.z += Math.cos(s.dir) * s.speed * dt / nsub;
+      if (!s.sup) curbGate(s, x0, z0);
       var im1 = rampCollide(s, x0, z0);
       clampArea(s);
       var im2 = resolveObstacles(s);
       if (im1 > imp) imp = im1;
       if (im2 > imp) imp = im2;
     }
-    if (imp > T.bailImpact && !bailing) bailOut(s);
+    if (imp > T.bailImpact * (s._assist ? T.tiltImpact : 1) && !bailing) bailOut(s);
     // ayuda anti-atasco: empujando contra algo casi sin avanzar -> el rider gira para salir (primero por la tangente, luego hacia afuera)
     if (!bailing && s._hit && drive > 0.3 && s.speed < 1.5) s._blockT += dt; else s._blockT = Math.max(0, s._blockT - 2 * dt);
     if (s._blockT > 0.4) {
@@ -827,18 +839,63 @@
         var p = rampLocal(r, s.x, s.z);
         if (Math.abs(p.v) > r.hw + 0.12) { s.y = rampH(r, p.u); s.vy = 0; releaseToAir(s, true); }
         else if (p.u >= r.hl) { if (s.speed > 0) launch(s, r); else { s.x -= r.fx * 0.02; } }
-        else if (p.u < -r.hl) { s.sup = null; s.y = 0; }
+        else if (p.u < -r.hl) { s.sup = null; s.y = s._gy = groundH(s._P.level, s.x, s.z); }
         else s.y = rampH(r, p.u);
       } else if (!insideOb(r.ob, s.x, s.z, T.ledgeKeep)) {
         s.vy = 0; releaseToAir(s, true);
       } else s.y = r.h;
-    } else s.y = 0;
+    } else {
+      // piso: sigue la altura del terreno; sube/baja con una rampita corta (sin saltos secos)
+      var tg = groundH(s._P.level, s.x, s.z), gy = s._gy;
+      if (tg > gy) gy = Math.min(tg, gy + T.curbUpRate * dt); else gy = Math.max(tg, gy - T.curbDownRate * dt);
+      s._gy = gy; s.y = gy;
+    }
+    if (s._curbT > 0) s._curbT -= dt;
+  }
 
+  // Cordón: subir un escalón pide velocidad (> curbUpSpeed) y cuesta un poco; más lento, la pared lo frena suave y
+  // el rider se desliza a lo largo (sin trabarse ni caerse). Bajar siempre se puede.
+  function curbGate(s, x0, z0) {
+    var P = s._P, G = root.VS_Ground; if (!G) return;
+    var T = tuning, tgt = G.height(P.level, s.x, s.z), cur = s._gy;
+    if (tgt <= cur + T.curbStep) return;
+    if (Math.abs(s.speed) > T.curbUpSpeed) {
+      if (s._curbT <= 0) { s.speed *= 1 - T.curbUpLoss; s._curbT = 0.3; }
+      return;
+    }
+    var dx = s.x - x0, dz = s.z - z0, e = Math.hypot(dx, dz) + 0.1;
+    var gx = G.height(P.level, s.x + e, s.z) - G.height(P.level, s.x - e, s.z), gz = G.height(P.level, s.x, s.z + e) - G.height(P.level, s.x, s.z - e);
+    var gl = Math.hypot(gx, gz);
+    if (gl < 1e-6) { gx = dx; gz = dz; gl = Math.hypot(gx, gz) || 1; }
+    var nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
+    if (dn > 0) { s.x -= dn * nx; s.z -= dn * nz; }
+    if (G.height(P.level, s.x, s.z) > cur + T.curbStep) { s.x = x0; s.z = z0; }
+    var vx = Math.sin(s.dir) * s.speed, vz = Math.cos(s.dir) * s.speed, vn = vx * nx + vz * nz;
+    if (vn > 0) setVel(s, vx - vn * nx, vz - vn * nz);
+    s._hit = true; s._nsx = -nx; s._nsz = -nz;
+  }
+
+  // Inclinando: la inclinación que ya traías al saltar no gira; sólo un movimiento nuevo y claro.
+  function tiltAir(s, steer) {
+    var a0 = s._steer0 || 0;
+    if (a0 > 0) s._steer0 = Math.max(0, Math.min(a0, steer)); else s._steer0 = Math.min(0, Math.max(a0, steer));
+    var d = steer - s._steer0, dead = tuning.tiltAirDead, m = Math.abs(d);
+    return m <= dead ? 0 : (d > 0 ? 1 : -1) * Math.min(1, (m - dead) / (1 - dead));
+  }
+  // Cerca del piso y sin girar a propósito, endereza hacia adelante o en fakie (lo más cercano).
+  function tiltAlign(s, dt, w) {
+    var h = s.y - groundH(s._P.level, s.x, s.z);
+    if (s.vy > 0 || h > -s.vy * tuning.tiltAlignTime + 0.6) return;
+    if (w && h > 0.45) return;   // girando a propósito: ayuda sólo al final
+    var d = wrap(s.heading - s.dir), back = Math.abs(d) > PI / 2, e = back ? wrap(d - PI) : d;
+    var k = clamp(-e, -tuning.tiltAlignRate * dt, tuning.tiltAlignRate * dt);
+    s.heading = wrap(s.heading + k); s.spin += k;
   }
 
   function airStep(s, steer, dt) {
     var T = tuning, air = s._air, bailing = s._bailT > 0;
-    if (!air) { air = s._air = { t: 0, maxY: s.y, list: [], flips: 0 }; }
+    if (!air) { air = s._air = { t: 0, maxY: s.y, list: [], flips: 0 }; s._steer0 = steer; }
+    if (s._assist) steer = tiltAir(s, steer);
     s.surface = surfaceAt(s, s.x, s.z);
     air.t += dt;
     if (s._coyote > 0) {
@@ -851,6 +908,7 @@
     if (!bailing) {
       var w = T.spinRate * steer;
       s.heading = wrap(s.heading + w * dt); s.spin += w * dt;
+      if (s._assist) tiltAlign(s, dt, w);
       // trucos: buffer de 150 ms + encadenado
       if (s._tq > 0 && canStartTrick(s)) startTrick(s, s._tqKey);
       // grab / no-footer: mantener Saltar en el aire
@@ -888,8 +946,9 @@
       clampArea(s);
       var aimp2 = resolveObstacles(s);
       if (aimp2 > aimp) aimp = aimp2;
-      if (aimp > T.bailImpact) s._crash = true;
-      if (s.y < 0) { s.y = 0; landOn(s, { h: 0, ref: null }); clampArea(s); resolveObstacles(s); return; }
+      if (aimp > T.bailImpact * (s._assist ? T.tiltImpact : 1)) s._crash = true;
+      var gfl = groundH(s._P.level, s.x, s.z);
+      if (s.y < gfl) { s.y = gfl; landOn(s, { h: gfl, ref: null }); clampArea(s); resolveObstacles(s); return; }
     }
   }
 
@@ -900,6 +959,7 @@
     input = input || {};
     var T = tuning;
     var steer = clamp(+input.steer || 0, -1, 1), drive = clamp(+input.drive || 0, -1, 1);
+    s._assist = !!input.assist;
     var jh = !!input.jumpHeld;
     var h1 = !!(input.trick1Held || input.trickHeld), h2 = !!input.trick2Held, h3 = !!input.trick3Held;
     var jp = jh && !s._pj;
@@ -908,7 +968,7 @@
     s._pj = jh; s._p1 = h1; s._p2 = h2; s._p3 = h3; s._th1 = h1; s._th = h1 || h2 || h3; s._jh = jh;
     // "flick" vertical: sólo cuenta arriba/abajo si se acaba de empujar
     if (Math.abs(drive) < 0.45) s._dT = 0; else s._dT += dt;
-    var flick = s._dT < T.flickTime;
+    var flick = !s._assist && s._dT < T.flickTime;
     var vs = s.vehicle;
     s.trickHints = { t1: T.tricks[slotKey(s, 1, drive, flick)].name, t2: T.tricks[SLOT2[vs]].name, t3: T.tricks[SLOT3[vs]].name };
     s.trickHint = slotKey(s, 1, drive, flick);

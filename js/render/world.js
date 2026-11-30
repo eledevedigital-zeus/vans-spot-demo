@@ -688,6 +688,10 @@ window.VS_World = (() => {
       box, cyl, rod, place, frameAt, col, jitter, pick, lerp, clamp, rng, G, Builder, marqueeUV, signUV, LIGHT, FONT, MARQUEE_WORDS,
       halo(x, y, z, color) { halos.push([x, y, z, color || '#ffd9a0']); },
       flush() {
+        if (GRD && DEP) for (const key in bs) {           // lo que está parado en la calle se apoya en ella: la base se extiende hacia abajo
+          const P = bs[key].pos, all = key === 'decal';
+          for (let i = 0; i < P.length; i += 3) if (all || Math.abs(P[i + 1]) <= 0.003) { const h = GRD.height(lv, P[i], P[i + 2]); if (h < 0) P[i + 1] += h; }
+        }
         for (const key in bs) {
           const spec = BUILDERS[key] || BUILDERS.solid, mesh = bs[key].build(M[spec.mat] || M.solid, spec);
           if (mesh) { disposables.push(mesh.geometry); mesh.name = 'batch:' + key; root.add(mesh); }
@@ -716,7 +720,7 @@ window.VS_World = (() => {
     applyTheme(lv.theme);
     SITE = siteFor(lv);
     ctx = makeContext(lv);
-    const steps = [buildGround, buildGrassTufts, buildMarkings, buildBlocks, buildFiller, buildSkyline, buildFeatures, buildAO, buildHints,
+    const steps = [buildGround, buildGrassTufts, buildMarkings, buildCurbs, buildBlocks, buildFiller, buildSkyline, buildFeatures, buildAO, buildHints,
       buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife, buildShopShoes, buildNomenclatura, buildScuffs, buildPlaza, buildScreens, buildProps];
     for (const step of steps) { try { step(ctx, lv); } catch (err) { console.error('[VS_World] error en', step.name, err); } }
     ctx.flush();
@@ -728,6 +732,8 @@ window.VS_World = (() => {
 
   // ---------------------------------------------------------------- piso: superficies, cordones, demarcación
   const FAR = 430;   // hasta dónde se extiende la ciudad de relleno
+  const GRD = window.VS_Ground || null, DEP = GRD ? GRD.DEPTH : 0;   // la calle está DEP más abajo que la vereda (js/ground.js)
+  const groundH = (lv, x, z) => GRD ? GRD.height(lv, x, z) : 0;
   W.surfaceStyles = {
     asphalt: { tex: 'asphalt', tile: 7, color: '#6b6661' },
     sidewalk: { tex: 'sidewalk', tile: 0.8, color: '#e6d9c0' },
@@ -853,27 +859,35 @@ window.VS_World = (() => {
       return matCache[type];
     };
     // base: asfalto de todas las calles de la ciudad
-    const base = new Builder(); base.floor(-FAR - 200, -FAR - 200, FAR + 200, FAR + 200, 0, '#ffffff', W.surfaceStyles.base.tile);
+    const base = new Builder(); base.floor(-FAR - 200, -FAR - 200, FAR + 200, FAR + 200, -DEP, '#ffffff', W.surfaceStyles.base.tile);
     const bm = base.build(mat('base'), { renderOrder: -600 }); c.track(bm.geometry); c.add(bm);
 
     const surfs = extendedSurfaces(lv), asphaltRects = surfs.filter(s => s.type === 'asphalt' && s.rect).map(s => s.rect);
     let order = -500, i = 0;
     while (i < surfs.length) {
       const type = surfs[i].type, b = new Builder(), st = W.surfaceStyles[type] || W.surfaceStyles.plaza;
-      const curbs = [];
+      const curbs = [], yT = (type === 'asphalt' || type === 'crosswalk') ? -DEP : 0;
       while (i < surfs.length && surfs[i].type === type) {
         const s = surfs[i++];
         if (s.circle) {
-          b.disc(s.circle.x, s.circle.z, s.circle.r, 0, '#ffffff', st.tile, 72);
+          b.disc(s.circle.x, s.circle.z, s.circle.r, yT, '#ffffff', st.tile, 72);
           if (type === 'grass') curbs.push({ circle: s.circle });
         } else if (s.rect) {
           const r = s.rect;
           if (type === 'crosswalk') {
             const alongX = (r.x2 - r.x1) >= (r.z2 - r.z1);
-            const L = alongX ? r.x2 - r.x1 : r.z2 - r.z1;
-            const uvs = alongX ? [[0, 0], [0, 1], [L, 1], [L, 0]] : [[0, 0], [L, 0], [L, 1], [0, 1]];
-            b.quad([r.x1, 0, r.z1], [r.x1, 0, r.z2], [r.x2, 0, r.z2], [r.x2, 0, r.z1], '#ffffff', uvs);
-          } else b.floor(r.x1, r.z1, r.x2, r.z2, 0, '#ffffff', st.tile);
+            const L = alongX ? r.x2 - r.x1 : r.z2 - r.z1, cutRec = (GRD ? GRD.cuts(lv) : []).find(q => q.r === r || (q.r.x1 === r.x1 && q.r.z1 === r.z1 && q.r.x2 === r.x2 && q.r.z2 === r.z2));
+            // estaciones a lo largo de la senda: las puntas que dan a la vereda suben a ras (rebaje de cordón)
+            const st0 = [[0, cutRec && cutRec.lo ? 0 : -DEP]], cl = GRD ? GRD.CUT : 0;
+            if (cutRec && cutRec.lo) st0.push([cl, -DEP]);
+            if (cutRec && cutRec.hi) st0.push([L - cl, -DEP]);
+            st0.push([L, cutRec && cutRec.hi ? 0 : -DEP]);
+            for (let k = 0; k + 1 < st0.length; k++) {
+              const [a0, ya] = st0[k], [a1, yb] = st0[k + 1];
+              if (alongX) b.quad([r.x1 + a0, ya, r.z1], [r.x1 + a0, ya, r.z2], [r.x1 + a1, yb, r.z2], [r.x1 + a1, yb, r.z1], '#ffffff', [[a0, 0], [a0, 1], [a1, 1], [a1, 0]]);
+              else b.quad([r.x1, ya, r.z1 + a0], [r.x1, yb, r.z1 + a1], [r.x2, yb, r.z1 + a1], [r.x2, ya, r.z1 + a0], '#ffffff', [[a0, 0], [a1, 0], [a1, 1], [a0, 1]]);
+            }
+          } else b.floor(r.x1, r.z1, r.x2, r.z2, yT, '#ffffff', st.tile);
           if (type === 'plaza' || type === 'asphalt') curbs.push({ rect: r, ext: s.ext });
         }
       }
@@ -911,46 +925,65 @@ window.VS_World = (() => {
     }
   }
   W.bikeLanes = { 'buenos-aires': [{ x1: -38.9, x2: -36.7, z1: -110, z2: 110 }] };
+  // Cordones: cara vertical de granito (de la calle a la vereda), tapa de 30 cm del lado alto y cuneta oscura del lado bajo.
+  // Todo con depthWrite apagado, igual que el piso, y dibujado al final del piso: la tapa tapa el borde de la calle que la vereda esconde.
+  function buildCurbs(c, lv) {
+    if (!GRD) return;
+    const cc = GRD.curbs(lv), cfgc = W.curbCfg[lv.id] || W.curbCfg.default, cr = rng(hash((lv.id || '') + ':curb')), wv = cfgc.w, b = new Builder();
+    const tone = (hex, k) => new T.Color(hex).multiplyScalar((0.94 + cr() * 0.1) * k);
+    for (const p0 of cc.pieces) {
+      let p = p0; const L = Math.hypot(p.x2 - p.x1, p.z2 - p.z1); if (L < 0.02) continue;
+      if (-(p.z2 - p.z1) * p.nx + (p.x2 - p.x1) * p.nz < 0) p = { x1: p.x2, z1: p.z2, x2: p.x1, z2: p.z1, nx: p.nx, nz: p.nz, circle: p.circle };   // que la cara mire a la calle
+      const ux = (p.x2 - p.x1) / L, uz = (p.z2 - p.z1) / L, n = [p.nx, p.nz];
+      const mid = Math.hypot((p.x1 + p.x2) / 2, (p.z1 + p.z2) / 2), near = mid < 150, step = p.circle ? L : (near ? 1 : 20);
+      const axis = Math.abs(ux) > 0.5 ? 'x' : 'z', edge = axis === 'x' ? p.z1 : p.x1;
+      for (let t = 0, k = 0; t < L - 0.02; k++) {
+        const e = Math.min(L, t + step), yl = !p.circle && cfgc.yellowAt && cfgc.yellowAt(axis, edge, axis === 'x' ? p.x1 + ux * t : p.z1 + uz * t);
+        const col0 = yl ? new T.Color(cfgc.yellow) : tone(cfgc.c[k & 1], 1), j = near || p.circle ? 0.04 : 0;
+        const A = [p.x1 + ux * t, p.z1 + uz * t], B = [p.x1 + ux * (e - j), p.z1 + uz * (e - j)];
+        // cara (mira a la calle): del fondo de la calle (-DEP) al borde alto (0)
+        b.quad([A[0], -DEP, A[1]], [B[0], -DEP, B[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], null, undefined, [col0.clone().multiplyScalar(0.8), col0.clone().multiplyScalar(0.8), col0, col0]);
+        const A2 = [A[0] - n[0] * wv, A[1] - n[1] * wv], B2 = [B[0] - n[0] * wv, B[1] - n[1] * wv];   // tapa: hacia el lado alto
+        b.quad([A2[0], 0, A2[1]], [B2[0], 0, B2[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], col0.getHex());
+        // cuneta oscura sobre la calle, al pie
+        const A3 = [A[0] + n[0] * 0.18, A[1] + n[1] * 0.18], B3 = [B[0] + n[0] * 0.18, B[1] + n[1] * 0.18];
+        b.quad([A[0], -DEP, A[1]], [B[0], -DEP, B[1]], [B3[0], -DEP, B3[1]], [A3[0], -DEP, A3[1]], cfgc.gutter);
+        t = e;
+      }
+    }
+    // flancos de cada rebaje de cordón (triángulo vertical al costado del tramo inclinado)
+    for (const w of cc.wedges) {
+      const sx = w.alongX ? 0 : w.sn, sz = w.alongX ? w.sn : 0, P = (a, y) => w.alongX ? [a, y, w.side] : [w.side, y, a];
+      const a0 = P(w.end, 0), a1 = P(w.end, -DEP), a2 = P(w.end + w.dir * GRD.CUT, -DEP);
+      const fx = (a1[1] - a0[1]) * (a2[2] - a0[2]) - (a1[2] - a0[2]) * (a2[1] - a0[1]), fz = (a1[0] - a0[0]) * (a2[1] - a0[1]) - (a1[1] - a0[1]) * (a2[0] - a0[0]);
+      if (fx * sx + fz * sz >= 0) b.tri(a0, a1, a2, '#b9b4aa'); else b.tri(a0, a2, a1, '#b9b4aa');
+    }
+    const mesh = b.build(c.track(new T.MeshLambertMaterial({ vertexColors: true, depthWrite: false })), { renderOrder: -250 });
+    if (mesh) { c.track(mesh.geometry); c.add(mesh); }
+  }
+
+  const stripL = (b, axis, coord, s0, s1, width, y, color, tile) => strip(b, axis, coord, s0, s1, width, y - DEP, color, tile);   // sobre la calle
   function buildMarkings(c, lv) {
     const surfs = extendedSurfaces(lv), rects = surfs.filter(s => s.type === 'asphalt' && s.rect).map(s => s.rect);
     const b = new Builder(), white = '#f4f0e6', yellow = '#f2c230', fr = rng(17), fade = (cc) => new T.Color(cc).lerp(col('#77716b'), fr() * 0.4);
     // carriles de Metrobus: hormigon claro a cada lado de la parada, con tramos pintados de rojo al llegar
     for (const f of lv.features || []) if (lv.id === 'buenos-aires' && f.type === 'rail' && /(^|-)mb(-|$)|metrobus/i.test(f.id || '') && Math.abs(f.x2 - f.x1) < 0.01) {
       const z0 = Math.min(f.z1, f.z2) - 4, z1 = Math.max(f.z1, f.z2) + 4;
-      for (const sd of [-1, 1]) { const xc = f.x1 + sd * 5.1; strip(b, 'z', xc, z0, z1, 3.6, 0, '#aeaaa2'); strip(b, 'z', xc, z0, z0 + 8, 3.6, 0, '#a23a33'); strip(b, 'z', xc, z1 - 8, z1, 3.6, 0, '#a23a33'); }
+      for (const sd of [-1, 1]) { const xc = f.x1 + sd * 5.1; stripL(b, 'z', xc, z0, z1, 3.6, 0, '#aeaaa2'); stripL(b, 'z', xc, z0, z0 + 8, 3.6, 0, '#a23a33'); stripL(b, 'z', xc, z1 - 8, z1, 3.6, 0, '#a23a33'); }
     }
-    // cordones: piedra en piezas de ~1 m (junta visible), cuneta oscura del lado de la calle; sin cordon en bocacalles ni rampas de cebra
-    {
-      const cfgc = W.curbCfg[lv.id] || W.curbCfg.default, cr = rng(hash((lv.id || '') + ':curb')), wv = cfgc.w;
-      const cw = surfs.filter(x => x.type === 'crosswalk' && x.rect).map(x => ({ x1: x.rect.x1 - 0.5, x2: x.rect.x2 + 0.5, z1: x.rect.z1 - 0.5, z2: x.rect.z2 + 0.5 }));
-      const tone = (hex) => new T.Color(hex).multiplyScalar(0.94 + cr() * 0.1);
-      for (const r of rects) {
-        const others = rects.filter(o => o !== r).concat(cw), alongX = (r.x2 - r.x1) >= (r.z2 - r.z1), axis = alongX ? 'x' : 'z';
-        const a0 = alongX ? r.x1 : r.z1, a1 = alongX ? r.x2 : r.z2, e0 = alongX ? r.z1 : r.x1, e1 = alongX ? r.z2 : r.x2;
-        for (const [edge, inw] of [[e0, 1], [e1, -1]]) {
-          const cc = edge + inw * wv / 2, gc = edge + inw * (wv + 0.09);
-          for (const [s0, s1] of lineSegments(axis, cc, a0, a1, others)) {
-            strip(b, axis, gc, s0, s1, 0.18, 0, cfgc.gutter);
-            for (let t = s0, k = 0; t < s1 - 0.02; k++) {
-              const near = Math.abs(t) < 150, e = Math.min(s1, t + (near ? 1 : 20)), yl = cfgc.yellowAt && cfgc.yellowAt(axis, edge, t);
-              strip(b, axis, cc, t, near ? Math.max(t + 0.1, e - 0.04) : e, wv, 0, yl ? cfgc.yellow : tone(cfgc.c[k & 1])); t = e;
-            }
-          }
-        }
-      }
-    }
+    // cordones: ver buildCurbs (salen de VS_Ground.curbs, la misma fuente que usa la física)
     for (const r of rects) {
       const others = rects.filter(o => o !== r);
       const alongX = (r.x2 - r.x1) >= (r.z2 - r.z1), axis = alongX ? 'x' : 'z';
       const w0 = alongX ? r.z1 : r.x1, w1 = alongX ? r.z2 : r.x2, a0 = alongX ? r.x1 : r.z1, a1 = alongX ? r.x2 : r.z2;
       const width = w1 - w0, n = Math.max(1, Math.round(width / 3.5)), sp = width / n;
       // líneas de borde continuas
-      for (const e of [w0 + 0.75, w1 - 0.75]) lineSegments(axis, e, a0, a1, others).forEach(([s0, s1]) => strip(b, axis, e, s0, s1, 0.14, 0, white));
+      for (const e of [w0 + 0.75, w1 - 0.75]) lineSegments(axis, e, a0, a1, others).forEach(([s0, s1]) => stripL(b, axis, e, s0, s1, 0.14, 0, white));
       // carriles: trazos de 3 m cada 8 m
       for (let k = 1; k < n; k++) {
         const e = w0 + k * sp;
         for (const [s0, s1] of lineSegments(axis, e, a0, a1, others)) {
-          for (let s = s0 + 2; s + 3 < s1 - 1; s += 8) strip(b, axis, e, s, s + 3, 0.13, 0, fade(k % 5 === 0 ? yellow : white));
+          for (let s = s0 + 2; s + 3 < s1 - 1; s += 8) stripL(b, axis, e, s, s + 3, 0.13, 0, fade(k % 5 === 0 ? yellow : white));
         }
       }
     }
@@ -958,9 +991,9 @@ window.VS_World = (() => {
       const others = rects.filter(r => !(bl.x1 >= r.x1 && bl.x2 <= r.x2 && bl.z1 >= r.z1 && bl.z2 <= r.z2) || (r.z2 - r.z1) < (r.x2 - r.x1));
       const cut = others.filter(r => (r.z2 - r.z1) < (r.x2 - r.x1)), xc = (bl.x1 + bl.x2) / 2, w = bl.x2 - bl.x1;
       for (const [s0, s1] of lineSegments('z', xc, bl.z1, bl.z2, cut)) {
-        strip(b, 'z', xc, s0, s1, w, 0, '#3f8a57');
-        strip(b, 'z', bl.x1 + 0.06, s0, s1, 0.12, 0, '#f2c230'); strip(b, 'z', bl.x2 - 0.06, s0, s1, 0.12, 0, '#f2c230');
-        for (let z = s0 + 1; z + 1.5 < s1; z += 4) strip(b, 'z', xc, z, z + 1.5, 0.08, 0, '#f4f0e6');
+        stripL(b, 'z', xc, s0, s1, w, 0, '#3f8a57');
+        stripL(b, 'z', bl.x1 + 0.06, s0, s1, 0.12, 0, '#f2c230'); stripL(b, 'z', bl.x2 - 0.06, s0, s1, 0.12, 0, '#f2c230');
+        for (let z = s0 + 1; z + 1.5 < s1; z += 4) stripL(b, 'z', xc, z, z + 1.5, 0.08, 0, '#f4f0e6');
       }
     }
     const mesh = b.build(c.track(new T.MeshLambertMaterial({ vertexColors: true, depthWrite: false })), { renderOrder: groundOrderAfterAsphalt });
@@ -1818,7 +1851,8 @@ window.VS_World = (() => {
     ramp(c, f) {
       const sb = c.b('solid'), mb = c.b('metal'), F = frameAt(f.x, f.z, f.rot || 0), w = f.w, L = f.len, h = f.h, N = 18, hw = w / 2;
       const bank = h >= 1.8 || w > 10, rnd = rng(hash('ramp' + f.id + f.x));
-      const Y = (t) => W.rampProfile(f, t), Z = (t) => -L / 2 + L * t;
+      const fx0 = Math.sin(f.rot || 0), fz0 = Math.cos(f.rot || 0), y0 = groundH(c.level, f.x - fx0 * L / 2, f.z - fz0 * L / 2);   // la rampa arranca a nivel de la calle
+      const Y = (t) => W.rampProfile(f, t) + y0 * (1 - t), Z = (t) => -L / 2 + L * t;
       const base = col(bank ? '#c4bcb1' : '#cf9c68'), frame = bank ? '#8f877c' : '#6f4a2c';
       // superficie curva con normales suaves y desgaste en la huella central
       const cols = Math.max(4, Math.round(w / 1.2)), n0 = sb.n, N3 = new T.Matrix3().getNormalMatrix(F), nv = V3();
@@ -1841,7 +1875,7 @@ window.VS_World = (() => {
           if (sx > 0) sb.quad(b, a, e, d, bank ? '#a59c90' : '#a87747'); else sb.quad(a, b, d, e, bank ? '#a59c90' : '#a87747');
         }
         for (let i = 0; i < N; i += 2) rod(mb, F, [sx * (hw + 0.012), Y(i / N) - 0.03, Z(i / N)], [sx * (hw + 0.012), Y((i + 2) / N) - 0.03, Z((i + 2) / N)], 0.028, bank ? '#6f767b' : '#8d959a', G.cyl6);
-        for (let t = 0.3; t <= 1.001; t += 0.7 / Math.max(2, Math.round(L / 1.2))) { const y = Y(Math.min(1, t)); box(sb, F, sx * (hw + 0.02), y / 2, Z(Math.min(1, t)) - 0.04, 0.05, y - 0.04, 0.08, frame); }
+        for (let t = 0.3; t <= 1.001; t += 0.7 / Math.max(2, Math.round(L / 1.2))) { const y = Y(Math.min(1, t)); box(sb, F, sx * (hw + 0.02), (y + y0) / 2 - 0.01, Z(Math.min(1, t)) - 0.04, 0.05, y - y0 - 0.02, 0.08, frame); }
         box(sb, F, sx * (hw + 0.02), 0.05, L * 0.1, 0.05, 0.1, L * 0.78, frame);
       }
       // cara trasera con bastidor y damero
@@ -2448,9 +2482,9 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
       const yaw = ln.axis === 'x' ? (ln.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (ln.dir > 0 ? 0 : Math.PI);
       _tq.setFromAxisAngle(UP, yaw);
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
-      _tm.compose(_tp.set(x, 0.62, z), _tq, _ts.set(1.8, 0.75, 4.3)); body.setMatrixAt(i, _tm);
-      _tm.compose(_tp.set(x - fx * 0.25, 1.22, z - fz * 0.25), _tq, _ts.set(1.6, 0.5, 2.2)); cab.setMatrixAt(i, _tm);
-      _tm.compose(_tp.set(x - fx * 0.25, 1.5, z - fz * 0.25), _tq, _ts.set(1.5, 0.07, 2.0)); roof.setMatrixAt(i, _tm);
+      _tm.compose(_tp.set(x, 0.62 - DEP, z), _tq, _ts.set(1.8, 0.75, 4.3)); body.setMatrixAt(i, _tm);
+      _tm.compose(_tp.set(x - fx * 0.25, 1.22 - DEP, z - fz * 0.25), _tq, _ts.set(1.6, 0.5, 2.2)); cab.setMatrixAt(i, _tm);
+      _tm.compose(_tp.set(x - fx * 0.25, 1.5 - DEP, z - fz * 0.25), _tq, _ts.set(1.5, 0.07, 2.0)); roof.setMatrixAt(i, _tm);
     });
     body.instanceMatrix.needsUpdate = cab.instanceMatrix.needsUpdate = roof.instanceMatrix.needsUpdate = true;
   }
@@ -2479,7 +2513,7 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
     if (mission) {
       mission.beam.visible = mission.gring.visible = !!active;
       if (active) {
-        mission.beam.position.x = mission.gring.position.x = active.x; mission.beam.position.z = mission.gring.position.z = active.z;
+        mission.beam.position.x = mission.gring.position.x = active.x; mission.beam.position.z = mission.gring.position.z = active.z; mission.gring.position.y = 0.03 + groundH(level, active.x, active.z);
         mission.beam.material.opacity = 0.75 + Math.sin(time * 3) * 0.2;
         const pu = 1 + ((time * 0.9) % 1) * 0.6; mission.gring.scale.set(pu, pu, 1); mission.gring.material.opacity = 1.4 - pu * 0.85;
       }
