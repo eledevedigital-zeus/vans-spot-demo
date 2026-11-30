@@ -539,3 +539,5 @@ kbd.wide { min-width: 130px; }
 /* ================= ola 10: zapatilla moldeada 3D ================= */
 .shoewrap.molded, .shoewrap:has(.shoe-cv) { perspective: none; filter: none; max-width: 220px; }
 .shoe-cv { display: block; width: 100%; height: auto; }
+
+.cheer { margin: 4px 0 10px; text-align: center; font: 700 15px var(--head); letter-spacing: .02em; color: #fff; }

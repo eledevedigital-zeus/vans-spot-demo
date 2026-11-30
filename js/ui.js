@@ -11,6 +11,7 @@
 
   var S = {
     lang: 'es',
+    locale: 'es',
     lead: null,
     editing: false,
     form: { name: '', email: '', age: '', consent: false, optin: false },
@@ -32,16 +33,22 @@
   };
 
   /* ---------- utilidades ---------- */
-  function t(key, vars) { return I.get(S.lang, key, vars); }
+  /* Variante regional según el país elegido: es-UY, es-MX, en-US (Argentina = es / en base). */
+  function computeLocale() {
+    var c = S.countryId;
+    if (S.lang === 'es') return c === 'uy' ? 'es-UY' : (c === 'mx' ? 'es-MX' : 'es');
+    return c === 'us' ? 'en-US' : 'en';
+  }
+  function t(key, vars) { return I.get(S.locale || S.lang, key, vars); }
   function h(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function loc(obj) { return obj && typeof obj === 'object' ? (obj[S.lang] || obj.es || '') : (obj || ''); }
+  function loc(obj) { return obj && typeof obj === 'object' ? (obj[S.locale] || obj[S.lang] || obj.es || obj.en || '') : (obj || ''); }
   function $(sel, root) { return (root || ui).querySelector(sel); }
   function safe(fn) { try { return fn(); } catch (e) { return undefined; } }
-  function fmt(n) { return Math.round(n).toLocaleString(S.lang === 'es' ? 'es-AR' : 'en-US'); }
+  function fmt(n) { return Math.round(n).toLocaleString(S.locale && S.locale.indexOf('-') > 0 ? S.locale : (S.lang === 'es' ? 'es-AR' : 'en-US')); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
   function storedLang() {
@@ -53,6 +60,7 @@
   function setLang(l) {
     if (l !== 'es' && l !== 'en') return;
     S.lang = l;
+    S.locale = computeLocale();
     I.lang = l;
     document.documentElement.lang = l;
     safe(function () { window.localStorage.setItem('vansspot.lang', l); });
@@ -116,6 +124,21 @@
   }
 
   /* ---------- beneficios y carrera (VS_API) ---------- */
+  /* Sitio vigente: el del nivel (level.site) si lo define; si no, el del país elegido. */
+  function curSite() {
+    var lv = window.VS_LEVELS && S.levelId ? window.VS_LEVELS[S.levelId] : null;
+    if (lv && lv.site) {
+      var host = String(lv.site).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      return { site: host, url: 'https://' + host + '/' };
+    }
+    var C = window.VS_CONFIG;
+    if (C && C.siteFor) return C.siteFor(S.countryId);
+    return { site: 'www.vans.com.ar', url: 'https://www.vans.com.ar/' };
+  }
+  function levelCheer() {
+    var lv = window.VS_LEVELS && S.levelId ? window.VS_LEVELS[S.levelId] : null;
+    return lv && lv.cheer ? loc(lv.cheer) : '';
+  }
   function benefitName(b) {
     if (!b) return '';
     if (typeof b === 'string') return b;
@@ -338,12 +361,24 @@
     MOLD.r = r;
     return r;
   }
-  function buildMold(o, plat) {
+  var tileCache = {};
+  function loadTile(name) {
+    if (!name) return Promise.resolve(null);
+    if (!tileCache[name]) tileCache[name] = new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = function () { res(null); };
+      im.src = 'assets/ads/vistas/' + name + '.png';
+    });
+    return tileCache[name];
+  }
+  function viewsFor(o, plat) { var v = o.views; return v ? ((plat && v.f) ? v.f : v.m) : null; }
+  function buildMold(o, plat, tiles) {
     var T = window.THREE, R3 = window.VS_Riders, cvp = photoCv[o.id];
     if (!T || !R3 || !R3.buildShoe || !cvp) throw new Error('sin datos');
     var g = R3.buildShoe(o.shoe, { detail: 'high', platform: !!plat, color: o.shoeColors.upper, accent: o.shoeColors.accent });
     g.updateMatrixWorld(true);
-    var P = [], N = [], i, j;
+    var P = [], N = [], i;
     g.traverse(function (m) {
       if (!m.isMesh) return;
       var geo = m.geometry.clone();
@@ -358,40 +393,74 @@
       var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
       if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; if (z < mnz) mnz = z; if (z > mxz) mxz = z;
     }
-    var cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2, lenZ = mxz - mnz, hgt = mxy - mny;
+    var cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2, lenX = mxx - mnx, lenZ = mxz - mnz, hgt = mxy - mny;
     var W = cvp.width, H = cvp.height, pu = 6 / W, pv = 6 / H;
-    var pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3), uv = new Float32Array(cnt * 2), side = new Float32Array(cnt), fy = new Float32Array(cnt);
+    var pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3), uv = new Float32Array(cnt * 2), fy = new Float32Array(cnt);
+    var uvB = new Float32Array(cnt * 2), uvT = new Float32Array(cnt * 2), uvU = new Float32Array(cnt * 2);
     for (i = 0; i < cnt; i++) {
-      var px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], fz = (pz - mnz) / lenZ, ffy = (py - mny) / hgt;
+      var px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], fz = (pz - mnz) / lenZ, ffy = (py - mny) / hgt, fx = (px - mnx) / lenX;
       pos[i * 3] = px - cx; pos[i * 3 + 1] = py - mny; pos[i * 3 + 2] = pz - cz;
       nor[i * 3] = N[i * 3]; nor[i * 3 + 1] = N[i * 3 + 1]; nor[i * 3 + 2] = N[i * 3 + 2];
+      // lateral: u por z (punta a la derecha), v por altura
       uv[i * 2] = pu + fz * (1 - 2 * pu); uv[i * 2 + 1] = pv + ffy * (1 - 2 * pv);
-      side[i] = Math.abs(N[i * 3]); fy[i] = ffy;
+      // arriba: punta hacia abajo de la imagen; suela: igual pero espejada en x; atrás: visto desde el talón
+      uvT[i * 2] = fx; uvT[i * 2 + 1] = 1 - fz;
+      uvU[i * 2] = 1 - fx; uvU[i * 2 + 1] = 1 - fz;
+      uvB[i * 2] = 1 - fx; uvB[i * 2 + 1] = ffy;
+      fy[i] = ffy;
     }
     var geoM = new T.BufferGeometry();
     geoM.setAttribute('position', new T.BufferAttribute(pos, 3));
     geoM.setAttribute('normal', new T.BufferAttribute(nor, 3));
     geoM.setAttribute('uv', new T.BufferAttribute(uv, 2));
     geoM.setAttribute('tuv', new T.BufferAttribute(uv, 2));
-    geoM.setAttribute('side', new T.BufferAttribute(side, 1));
+    geoM.setAttribute('uvB', new T.BufferAttribute(uvB, 2));
+    geoM.setAttribute('uvT', new T.BufferAttribute(uvT, 2));
+    geoM.setAttribute('uvU', new T.BufferAttribute(uvU, 2));
     geoM.setAttribute('fy', new T.BufferAttribute(fy, 1));
+    var texs = [];
+    var mkTex = function (src) {
+      var t = new T.Texture(src);
+      if (src instanceof HTMLCanvasElement || src instanceof HTMLImageElement) t.needsUpdate = true;
+      if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) t.encoding = T.sRGBEncoding;
+      t.anisotropy = 4;
+      texs.push(t);
+      return t;
+    };
+    var blank = document.createElement('canvas'); blank.width = blank.height = 2;
     var tex = new T.CanvasTexture(cvp);
     if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) tex.encoding = T.sRGBEncoding;
-    tex.anisotropy = 4;
+    tex.anisotropy = 4; texs.push(tex);
+    var tB = mkTex(tiles && tiles.back || blank), tT = mkTex(tiles && tiles.top || blank), tU = mkTex(tiles && tiles.sole || blank);
+    var hasB = tiles && tiles.back ? 1 : 0, hasT = tiles && tiles.top ? 1 : 0, hasU = tiles && tiles.sole ? 1 : 0;
     var soleF = (SOLE_FRAC[o.id] || 0.27) * (plat ? 0.85 : 1);
     var mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0 });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.soleF = { value: soleF };
+      sh.uniforms.texB = { value: tB }; sh.uniforms.texT = { value: tT }; sh.uniforms.texU = { value: tU };
+      sh.uniforms.hasB = { value: hasB }; sh.uniforms.hasT = { value: hasT }; sh.uniforms.hasU = { value: hasU };
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 tuv;\nattribute float side;\nattribute float fy;\nvarying vec2 vTuv;\nvarying float vSide;\nvarying float vFy;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTuv = tuv; vSide = side; vFy = fy;');
+        .replace('#include <common>', '#include <common>\nattribute vec2 tuv;\nattribute vec2 uvB;\nattribute vec2 uvT;\nattribute vec2 uvU;\nattribute float fy;\nvarying vec2 vTuv;\nvarying vec2 vUvB;\nvarying vec2 vUvT;\nvarying vec2 vUvU;\nvarying float vFy;\nvarying vec3 vN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTuv = tuv; vUvB = uvB; vUvT = uvT; vUvU = uvU; vFy = fy; vN = normal;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vTuv;\nvarying float vSide;\nvarying float vFy;\nuniform float soleF;')
-        .replace('#include <map_fragment>', 'vec4 ph = texture2D(map, vTuv);\n' +
+        .replace('#include <common>', '#include <common>\nvarying vec2 vTuv;\nvarying vec2 vUvB;\nvarying vec2 vUvT;\nvarying vec2 vUvU;\nvarying float vFy;\nvarying vec3 vN;\nuniform sampler2D texB;\nuniform sampler2D texT;\nuniform sampler2D texU;\nuniform float hasB;\nuniform float hasT;\nuniform float hasU;\nuniform float soleF;')
+        .replace('#include <map_fragment>',
+          'vec4 cs = texture2D(map, vTuv);\n' +
+          'vec4 cb = texture2D(texB, vUvB);\n' +
+          'vec4 ct = texture2D(texT, vUvT);\n' +
+          'vec4 cu = texture2D(texU, vUvU);\n' +
           'float soleK = 1.0 - smoothstep(soleF - 0.04, soleF + 0.04, vFy);\n' +
           'vec3 baseC = mix(vec3(0.05), vec3(0.8), soleK);\n' +
-          'float wP = smoothstep(0.22, 0.5, vSide) * ph.a;\n' +
-          'diffuseColor.rgb *= mix(baseC, ph.rgb, wP);');
+          'float ws = smoothstep(0.22, 0.5, abs(vN.x)) * cs.a;\n' +
+          'float wb = smoothstep(0.3, 0.65, -vN.z) * cb.a * hasB;\n' +
+          'float wt = smoothstep(0.55, 0.88, vN.y) * ct.a * hasT;\n' +
+          'float wu = smoothstep(0.3, 0.65, -vN.y) * cu.a * hasU;\n' +
+          'vec3 col = baseC;\n' +
+          'col = mix(col, cb.rgb, wb);\n' +
+          'col = mix(col, ct.rgb, wt);\n' +
+          'col = mix(col, cu.rgb, wu);\n' +
+          'col = mix(col, cs.rgb, ws);\n' +
+          'diffuseColor.rgb *= col;');
     };
     var mesh = new T.Mesh(geoM, mat);
     var pivot = new T.Group(); pivot.add(mesh);
@@ -406,7 +475,6 @@
     var shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: stex, transparent: true, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.002; shadow.scale.set(lenZ * 1.45, lenZ * 0.8, 1);
     scene.add(shadow);
-    // luces: hemisférica suave + principal + contraluz
     scene.add(new T.HemisphereLight(0xffffff, 0x8c8f99, 1.15));
     var key = new T.DirectionalLight(0xfff3e0, 2.1); key.position.set(-0.6, 1.4, 1.2); scene.add(key);
     var rim = new T.DirectionalLight(0xb8ccff, 1.3); rim.position.set(1.2, 0.8, -1.4); scene.add(rim);
@@ -415,10 +483,10 @@
     var d = Math.max(lenZ, hgt * 1.7) * 1.32 / 0.683;
     cam.position.set(0, hgt * 0.5 + d * 0.2, d);
     cam.lookAt(0, hgt * 0.42, 0);
-    return { scene: scene, cam: cam, pivot: pivot, geo: geoM, mat: mat, tex: tex, stex: stex, shadow: shadow, ang: Math.PI / 2 - 0.55 };
+    return { scene: scene, cam: cam, pivot: pivot, geo: geoM, mat: mat, tex: tex, texs: texs, stex: stex, shadow: shadow, ang: Math.PI / 2 - 0.55 };
   }
   function moldDispose(m) {
-    safe(function () { m.geo.dispose(); m.mat.dispose(); m.tex.dispose(); m.stex.dispose(); m.shadow.geometry.dispose(); m.shadow.material.dispose(); });
+    safe(function () { m.geo.dispose(); m.mat.dispose(); m.texs.forEach(function (t) { t.dispose(); }); m.stex.dispose(); m.shadow.geometry.dispose(); m.shadow.material.dispose(); });
   }
   function moldFallback() {
     MOLD.failed = true;
@@ -456,19 +524,25 @@
   }
   function moldAttach() {
     if (MOLD.failed || !ui) return;
-    var cvs = ui.querySelectorAll('canvas.shoe-cv');
+    var cvs = [].slice.call(ui.querySelectorAll('canvas.shoe-cv'));
     if (!cvs.length) return;
-    try {
-      moldRenderer();
-      MOLD.items = [];
-      cvs.forEach(function (cv) {
-        var id = cv.getAttribute('data-oid'), plat = cv.getAttribute('data-plat') === '1', o = C.findOutfit(id);
-        var k = id + (plat ? ':p' : '');
-        if (!MOLD.cache[k]) MOLD.cache[k] = buildMold(o, plat);
-        MOLD.items.push({ cv: cv, ctx: cv.getContext('2d'), m: MOLD.cache[k] });
+    try { moldRenderer(); } catch (e) { moldFallback(); return; }
+    Promise.all(cvs.map(function (cv) {
+      var id = cv.getAttribute('data-oid'), plat = cv.getAttribute('data-plat') === '1', o = C.findOutfit(id), k = id + (plat ? ':p' : '');
+      if (MOLD.cache[k]) return null;
+      var v = viewsFor(o, plat) || {};
+      return Promise.all([loadTile(v.top), loadTile(v.sole), loadTile(v.back)]).then(function (tl) {
+        if (!MOLD.cache[k] && MOLD.r) MOLD.cache[k] = buildMold(o, plat, { top: tl[0], sole: tl[1], back: tl[2] });
       });
-      if (!MOLD.raf) { MOLD.last = 0; MOLD.raf = requestAnimationFrame(moldLoop); }
-    } catch (e) { moldFallback(); }
+    })).then(function () {
+      if (cur !== 'rider' || !MOLD.r) return;
+      MOLD.items = [];
+      [].slice.call(ui.querySelectorAll('canvas.shoe-cv')).forEach(function (cv) {
+        var k = cv.getAttribute('data-oid') + (cv.getAttribute('data-plat') === '1' ? ':p' : '');
+        if (MOLD.cache[k]) MOLD.items.push({ cv: cv, ctx: cv.getContext('2d'), m: MOLD.cache[k] });
+      });
+      if (MOLD.items.length && !MOLD.raf) { MOLD.last = 0; MOLD.raf = requestAnimationFrame(moldLoop); }
+    }).catch(function () { moldFallback(); });
   }
 
   var thumbs = {}, thumbPending = [], thumbTimer = null, thumbsFailed = false;
@@ -733,10 +807,11 @@
     }, 1000);
   }
   R.brief = function () {
-    var site = C.siteFor(S.countryId).site;
+    var site = curSite().site, cheer = levelCheer();
     return '<div class="panel center narrow">' + backBtn('rider') + brand(true) +
       '<h1 class="h1" tabindex="-1">' + h(t('mission.title')) + '</h1>' +
       slotsHtml('big on-all') +
+      (cheer ? '<p class="cheer">' + h(cheer) + '</p>' : '') +
       '<p class="intro mission-txt">' + h(t('mission.body')) + '</p>' +
       '<ol class="msteps"><li>' + h(t('mission.step1')) + '</li><li>' + h(t('mission.step2')) + '</li><li>' + h(t('mission.step3')) + '</li></ol>' +
       '<p class="note center-t">' + h(t('mission.looks', { site: site })) + '</p>' +
@@ -799,7 +874,7 @@
       '<button type="button" class="btn primary big" data-act="claim"' + (!e.picked || e.claiming ? ' disabled' : '') + '>' + h(t(e.claiming ? 'end.claiming' : 'end.seeCoupon')) + '</button></div>';
   }
   function couponHtml(e) {
-    var c = e.coupon, url = (benefitByLevel(c.tier) && benefitByLevel(c.tier).url) || C.siteFor(S.countryId).url;
+    var c = e.coupon, url = (benefitByLevel(c.tier) && benefitByLevel(c.tier).url) || curSite().url;
     var email = S.lead && S.lead.email;
     return '<div class="coupon"><div class="cp-top">' + h(t('end.yourBenefit')) + '</div>' +
       '<div class="cp-off long">' + h(c.benefit) + '</div>' +
@@ -807,7 +882,7 @@
       '<div class="cp-label">' + h(t('end.code')) + (c.demo ? ' <span class="demo">' + h(t('end.demo')) + '</span>' : '') + '</div>' +
       '<div class="cp-code" id="cp-code">' + h(c.code) + '</div>' +
       '<div class="row"><button type="button" class="btn" id="cp-copy" data-act="copy">' + h(t('end.copy')) + '</button>' +
-      '<a class="btn primary" href="' + h(url) + '" target="_blank" rel="noopener">' + h(t('end.use', { site: C.siteFor(S.countryId).site })) + '</a></div>' +
+      '<a class="btn primary" href="' + h(url) + '" target="_blank" rel="noopener">' + h(t('end.use', { site: curSite().site })) + '</a></div>' +
       '<div class="note center-t" id="cp-msg" role="status" aria-live="polite"></div>' +
       (c.emailSent && email ? '<p class="note center-t">' + h(t('end.sentTo', { email: email })) + '</p>' : '') +
       (c.demo ? '<p class="note center-t">' + h(t('end.demoNote')) + '</p>' : '') + '</div>';
@@ -818,7 +893,8 @@
     var tiers = C.couponTiers;
     var mis = e.time != null;
     var html = '<div class="panel center mid">' + brand(true) +
-      '<h1 class="h1" tabindex="-1">' + h(mis ? t(e.completed ? 'end.missionDone' : 'end.missionFail') : t('end.title')) + '</h1>';
+      '<h1 class="h1" tabindex="-1">' + h(mis ? t(e.completed ? 'end.missionDone' : 'end.missionFail') : t('end.title')) + '</h1>' +
+      (levelCheer() ? '<p class="cheer">' + h(levelCheer()) + '</p>' : '');
     if (mis) {
       html += '<p class="intro">' + h(t(e.completed ? 'end.missionDoneSub' : 'end.missionFailSub', { time: fmtTimeD(e.time) })) + '</p>' +
         '<div class="scoreline"><div><span class="lbl">' + h(t('end.time')) + '</span><b class="big-n">' + fmtTimeD(e.time) + '</b></div>' +
@@ -895,8 +971,8 @@
   function shareText() {
     var city = C.findCity(S.cityId);
     var score = cur === 'end' && S.end ? S.end.score : S.lastScore;
-    if (cur === 'brief' || (cur !== 'end' && !score)) return t('share.invite', { city: city ? loc(city.name) : '', site: C.siteFor(S.countryId).site }).replace(/\s{2,}/g, ' ').trim();
-    return t('share.text', { score: fmt(score), city: city ? loc(city.name) : '', site: C.siteFor(S.countryId).site }).replace(/\s{2,}/g, ' ').trim();
+    if (cur === 'brief' || (cur !== 'end' && !score)) return t('share.invite', { city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
+    return t('share.text', { score: fmt(score), city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
   }
   function doShare() {
     var url = shareUrl(), text = shareText();
@@ -971,7 +1047,7 @@
     var btn = $('#lead-submit');
     btn.disabled = true; btn.textContent = t('lead.saving');
     L.submit({
-      name: S.form.name, email: S.form.email, age: S.form.age, lang: S.lang,
+      name: S.form.name, email: S.form.email, age: S.form.age, lang: S.locale || S.lang,
       consent: S.form.consent, marketingOptIn: S.form.optin, country: S.countryId
     }).then(function (lead) {
       S.lead = lead; S.editing = false; api.screen('country');
@@ -1050,7 +1126,7 @@
         S.form = { name: '', email: '', age: '', consent: false, optin: false };
         render('lead'); break;
       case 'country':
-        S.countryId = v; applyCountry(v);
+        S.countryId = v; S.locale = computeLocale(); applyCountry(v); updateLangTog();
         if (S.lead) safe(function () { L.update({ country: v }); });
         api.screen('city'); break;
       case 'city':

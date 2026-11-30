@@ -1,11 +1,33 @@
 // Vans Spot · VS_World — renderer, escena, ciudad procedural y landmarks.
 // Three.js r150-r159 global (solo core). Todo procedural: geometrías fusionadas,
 // InstancedMesh para lo repetido y texturas de canvas compartidas.
-// Contrato: ver docs/SPEC.md. Extensible por registro:
-//   VS_World.landmarks[id] = (ctx, lm) => {}      // modelos de hitos (obelisco, monumento...)
-//   VS_World.models[name]  = (ctx, collider) => {} // colliders con `model` (colectivo, kiosco...)
-//   VS_World.facades[style]= (ctx, lot) => {}      // estilos de fachada (classic, modern, theater)
-//   VS_World.trees[kind]   = {trunk, canopy:[...], scale}
+// Contrato: ver docs/SPEC.md. VS_World.load(level) funciona con cualquier nivel: todo lo propio de una ciudad
+// sale de los datos del nivel o de registros por id de nivel (js/render/cities/<id>.js puede llenarlos).
+//
+// REGISTROS (ctx = contexto de construcción, ver abajo)
+//   VS_World.landmarks[id]        = (ctx, lm) => {}            lm = level.landmarks[i] {id,x,z,rot}; usar ctx.b('landmark'|'solid'...)
+//   VS_World.models[name]         = (ctx, collider) => {}      collider con `model` (colectivo, kiosco, bolardo, semaforo, metrobus...)
+//   VS_World.facades[style]       = (ctx, lot, fr, opts) => {} lot {x1,z1,x2,z2,h,front:'N'|'S'|'E'|'W',onPlay,corner,rnd,block};
+//                                                              fr = {F (Matrix4 local: x a lo largo, +z hacia la calle), L, n, x, z}; opts.far = ciudad lejana
+//   VS_World.featureBuilders[type]= (ctx, feature) => {}       rail | ledge | ramp (se puede agregar otro tipo)
+//   VS_World.trees[kind]          = {trunk, canopy:[colores], height, spread, petals?}
+//   VS_World.surfaceStyles[type]  = {tex:'asphalt'|'sidewalk'|'plaza'|'grass'|'crosswalk', tile, color}
+// CONFIG POR NIVEL (clave = level.id; si falta, esa capa no se dibuja)
+//   shoeAdsDefaults[id] = [{x,y,z,rot,w,h,pole?,shoe3d?,shoe,text,sub,photo?,image?}]   (o level.decor.shoeAds)
+//   promoSpots[id] = {posters:[{x,z,rot,y}], store:{x,z,rot,w}}      aFrameSpots[id] = [{x,z,rot}]  (atriles: sólidos)
+//   shopsCfg[id]   = {flagship:{x,z}, cycle:['vans','cafe','skate','farmacia','libreria','kiosco']}
+//   cityLife[id]   = {murals:[{x,z,rot,w,h,i}], bar:{x,z,rot,L,tables:[[x,z]]}}
+//   nomenCfg[id]   = {lateral(x)->i, cross(x,z)->i, poles:[[x,z]]}   (placas de calles; atlas NOMEN)
+//   bikeLanes[id]  = [{x1,x2,z1,z2}]
+// DATOS DEL NIVEL QUE SE USAN ADEMÁS DEL SPEC
+//   level.theme: {sky:[horizonte,cenit], fog, sun, sunDir?, hemiSky?, hemiGround?, fogDensity?, streetTree?, flag?:{stripes:[c,c,c], sun?}|false, bus?:'colectivo'|false}
+//   level.site (sitio en carteles; si falta, VS_CONFIG por país; si no, www.vans.com.ar)
+//   level.cheer = {es:'¡VAMOS {nombre}!', en:'GO {nombre}!'} (banderas de la hinchada)   level.checkers = [{x,y,z,gold?}]
+// ctx: {T, W, level, root, M (materiales), rnd, b(key)->Builder fusionado por material ('solid','metal','glow','flat','signs',
+//   'promo','vinyl','decal','glass','shows','landmark','obelisco'...), add(obj), track(disposable), onUpdate(fn(dt,t,sim)),
+//   canvasTex(w,h,draw,opts), halo(x,y,z,color), box/cyl/rod/place/frameAt/col/jitter/pick/lerp/clamp/rng, G (geometrías unitarias)}
+// API extra: setFocus(x,z), tune({exposure,sun,hemi,fog}), resize(), setPlayer({name}), cheer(n), boostFx(v), drawVansLogo(ctx,x,y,w,o),
+//   drawMalignoM, siteFor(level), openEdges(level), stationSolids(level), trafficLights(level), shoeAds(level), hero(), stats
 window.VS_World = (() => {
   'use strict';
   const T = window.THREE;
@@ -516,9 +538,10 @@ window.VS_World = (() => {
     M.signs = tr(new T.MeshBasicMaterial({ map: tx(signsAtlas()), toneMapped: false }));
     M.promo = tr(new T.MeshBasicMaterial({ map: tx(promoAtlas()), toneMapped: false }));
     nameTex = tx(nameBannerTex()); M.names = tr(new T.MeshBasicMaterial({ map: nameTex, toneMapped: false }));
+    storeTex = tx(storeAtlas()); M.store = tr(new T.MeshBasicMaterial({ map: storeTex, alphaTest: 0.4, side: T.DoubleSide, toneMapped: false }));
     M.vinyl = tr(new T.MeshBasicMaterial({ map: tx(vinylAtlas()), transparent: true, depthWrite: false, toneMapped: false }));
     M.nomen = tr(new T.MeshLambertMaterial({ map: tx(nomenAtlas()), emissive: '#1a1a1a' }));
-    M.glass = tr(new T.MeshPhongMaterial({ color: '#bfe0ea', transparent: true, opacity: 0.3, shininess: 120, specular: new T.Color('#ffffff'), depthWrite: false, side: T.DoubleSide }));
+    M.glass = tr(new T.MeshPhongMaterial({ color: '#d6eef5', transparent: true, opacity: 0.16, shininess: 140, specular: new T.Color('#ffffff'), depthWrite: false, side: T.FrontSide }));
     M.shows = tr(new T.MeshBasicMaterial({ map: tx(showsAtlas()), alphaTest: 0.5, side: T.DoubleSide, toneMapped: false }));
     { const ft = tx(facadeClassicTex()); M.facadeC = tr(new T.MeshLambertMaterial({ vertexColors: true, map: ft, bumpMap: ft, bumpScale: 1.2 })); }
     { const ot = tx(obeliscoTex()); M.obelisco = tr(new T.MeshLambertMaterial({ vertexColors: true, map: ot, bumpMap: ot, bumpScale: 1.5 })); }
@@ -533,7 +556,7 @@ window.VS_World = (() => {
     glow: { mat: 'glow', cast: false, receive: false, phase: true }, signs: { mat: 'signs', cast: false, receive: false }, landmark: { mat: 'solid', cast: true },
     facadeC: { mat: 'facadeC', cast: true }, facadeM: { mat: 'facadeM', cast: true },
     farC: { mat: 'facadeC', cast: false }, obelisco: { mat: 'obelisco', cast: true }, farM: { mat: 'facadeM', cast: false }, farSolid: { mat: 'solid', cast: false },
-    decal: { mat: 'decal', cast: false, renderOrder: 5 }, promo: { mat: 'promo', cast: false, receive: false }, names: { mat: 'names', cast: false, receive: false }, vinyl: { mat: 'vinyl', cast: false, receive: false, renderOrder: 6 }, nomen: { mat: 'nomen', cast: false }, glass: { mat: 'glass', cast: false, receive: false }, shows: { mat: 'shows', cast: false, receive: false }, marquee: { mat: 'marquee', cast: false, receive: false },
+    decal: { mat: 'decal', cast: false, renderOrder: 5 }, promo: { mat: 'promo', cast: false, receive: false }, names: { mat: 'names', cast: false, receive: false }, store: { mat: 'store', cast: false, receive: false }, vinyl: { mat: 'vinyl', cast: false, receive: false, renderOrder: 6 }, nomen: { mat: 'nomen', cast: false }, glass: { mat: 'glass', cast: false, receive: false }, shows: { mat: 'shows', cast: false, receive: false }, marquee: { mat: 'marquee', cast: false, receive: false },
   };
 
   // Modos de luz por vértice (atributo phase): >=0 persecución (marquesinas), -1 fija, -2 baliza,
@@ -681,7 +704,7 @@ window.VS_World = (() => {
       root.traverse(o => { if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose(); if (o.dispose && o.isInstancedMesh) o.dispose(); });
     }
     disposables.forEach(d => { try { d.dispose(); } catch (e) { /* ya liberado */ } });
-    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; flagSpots = []; life = null; buses = []; jacarandas = [];
+    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; heroSpots = []; heroMeshes = {}; storeTex = null; flagSpots = []; life = null; buses = []; jacarandas = [];
     redrawOnFonts.length = 0;
   }
 
@@ -958,7 +981,7 @@ window.VS_World = (() => {
       const f = 1 + Math.floor(rnd() * Math.max(1, (lot.h - 8) / 3.4)), y = 4.4 + (f - 1) * 3.4 + 0.75;
       box(sb, F, x + 0.6, y, 0.28, 0.82, 0.55, 0.5, '#d8d8d4'); box(sb, F, x + 0.6, y, 0.54, 0.6, 0.4, 0.02, '#8d918f');
     }
-    for (let x = -L / 2 + 0.45; x <= L / 2 - 0.4; x += 3.6) box(sb, F, x, 2.0, 0.12, 0.35, 4.0, 0.26, base); // pilares
+    if (!lot.vansStore) for (let x = -L / 2 + 0.45; x <= L / 2 - 0.4; x += 3.6) box(sb, F, x, 2.0, 0.12, 0.35, 4.0, 0.26, base); // pilares
     if (kind < 1 && rnd() < 0.65) box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.1, 1.5, pick(rnd, PALETTE.awnings), 0, 0.28); // toldo
   }
 
@@ -971,8 +994,11 @@ window.VS_World = (() => {
     shoeLODt = 0.25;
     const cp = camera.position;
     for (const L of shoeLOD) {
-      let n = 0;
-      for (const sp of L.spots) if (sp.p.distanceToSquared(cp) < 38 * 38 && n < 48) L.im.setMatrixAt(n++, sp.M);
+      const near = [];
+      for (const sp of L.spots) { sp.d = sp.p.distanceToSquared(cp); if (sp.d < 38 * 38) near.push(sp); }
+      near.sort((a, b) => a.d - b.d);
+      const n = Math.min(near.length, 48);
+      for (let i = 0; i < n; i++) L.im.setMatrixAt(i, near[i].M);
       L.im.count = n; L.im.instanceMatrix.needsUpdate = true;
     }
   }
@@ -1002,6 +1028,7 @@ window.VS_World = (() => {
     const F = fr.F, L = fr.L, sb = c.b('solid'), gb = c.b('glow'), sg = c.b('signs'), vb = c.b('vinyl'), pb = c.b('promo');
     const flagship = cfg.flagship && Math.hypot(fr.x - cfg.flagship.x, fr.z - cfg.flagship.z) < L / 2 + 1;
     const type = flagship ? 'flagship' : cfg.cycle[(shopCount++) % cfg.cycle.length];
+    if ((type === 'vans' || type === 'flagship') && L >= 6) { vansStore(c, lot, fr, rnd, type === 'flagship'); return true; }
     const Wd = L - 0.9, x0 = -Wd / 2, x1 = Wd / 2, vans = type === 'vans' || type === 'skate' || type === 'flagship';
     // fondo
     if (vans) fquad(sg, F, x0, 0.15, x1, 3.1, 0.085, '#fff', signUV(10, 0, Math.min(1, Wd / 10), 2));
@@ -1033,6 +1060,11 @@ window.VS_World = (() => {
       }
       fquad(vb, F, -1.1, 2.35, 1.1, 2.82, 0.5, '#fff', vinUV('logo'));                      // vinilo con el logo
       shopDetails(c, F, x0, x1, type, rnd);
+      for (const sx of [x0 - 0.06, x1 + 0.06]) box(sb, F, sx, 1.62, 0.3, 0.12, 3.0, 0.42, '#24282b');                   // jambas
+      box(sb, F, 0, 3.16, 0.3, x1 - x0 + 0.24, 0.1, 0.42, '#24282b');
+      { const bx = x1 + 0.1; rod(c.b('metal'), F, [bx, 3.75, 0.1], [bx, 3.75, 0.95], 0.025, '#2b2e30'); box(sb, F, bx, 3.32, 0.62, 0.06, 0.62, 0.62, '#0d0d0d');
+        const Fb = new T.Matrix4().multiplyMatrices(F, frameAt(bx, 0.62, Math.PI / 2));
+        fquad(sg, Fb, -0.28, 3.06, 0.28, 3.06 + 0.56 * LOGO_AR, 0.035, '#fff', signUV(8, 0, LOGO_U)); fquad(sg, new T.Matrix4().multiplyMatrices(Fb, new T.Matrix4().makeRotationY(Math.PI)), -0.28, 3.06, 0.28, 3.06 + 0.56 * LOGO_AR, 0.035, '#fff', signUV(8, 0, LOGO_U)); }
       fquad(vb, F, x1 - 1.3, 0.35, x1 - 0.2, 0.83, 0.5, '#fff', vinUV('hours'));
       // toldo negro con faldón impreso
       box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.08, 1.4, '#111111', 0, 0.28);
@@ -1097,6 +1129,136 @@ window.VS_World = (() => {
     for (const lx of [x0 + 1.2, x1 - 1.2]) { const p = lp(F, lx, 2.95, 0.35); c.halo(p[0], p[1], p[2], '#ffe0a8'); }
     box(gb, F, 0, 0.17, 0.2, x1 - x0 - 0.2, 0.02, 0.2, '#fff1d0');
   }
+  // ---------------------------------------------------------------- local Vans (inspirado en los locales reales)
+  // Fachada de paneles negros, logo VANS retroiluminado, vidriera de piso a techo con afiche y plintos blancos
+  // (zapatilla héroe = la del jugador), interior de multilaminado con tiras LED, spots en riel, pared de suela
+  // waffle con zapatillas, piso y panel de damero en la entrada. Mensajes inspiracionales personalizados.
+  let PINFO = {}, storeTex = null, heroSpots = [], heroMeshes = {};
+  const SHOE_NAME = { 'old-skool': 'OLD SKOOL', 'sk8-hi': 'SK8-HI', 'slip-on-checker': 'SLIP-ON', 'knu-skool': 'KNU SKOOL' };
+  const SHOE_PHOTO = { 'old-skool': 'assets/ads/old-skool-checker-lateral.png', 'sk8-hi': 'assets/ads/sk8-hi-colgadas.png', 'slip-on-checker': 'assets/ads/slip-on-checker-lateral.png', 'knu-skool': 'assets/ads/knu-skool-lateral.png' };
+  const photoCache = {};
+  function heroModel() {
+    let id = PINFO.outfitId || 'old-skool';
+    try { const C = window.VS_CONFIG; const o = C && C.findOutfit && C.findOutfit(id); if (o && o.shoe) id = o.shoe; } catch (e) { /* */ }
+    id = String(id);
+    return /sk8/.test(id) ? 'sk8-hi' : /slip/.test(id) ? 'slip-on-checker' : /knu/.test(id) ? 'knu-skool' : 'old-skool';
+  }
+  function storeMsgs() {
+    const lang = String(PINFO.lang || (window.VS_UI && VS_UI.lang) || 'es'), en = /^en/i.test(lang), mx = /mx/i.test(PINFO.countryId || '') || /mx/i.test(lang);
+    const N = PLAYER ? PLAYER.toUpperCase() : '', m = heroModel(), withN = (t) => N ? `${t}, ${N}` : t;
+    const lines = en ? { 'sk8-hi': 'THIS IS THE SK8-HI', 'old-skool': 'CLASSIC SINCE DAY ONE', 'knu-skool': 'MADE TO SKATE', 'slip-on-checker': 'YOUR STYLE, YOUR WAY' }
+      : { 'sk8-hi': 'ESTA ES LA SK8-HI', 'old-skool': 'CLASSIC DESDE SIEMPRE', 'knu-skool': 'HECHO PARA RODAR', 'slip-on-checker': 'TU ESTILO, TU CAMINO' };
+    return {
+      main: withN(en ? 'THIS IS FOR YOU' : mx ? 'ESTO ES PARA TI' : 'ESTO ES PARA VOS'),
+      second: withN(en ? 'SILHOUETTES INSPIRED BY WHAT YOU LOVE' : 'SILUETAS INSPIRADAS EN LO QUE TE GUSTA'),
+      label: (en ? 'YOUR ' : 'TU ') + SHOE_NAME[m], poster: lines[m], model: m,
+    };
+  }
+  // atlas 1024x1024: A mensaje (0-1024 x 0-256), B segunda línea (0-1024 x 256-512), C afiche (0-384 x 512-1024),
+  // D suela waffle (384-640 x 512-1024), E etiqueta del plinto (640-1024 x 512-768), F logo retroiluminado (640-1024 x 768-1024)
+  function stUV(k) {
+    const r = (x0, y0, x1, y1) => [[x0 / 1024, 1 - y1 / 1024], [x1 / 1024, 1 - y1 / 1024], [x1 / 1024, 1 - y0 / 1024], [x0 / 1024, 1 - y0 / 1024]];
+    return { A: r(0, 0, 1024, 256), B: r(0, 256, 1024, 512), C: r(0, 512, 384, 1024), D: r(384, 512, 640, 1024), E: r(640, 512, 1024, 768), F: r(640, 768, 1024, 1024) }[k];
+  }
+  function storeDraw(g) {
+    const t = storeMsgs();
+    g.clearRect(0, 0, 1024, 1024); g.textAlign = 'center'; g.textBaseline = 'middle';
+    // A: vinilo blanco sobre el vidrio
+    g.fillStyle = '#ffffff'; g.font = `96px ${FONT}`; g.fillText(t.main, 512, 104, 980); g.font = 'bold 34px Arial, sans-serif'; g.fillText('OFF THE WALL', 512, 200, 600);
+    // B: segunda línea (cartel negro)
+    g.fillStyle = '#0d0d0d'; g.fillRect(0, 300, 1024, 168); g.fillStyle = '#ffffff'; g.font = `58px ${FONT}`; g.fillText(t.second, 512, 384, 980);
+    // C: afiche de estilo de vida con la silueta del jugador
+    { const x = 0, y = 512; const gr = g.createLinearGradient(0, y, 0, y + 512); gr.addColorStop(0, '#2a2d3a'); gr.addColorStop(1, '#0c0d12'); g.fillStyle = gr; g.fillRect(x, y, 384, 512);
+      const img = photoCache[t.model];
+      if (img && img.width) { g.fillStyle = '#f4f1ea'; g.fillRect(x + 24, y + 150, 336, 250); fitImage(g, img, x + 24, y + 150, 336, 250); }
+      g.fillStyle = '#ffffff'; g.font = `50px ${FONT}`; const words = t.poster.split(' '), half = Math.ceil(words.length / 2);
+      g.fillText(words.slice(0, half).join(' '), x + 192, y + 58, 350); g.fillText(words.slice(half).join(' '), x + 192, y + 112, 350);
+      drawVansLogo(g, x + 122, y + 418, 140); g.font = 'bold 18px Arial, sans-serif'; g.fillText(SITE, x + 192, y + 492, 340); }
+    // D: suela waffle (forma de suela con rombos) para la pared de zapatillas
+    { const x = 384, y = 512; g.save(); g.beginPath(); g.ellipse(x + 128, y + 150, 110, 140, 0, Math.PI, 0); g.lineTo(x + 238, y + 330); g.quadraticCurveTo(x + 236, y + 470, x + 128, y + 500); g.quadraticCurveTo(x + 20, y + 470, x + 18, y + 330); g.closePath();
+      g.fillStyle = '#c8935a'; g.fill(); g.clip(); g.strokeStyle = 'rgba(90,55,25,.55)'; g.lineWidth = 5;
+      for (let k = -14; k < 14; k++) { g.beginPath(); g.moveTo(x + k * 26, y); g.lineTo(x + k * 26 + 520, y + 520); g.stroke(); g.beginPath(); g.moveTo(x + k * 26 + 520, y); g.lineTo(x + k * 26, y + 520); g.stroke(); }
+      g.restore(); g.strokeStyle = '#7a4e26'; g.lineWidth = 8; g.beginPath(); g.ellipse(x + 128, y + 150, 110, 140, 0, Math.PI, 0); g.stroke(); }
+    // E: etiqueta del plinto
+    g.fillStyle = '#ffffff'; g.fillRect(640, 512, 384, 256); g.fillStyle = '#111'; g.font = `64px ${FONT}`; g.fillText(t.label, 832, 600, 360); g.font = 'bold 26px Arial, sans-serif'; g.fillText(PLAYER ? PLAYER.toUpperCase() : 'OFF THE WALL', 832, 690, 340);
+    // F: logo retroiluminado blanco-celeste
+    drawVansLogo(g, 668, 800, 328, { neon: true, color: '#e8fdff', glow: '#3fe0ff' });
+  }
+  function storeAtlas() {
+    const tex = canvasTex(1024, 1024, storeDraw, { text: true });
+    for (const k in SHOE_PHOTO) if (!photoCache[k]) {
+      photoCache[k] = {};
+      try { new T.ImageLoader().load(SHOE_PHOTO[k], (im) => { photoCache[k] = im; redrawStore(); }, undefined, () => {}); } catch (e) { /* */ }
+    }
+    return tex;
+  }
+  function redrawStore() {
+    if (storeTex && storeTex.image) { const g = storeTex.image.getContext('2d'); storeDraw(g); storeTex.needsUpdate = true; }
+    if (nameTex && nameTex.image) { const g = nameTex.image.getContext('2d'); g.clearRect(0, 0, 1024, 256); nameDraw(g); nameTex.needsUpdate = true; }
+  }
+  function vansStore(c, lot, fr, rnd, flagship) {
+    lot.vansStore = true;
+    const F = fr.F, L = fr.L, sb = c.b('solid'), mb = c.b('metal'), gb = c.b('glow'), st = c.b('store'), gl = c.b('glass'), D = 0.85, BLK = '#141516', PLY = '#c8935a';
+    const dw = Math.min(2.6, L * 0.3), dx1 = L / 2 - 0.5, dx0 = dx1 - dw, wx0 = -L / 2 + 0.4, wx1 = dx0 - 0.3, wc = (wx0 + wx1) / 2, ww = wx1 - wx0;
+    // fachada de paneles negros
+    box(sb, F, 0, 4.4, D / 2, L, 1.6, D + 0.05, BLK);
+    box(sb, F, -L / 2 + 0.2, 1.8, D / 2, 0.4, 3.6, D, BLK); box(sb, F, L / 2 - 0.25, 1.8, D / 2, 0.5, 3.6, D, BLK); box(sb, F, dx0 - 0.15, 1.8, D / 2, 0.3, 3.6, D, BLK);
+    box(sb, F, wc, 0.08, D / 2, ww, 0.16, D, BLK);
+    for (let x = -L / 2 + 1.5; x < L / 2; x += 1.5) box(mb, F, x, 4.4, D + 0.03, 0.02, 1.6, 0.01, '#0a0a0a');
+    box(mb, F, 0, 4.4, D + 0.03, L, 0.02, 0.01, '#0a0a0a');
+    // logo VANS retroiluminado sobre la entrada (o centrado en el flagship)
+    { const lw = Math.min(flagship ? 4.2 : 3.0, L * 0.4), lh = lw * LOGO_AR, cx = flagship ? 0 : (dx0 + dx1) / 2 - 0.2, cxx = clamp(cx, -L / 2 + lw / 2 + 0.2, L / 2 - lw / 2 - 0.2);
+      fquad(st, F, cxx - lw / 2, 4.4 - lh / 2, cxx + lw / 2, 4.4 + lh / 2, D + 0.05, '#fff', stUV('F'));
+      for (const k of [-0.3, 0.3]) { const p = lp(F, cxx + k * lw, 4.4, D + 0.3); c.halo(p[0], p[1], p[2], '#8ff0ff'); } }
+    // interior: fondo de multilaminado, cielorraso, riel con spots y tira LED
+    box(sb, F, 0, 1.78, 0.11, L - 0.5, 3.4, 0.04, PLY);
+    box(sb, F, 0, 3.57, D / 2, L - 0.4, 0.06, D, '#1c1d1f');
+    box(mb, F, 0, 3.48, D * 0.55, L - 0.6, 0.04, 0.04, '#111');
+    for (let x = -L / 2 + 0.6; x < L / 2 - 0.4; x += 0.8) { cyl(mb, F, x, 3.4, D * 0.55, 0.05, 0.14, '#111', G.cyl6); }
+    box(gb, F, 0, 3.3, 0.15, L - 0.6, 0.03, 0.03, '#fff2d6');
+    // vidriera: afiche grande, plintos blancos (héroe en el centro), maniquí, mensaje en el vidrio
+    { const ph = 2.8, pw = Math.min(ww * 0.42, ph * 0.75), px = wx0 + pw / 2 + 0.15;
+      fquad(st, F, px - pw / 2, 0.35, px + pw / 2, 0.35 + ph, 0.14, '#fff', stUV('C'));
+      for (const y of [1.55, 2.05, 2.55]) for (let x = px + pw / 2 + 0.45; x < wx1 - 0.3; x += 0.55) {          // estantería de multilaminado con LED
+        box(sb, F, x, y, 0.25, 0.5, 0.025, 0.24, '#e2c79f'); box(gb, F, x, y - 0.018, 0.33, 0.48, 0.008, 0.015, '#fff6e0');
+        if (rnd() < 0.8) shoeSpots.push({ model: SHOE_MODELS[Math.floor(rnd() * 4)], M: place(F, x, y + 0.013, 0.25, 1, 1, 1, Math.PI / 2 + (rnd() - 0.5) * 0.3) });
+      }
+      for (let x = px + pw / 2 + 0.2; x < wx1 - 0.1; x += 1.1) box(sb, F, x, 2.0, 0.17, 0.05, 1.3, 0.1, '#8a5a32');          // parantes
+      const ps = [[px + pw / 2 + 0.55, 0.62], [wc + ww * 0.18, 0.95], [wx1 - 0.45, 0.75]];
+      ps.forEach(([x, h], i) => {
+        if (x > wx1 - 0.2) return;
+        bevelBox(sb, F, x, h / 2 + 0.16, 0.5, 0.42, h, 0.42, 0.015, '#f4f3ef');
+        const M = place(F, x, h + 0.16, 0.5, 1.1, 1.1, 1.1, Math.PI / 2 + (i - 1) * 0.35);
+        if (i === 1) { heroSpots.push(M); fquad(st, F, x - 0.19, h - 0.2, x + 0.19, h + 0.05, 0.715, '#fff', stUV('E')); }
+        else shoeSpots.push({ model: SHOE_MODELS[Math.floor(rnd() * 4)], M });
+        const p = lp(F, x, 3.3, 0.5); c.halo(p[0], p[1], p[2], '#fff0d0');
+      });
+      const mw = Math.min(ww - 0.3, 4.6); fquad(st, F, wc - mw / 2, 2.9, wc + mw / 2, 2.9 + mw / 4 * 0.55, D - 0.01, '#fff', stUV('A'));
+      box(gl, F, wc, 1.86, D - 0.03, ww, 3.4, 0.03, '#fff');
+      box(mb, F, wc, 3.52, D - 0.03, ww, 0.06, 0.06, BLK);
+      const tee = rnd() < 0.5 ? '#111111' : '#f4f1ea', tx = wx1 - 0.25;
+      if (tx - 0.25 > ps[1][0] + 0.3) { rod(mb, F, [tx, 0.16, 0.3], [tx, 1.0, 0.3], 0.02, '#8d9396'); box(sb, F, tx, 1.25, 0.3, 0.42, 0.52, 0.22, tee); box(sb, F, tx, 1.53, 0.3, 0.5, 0.08, 0.22, tee); fquad(tee === '#111111' ? c.b('vinyl') : c.b('signs'), F, tx - 0.14, 1.27, tx + 0.14, 1.4, 0.415, '#fff', tee === '#111111' ? vinUV('logo') : signUV(8, 0, LOGO_U)); } }
+    // entrada abierta: pared de suela waffle con zapatillas, estantes con LED, mochilas y gorras, damero
+    { const ec = (dx0 + dx1) / 2;
+      fquad(st, F, ec - 0.7, 0.35, ec + 0.7, 3.15, 0.14, '#fff', stUV('D'));
+      for (let r = 0; r < 5; r++) for (const sx of [-0.32, 0.32]) {
+        const y = 0.75 + r * 0.5; if (Math.abs(sx) > 0.6 - Math.abs(r - 2) * 0.08) continue;
+        box(sb, F, ec + sx, y, 0.25, 0.42, 0.025, 0.2, '#e9d3b0'); box(gb, F, ec + sx, y - 0.02, 0.3, 0.4, 0.008, 0.02, '#fff6e0');
+        shoeSpots.push({ model: SHOE_MODELS[(r + (sx > 0 ? 1 : 0)) % 4], M: place(F, ec + sx, y + 0.013, 0.25, 1, 1, 1, Math.PI / 2) });
+      }
+      for (const sx of [dx0 + 0.25, dx1 - 0.25]) for (let r = 0; r < 3; r++) {
+        const y = 1.1 + r * 0.7; box(sb, F, sx, y, 0.3, 0.4, 0.03, 0.3, PLY); box(gb, F, sx, y - 0.02, 0.26, 0.38, 0.008, 0.02, '#fff6e0');
+        if (r === 1) { sb.addGeo(G.dome, place(F, sx, y + 0.02, 0.3, 0.22, 0.14, 0.24), pick(rnd, ['#111', '#D3202F', '#f4f1ea'])); }
+        else bevelBox(sb, F, sx, y + 0.19, 0.3, 0.26, 0.34, 0.14, 0.04, pick(rnd, ['#111111', '#D3202F', '#2b3a55', '#f4f1ea']));
+      }
+      // banda con la segunda línea sobre la entrada
+      fquad(st, F, dx0 + 0.1, 3.0, dx1 - 0.1, 3.0 + (dw - 0.2) / 4 * 0.66, 0.15, '#fff', stUV('B'));
+      // piso de damero en la entrada (plano) y panel de damero en el lateral
+      for (let i = 0; i * 0.3 < dw; i++) for (let j = 0; j < 4; j++) box(sb, F, dx0 + i * 0.3 + 0.15, 0.006, j * 0.3 + 0.15, 0.3, 0.012, 0.3, (i + j) % 2 ? '#111111' : '#f4f1ea');
+      for (let j = 0; j < 11; j++) for (let i = 0; i < 2; i++) box(sb, F, L / 2 - 0.4 + i * 0.25, 0.17 + j * 0.31, D + 0.005, 0.25, 0.31, 0.01, (i + j) % 2 ? '#111111' : '#f4f1ea'); }
+    // tira de luz cálida que se derrama a la vereda
+    box(gb, F, 0, 3.58, D + 0.02, L - 0.4, 0.03, 0.03, '#fff2d6');
+  }
   // Una malla instanciada por modelo de zapatilla (detalle alto de VS_Riders si está disponible).
   function shoeGeometry(c, model) {
     const b = new Builder(), R = window.VS_Riders;
@@ -1132,7 +1294,12 @@ window.VS_World = (() => {
       spots.forEach(sp => { sp.p = V3().setFromMatrixPosition(sp.M); });
       shoeLOD.push({ im, spots });
     }
-    shoeLODt = 1;
+    shoeLODt = 0;
+    if (heroSpots.length) for (const model of SHOE_MODELS) {
+      const im = new T.InstancedMesh(shoeGeometry(c, model), mat, heroSpots.length);
+      heroSpots.forEach((M, i) => im.setMatrixAt(i, M)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.visible = model === heroModel(); c.add(im);
+      heroMeshes[model] = im;
+    }
   }
 
   // ---------------------------------------------------------------- nomenclatura porteña
@@ -1515,6 +1682,9 @@ window.VS_World = (() => {
       // chapa de transición en el labio bajo
       const ang = Math.atan2(h, L);
       box(mb, F, 0, 0.012 + Math.sin(ang) * 0.2, -L / 2 + 0.2 * Math.cos(ang), w * 0.98, 0.02, 0.42, '#9ea7ab', 0, -ang);
+      for (let x = -w / 2 + 0.15; x < w / 2 - 0.1; x += 0.3) for (const t of [0.07, 0.33]) box(mb, F, x, 0.03 + Math.sin(ang) * t, -L / 2 + t * Math.cos(ang), 0.025, 0.012, 0.025, '#d7dcde', 0, -ang);   // remaches
+      for (const sx of [-1, 1]) rod(mb, F, [sx * w / 2, 0.02, -L / 2], [sx * w / 2, h + 0.01, L / 2], 0.025, bank ? '#6c7378' : '#8e969a');                     // ángulo lateral
+      for (let x = -w / 2 + 0.25; x < w / 2; x += 0.5) box(mb, F, x, h + 0.055, L / 2 - 0.02, 0.03, 0.012, 0.03, '#e2e6e8');                                     // tornillos del coping
       if (bank) {
         // franja roja Vans arriba de la pendiente y damero en la cara trasera
         const t0 = 1 - 0.55 / Math.hypot(L, h);
@@ -1777,7 +1947,10 @@ window.VS_World = (() => {
   };
   function buildLandmarks(c, lv) {
     hero = { x: 0, z: 0, h: 40 };
-    for (const lm of lv.landmarks || []) { const fn = W.landmarks[lm.id]; if (fn) fn(c, lm); else console.warn('[VS_World] landmark sin builder:', lm.id); }
+    for (const lm of lv.landmarks || []) {
+      const fn = W.landmarks[lm.id];
+      if (fn) { c.hero = null; fn(c, lm); if (c.hero) hero = c.hero; } else console.warn('[VS_World] landmark sin builder:', lm.id);
+    }
   }
 
   // ---------------------------------------------------------------- árboles (instanciados), faroles, carteles
@@ -1987,9 +2160,10 @@ window.VS_World = (() => {
     const N = cars.length;
     // dos colectivos que circulan por la avenida (fuera del área de juego), una malla cada uno
     buses = [];
-    lanes.filter(l => l.axis === 'z').slice(0, 2).forEach((ln, i) => {
+    const busModel = lv.theme && lv.theme.bus !== undefined ? lv.theme.bus : 'colectivo';
+    if (busModel && W.models[busModel]) lanes.filter(l => l.axis === 'z').slice(0, 2).forEach((ln, i) => {
       const tmp = new Builder(), shim = Object.assign({}, c, { b: () => tmp });
-      W.models.colectivo(shim, { x: 0.01 * (i + 3), z: 0, rot: 0, w: 2.6, d: 12 });
+      W.models[busModel](shim, { x: 0.01 * (i + 3), z: 0, rot: 0, w: 2.6, d: 12 });
       const m = tmp.build(c.M.solid, { cast: true }); m.matrixAutoUpdate = true; c.track(m.geometry); c.add(m);
       buses.push({ mesh: m, ln, s: lerp(ln.a0, ln.a1, 0.3 + i * 0.4), v: 9 + i * 2 });
     });
@@ -2572,12 +2746,20 @@ window.VS_World = (() => {
       g.strokeStyle = '#D3202F'; g.lineWidth = 14; g.strokeRect(7, 7, 1010, 242);
       for (let k = 0; k < 32; k++) { g.fillStyle = k % 2 ? '#0d0d0d' : '#f5f5f0'; g.fillRect(k * 32, 222, 32, 20); }
       g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `110px ${FONT}`; g.fillText(PLAYER ? `¡VAMOS ${PLAYER.toUpperCase()}!` : '¡VAMOS RIDER!', 512, 96, 960);
+      g.font = `110px ${FONT}`; g.fillText(cheerText(), 512, 96, 960);
       drawVansLogo(g, 250, 162, 120); g.font = 'bold 40px Arial, sans-serif'; g.textAlign = 'left'; g.fillText(SITE, 400, 188, 480);
     }
   }
+  function cheerText() {
+    const lang = PINFO.lang || (window.VS_UI && VS_UI.lang) || 'es', ch = level && level.cheer;
+    const tpl = (ch && (ch[lang] || ch.es || ch.en)) || (lang === 'en' ? 'GO {nombre}!' : '¡VAMOS {nombre}!');
+    return tpl.replace(/\{(nombre|name)\}/g, PLAYER || 'RIDER').toUpperCase();
+  }
   W.setPlayer = function (p) {
     PLAYER = cleanName(p && (p.name != null ? p.name : p));
+    if (p && typeof p === 'object') PINFO = { outfitId: p.outfitId, lang: p.lang, countryId: p.countryId, vehicle: p.vehicle, gender: p.gender };
+    redrawStore();
+    for (const k in heroMeshes) heroMeshes[k].visible = k === heroModel();
     if (nameTex && nameTex.image) { const g = nameTex.image.getContext('2d'); g.clearRect(0, 0, 1024, 256); nameDraw(g); nameTex.needsUpdate = true; }
     return PLAYER;
   };
@@ -2735,17 +2917,19 @@ window.VS_World = (() => {
       }
     }
     // banderas argentinas flameando (una malla dinámica)
-    if (flagSpots.length) {
+    const flagCfg = lv.theme && lv.theme.flag !== undefined ? lv.theme.flag : (/^ar$|argentin/i.test(lv.countryId || '') || /buenos|rosario|cordoba|córdoba|mendoza/i.test(lv.cityId || lv.id || '') ? { stripes: ['#74acdf', '#f7f7f2', '#74acdf'], sun: '#f6b40e' } : null);
+    if (flagSpots.length && flagCfg) {
       const spots = flagSpots.slice(0, 7), mbm = c.b('metal'), pos = [], colr = [], base = [], idx = [], info = [];
-      const CEL = col('#74acdf'), WHT = col('#f7f7f2'), SUN = col('#f6b40e'), NU = 8, FW = 1.9, FH = 1.2;
+      const STR = (flagCfg.stripes || ['#74acdf', '#f7f7f2', '#74acdf']).map(x => col(x)), SUN = flagCfg.sun ? col(flagCfg.sun) : null, NU = 8, FW = 1.9, FH = 1.2;
       for (const f of spots) {
         const F = frameAt(f.x, f.z, f.rot, f.y); rod(mbm, F, [0, 0, 0], [0, 4.2, 0], 0.04, '#d8dadb');
         const start = pos.length / 3;
         for (let band = 0; band < 3; band++) for (let v = 0; v < 2; v++) for (let u = 0; u <= NU; u++) {
-          const p = lp(F, u / NU * FW, 4.1 - (band + v) / 3 * FH, 0); pos.push(...p); base.push(...p); const cc = band === 1 ? WHT : CEL; colr.push(cc.r, cc.g, cc.b);
+          const p = lp(F, u / NU * FW, 4.1 - (band + v) / 3 * FH, 0); pos.push(...p); base.push(...p); const cc = STR[band % STR.length]; colr.push(cc.r, cc.g, cc.b);
           info.push(u / NU, Math.cos(f.rot), -Math.sin(f.rot));
         }
         for (let band = 0; band < 3; band++) for (let u = 0; u < NU; u++) { const r0 = start + band * 2 * (NU + 1) + u, r1 = r0 + NU + 1; idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1); }
+        if (!SUN) continue;
         const sStart = pos.length / 3;
         for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = lp(F, FW / 2 + du * 0.13, 4.1 - FH / 2 + dv * 0.13, 0.01); pos.push(...p); base.push(...p); colr.push(SUN.r, SUN.g, SUN.b); info.push(0.5, Math.cos(f.rot), -Math.sin(f.rot)); }
         idx.push(sStart, sStart + 1, sStart + 2, sStart, sStart + 2, sStart + 3);

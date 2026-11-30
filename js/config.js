@@ -2,32 +2,35 @@
 (function () {
   'use strict';
 
+  /* Una ciudad está lista solo si su nivel existe en runtime (window.VS_LEVELS[levelId]). */
+  function readyLevel(id) { return id && window.VS_LEVELS && window.VS_LEVELS[id] ? 'ready' : 'soon'; }
+
   var countries = [
     {
       id: 'ar', flag: 'ar', name: { es: 'Argentina', en: 'Argentina' },
       site: 'www.vans.com.ar', storeUrl: 'https://www.vans.com.ar/',
       cities: [
-        { id: 'buenos-aires', name: { es: 'Buenos Aires', en: 'Buenos Aires' }, landmark: { es: 'Obelisco', en: 'Obelisco' }, icon: 'obelisk', status: 'ready', levelId: 'buenos-aires' },
+        { id: 'buenos-aires', name: { es: 'Buenos Aires', en: 'Buenos Aires' }, landmark: { es: 'Obelisco', en: 'Obelisco' }, icon: 'obelisk', get status() { return readyLevel(this.levelId); }, levelId: 'buenos-aires' },
         { id: 'rosario', name: { es: 'Rosario', en: 'Rosario' }, landmark: { es: 'Monumento a la Bandera', en: 'Flag Memorial' }, icon: 'monument', status: 'soon', levelId: null },
         { id: 'cordoba', name: { es: 'Córdoba', en: 'Córdoba' }, landmark: { es: 'Cabildo y Catedral', en: 'Cabildo & Cathedral' }, icon: 'cabildo', status: 'soon', levelId: null }
       ]
     },
     {
       id: 'uy', flag: 'uy', name: { es: 'Uruguay', en: 'Uruguay' },
-      // TODO: confirmar el sitio oficial de Vans Uruguay antes de publicar.
-      site: 'por confirmar', storeUrl: '',
+      // TODO: confirmar el sitio oficial de Vans Uruguay antes de publicar (por ahora www.vans.com.uy).
+      site: 'www.vans.com.uy', storeUrl: 'https://www.vans.com.uy/',
       cities: [
-        { id: 'montevideo', name: { es: 'Montevideo', en: 'Montevideo' }, landmark: { es: 'Palacio Salvo', en: 'Palacio Salvo' }, icon: 'palace', status: 'soon', levelId: null },
+        { id: 'montevideo', name: { es: 'Montevideo', en: 'Montevideo' }, landmark: { es: 'Palacio Salvo', en: 'Palacio Salvo' }, icon: 'palace', get status() { return readyLevel(this.levelId); }, levelId: 'montevideo' },
         { id: 'punta-del-este', name: { es: 'Punta del Este', en: 'Punta del Este' }, landmark: { es: 'Los Dedos', en: 'The Hand (Los Dedos)' }, icon: 'fingers', status: 'soon', levelId: null },
         { id: 'colonia', name: { es: 'Colonia del Sacramento', en: 'Colonia del Sacramento' }, landmark: { es: 'El Faro', en: 'The Lighthouse' }, icon: 'lighthouse', status: 'soon', levelId: null }
       ]
     },
     {
       id: 'mx', flag: 'mx', name: { es: 'México', en: 'Mexico' },
-      // TODO: confirmar el sitio oficial de Vans México antes de publicar.
-      site: 'por confirmar', storeUrl: '',
+      // TODO: confirmar el sitio oficial de Vans México antes de publicar (por ahora www.vans.com.mx).
+      site: 'www.vans.com.mx', storeUrl: 'https://www.vans.com.mx/',
       cities: [
-        { id: 'cdmx', name: { es: 'Ciudad de México', en: 'Mexico City' }, landmark: { es: 'Ángel de la Independencia', en: 'Angel of Independence' }, icon: 'angel', status: 'soon', levelId: null },
+        { id: 'cdmx', name: { es: 'Ciudad de México', en: 'Mexico City' }, landmark: { es: 'Ángel de la Independencia', en: 'Angel of Independence' }, icon: 'angel', get status() { return readyLevel(this.levelId); }, levelId: 'cdmx' },
         { id: 'guadalajara', name: { es: 'Guadalajara', en: 'Guadalajara' }, landmark: { es: 'Catedral', en: 'Cathedral' }, icon: 'cathedral', status: 'soon', levelId: null },
         { id: 'monterrey', name: { es: 'Monterrey', en: 'Monterrey' }, landmark: { es: 'Cerro de la Silla', en: 'Cerro de la Silla' }, icon: 'mountain', status: 'soon', levelId: null }
       ]
@@ -37,7 +40,7 @@
       site: 'www.vans.com', storeUrl: 'https://www.vans.com/',
       cities: [
         { id: 'new-york', name: { es: 'New York', en: 'New York' }, landmark: { es: 'Puente de Brooklyn', en: 'Brooklyn Bridge' }, icon: 'bridge', status: 'soon', levelId: null },
-        { id: 'los-angeles', name: { es: 'Los Ángeles', en: 'Los Angeles' }, landmark: { es: 'Skatepark de Venice Beach', en: 'Venice Beach Skatepark' }, icon: 'skatepark', status: 'soon', levelId: null },
+        { id: 'los-angeles', name: { es: 'Los Ángeles', en: 'Los Angeles' }, landmark: { es: 'Skatepark de Venice Beach', en: 'Venice Beach Skatepark' }, icon: 'skatepark', get status() { return readyLevel(this.levelId); }, levelId: 'los-angeles' },
         { id: 'san-francisco', name: { es: 'San Francisco', en: 'San Francisco' }, landmark: { es: 'Golden Gate', en: 'Golden Gate' }, icon: 'gate', status: 'soon', levelId: null }
       ]
     }
@@ -129,6 +132,21 @@
   };
   // Fotos de producto cuya punta mira a la IZQUIERDA (se espejan para que todas miren a la derecha).
   var PHOTO_TOE_LEFT = { 'old-skool': true, 'knu-skool': true, 'slip-on-checker': true };
+  // Vistas extra (recortadas en assets/ads/vistas/) para proyectar sobre el modelo 3D:
+  // arriba, suela y atrás. m = versión estándar, f = plataforma (stackform / knu-stack donde hay foto).
+  var VIEWS = {
+    'old-skool': null,
+    'slip-on-checker': { m: { top: 'slip-on-checker-arriba', sole: 'slip-on-checker-suela', back: 'slip-on-checker-atras' } },
+    'sk8-hi': {
+      m: { top: 'sk8-hi-arriba', sole: 'sk8-hi-suela', back: 'sk8-hi-atras' },
+      f: { top: 'sk8-hi-arriba', sole: 'sk8-hi-suela', back: 'sk8-hi-stackform-atras' }
+    },
+    'knu-skool': {
+      m: { top: 'knu-skool-arriba', sole: 'knu-skool-suela', back: 'knu-skool-atras' },
+      f: { top: 'knu-stack-arriba', sole: 'knu-stack-suela', back: 'knu-stack-atras' }
+    }
+  };
+  outfits.forEach(function (o) { o.views = VIEWS[o.id] || null; });
   outfits.forEach(function (o) { o.photo = PHOTOS[o.id] || null; o.photoFlip = !!PHOTO_TOE_LEFT[o.id]; });
   outfits.forEach(function (o) {
     var p = PRODUCT_INFO[o.id];
@@ -177,6 +195,13 @@
   }
   var benefitsByCountry = {};
   countries.forEach(function (c) { benefitsByCountry[c.id] = defaultBenefits(); });
+  // México: tuteo. Estados Unidos: inglés (con versión en español).
+  benefitsByCountry.mx[0].name = { es: 'Envío gratis', en: 'Free shipping' };
+  benefitsByCountry.mx[1].name = { es: '5% de descuento pagando por transferencia', en: '5% off with bank transfer' };
+  benefitsByCountry.mx[2].name = { es: '10% de descuento en toda tu compra', en: '10% off your whole order' };
+  benefitsByCountry.us[0].name = { es: 'Envío gratis', en: 'Free shipping' };
+  benefitsByCountry.us[1].name = { es: '5% de descuento con transferencia bancaria', en: '5% off with bank transfer' };
+  benefitsByCountry.us[2].name = { es: '10% de descuento en toda tu compra', en: '10% off your order' };
   var couponTiers = benefitsByCountry.ar.slice();
 
   function benefitsFor(countryId) { return benefitsByCountry[countryId] || benefitsByCountry.ar; }

@@ -121,7 +121,7 @@
     'country.cities': '{n} ciudades',
     'country.playable': 'Se puede jugar',
     'country.soon': 'Próximamente',
-    'country.soonNote': 'Por ahora se juega en Buenos Aires. Las demás ciudades llegan pronto.',
+    'country.soonNote': 'Las ciudades marcadas como «Próximamente» llegan pronto.',
 
     'city.title': 'Elegí una ciudad',
     'city.intro': 'Cada ciudad tiene su lugar icónico para patinar.',
@@ -339,7 +339,7 @@
     'country.cities': '{n} cities',
     'country.playable': 'Playable',
     'country.soon': 'Coming soon',
-    'country.soonNote': 'For now you can play in Buenos Aires. The other cities are coming soon.',
+    'country.soonNote': 'Cities marked "Coming soon" are on their way.',
 
     'city.title': 'Pick a city',
     'city.intro': 'Every city has its own iconic spot to skate.',
@@ -443,7 +443,96 @@
     en: { 'manual': 'Manual', 'bail': 'Bail', 'varial': 'Varial Kickflip', 'treflip': 'Tre Flip', 'grab': 'Grab Indy', 'xup': 'X-Up', 'nohander': 'No-Hander', 'nofooter': 'No-Footer', 'superman': 'Superman' }
   };
 
-  var dict = { es: es, en: en };
+  var esUY = {
+    'lang.tagline': 'Patiná la ciudad, hacé trucos y ganá beneficios.',
+    'lead.title': 'Antes de arrancar',
+    'lead.dataNote': 'Usamos tus datos solo para esta promo: guardar tu puntaje, mandarte el cupón y, si lo elegiste, enviarte novedades. Podés pedir que te mostremos, corrijamos o borremos tus datos cuando quieras, escribiendo a la tienda. Tus derechos están protegidos por la Ley 18.331 de Protección de Datos Personales (Uruguay).',
+    'rider.go': '¡Dale, a rodar!',
+    'mission.start': '¡Dale!',
+    'mission.body': 'Formá VANS lo más rápido que puedas. Juntá las letras en orden, hacé trucos y agarrá checkers para descontar tiempo.',
+    'end.title': '¡Se terminó el tiempo!',
+    'end.missionDone': '¡Misión cumplida, bárbaro!',
+    'end.missionFailSub': 'Se cortó a los {time}. ¡Probá de nuevo, dale que se puede!',
+    'end.shareCall': '¡Casi! Compartí el juego con tus amigos para que también vivan la experiencia VANS y lo intenten juntos. ¡Dale que se puede!',
+    'share.text': '¡Hice {score} puntos en Vans Spot {city}! ¿Me ganás? Beneficios en {site}',
+    'share.invite': '¡Sumate a Vans Spot {city}! Patiná, hacé trucos y ganá beneficios. Todos los looks en {site}'
+  };
+
+  var esMX = {
+    'lang.tagline': 'Patina la ciudad, haz trucos y gana beneficios.',
+    'lead.title': 'Antes de rodar',
+    'lead.intro': 'Déjanos tus datos para guardar tus puntos y mandarte tu cupón.',
+    'lead.name.ph': 'Cómo te llamas',
+    'lead.email': 'Correo',
+    'lead.email.ph': 'tu@correo.com',
+    'lead.privacy': 'aviso de privacidad',
+    'lead.dataNote': 'Usamos tus datos solo para esta promoción: guardar tu puntaje, enviarte el cupón y, si lo elegiste, mandarte novedades. Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (ARCO) escribiendo a la tienda. Tus datos están protegidos por la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (México).',
+    'lead.err.name': 'Escribe tu nombre.',
+    'lead.err.email': 'Revisa el correo: parece que le falta algo.',
+    'lead.err.age': 'Pon tu edad con números.',
+    'lead.err.consent': 'Para jugar necesitamos que aceptes las bases y el aviso de privacidad.',
+    'lead.err.generic': 'Algo salió mal. Inténtalo de nuevo en un momento.',
+    'lead.underage': 'Por ahora esta promoción es para personas de {minAge} años o más. ¡Gracias por visitarnos, te esperamos más adelante!',
+    'lead.notYou': '¿No eres tú?',
+    'country.title': 'Elige un país',
+    'city.title': 'Elige una ciudad',
+    'rider.title': 'Arma tu rider',
+    'rider.discipline': 'Elige cómo quieres rodar',
+    'rider.bmxDesc': 'Rueda con Maligno, el rey de la bici.',
+    'rider.outfit': 'Elige tu look Vans',
+    'rider.who': 'Elige tu skater',
+    'help.kb.move.d': 'moverte y girar',
+    'help.kb.jump.d': 'saltar; en el aire, mantenlo para hacer un grab',
+    'help.t.joy.d': 'moverte y elegir el truco',
+    'help.t.jump.d': 'salta; en el aire, mantenlo para hacer un grab',
+    'help.tip': 'Forma VANS en orden, encadena trucos sin caerte y junta checkers: todo eso te resta tiempo.',
+    'mission.body': 'Forma VANS lo más rápido que puedas. Junta las letras en orden, haz trucos y agarra checkers para restar tiempo.',
+    'mission.short': 'Misión: forma VANS lo más rápido que puedas.',
+    'mission.step1': 'Junta las letras V, A, N y S en ese orden. Solo cuenta la siguiente.',
+    'mission.looks': 'Todos los looks los encuentras en {site}.',
+    'mission.invite': 'Comparte el juego para que tu banda también sume beneficios y se una a la familia VANS.',
+    'hud.nextBenefit': 'Siguiente beneficio: {name} · {points} pts',
+    'pause.tilt': 'Controlar inclinando el celular',
+    'end.title': '¡Se acabó el tiempo!',
+    'end.missionFail': 'No alcanzaste a completar VANS',
+    'end.missionFailSub': 'Se cortó a los {time}. ¡Inténtalo de nuevo, tú puedes!',
+    'end.choose': 'Elige tu beneficio',
+    'end.chooseNote': 'Solo puedes elegir uno.',
+    'end.claimErr': 'No pudimos traer tu cupón en este momento. Inténtalo de nuevo en un momento.',
+    'end.sentTo': 'Te lo enviamos a {email}.',
+    'end.already': 'Ya habías pedido un cupón con este correo, así que te mostramos el mismo.',
+    'end.missing': 'Te faltaron {n} puntos para tu primer beneficio: {name}. ¡Con un poco más de práctica lo consigues!',
+    'end.next': 'Con {n} puntos más llegas a: {name}.',
+    'end.shareCall': '¡Casi! Comparte el juego con tus amigos para que también vivan la experiencia VANS e inténtenlo juntos.',
+    'share.text': '¡Hice {score} puntos en Vans Spot {city}! ¿Me superas? Cupones en {site}',
+    'share.invite': '¡Súmate a Vans Spot {city}! Patina, haz trucos y gana beneficios. Todos los looks en {site}',
+    'tut.1.touch': 'Usa el joystick de la derecha para avanzar y girar.',
+    'tut.1.kb': 'Usa las flechas o W A S D para avanzar y girar.',
+    'tut.2.touch': 'Toca SALTAR y, en el aire, un botón de truco (X, C o Z). Sobre un barandal hacen 3 grinds distintos.',
+    'tut.2.kb': 'Espacio para saltar y, en el aire, X, C o Z. Sobre un barandal hacen 3 grinds distintos.',
+    'tut.3.text': 'Sigue la luz hasta la V y forma VANS en orden. Los checkers dorados te dan un turbo corto.',
+    'guide.how': 'Presiona X, C o Z (o los botones de truco). Con el joystick o las flechas ↑ / ↓ más X salen otros trucos.',
+    'guide.rail': 'Mantener X / C / Z sobre un barandal'
+  };
+
+  var enUS = {
+    'lang.tagline': 'Skate the city, land tricks and win rewards.',
+    'lead.consent': 'I agree to the {terms} and the {privacy}.',
+    'lead.privacy': 'privacy policy',
+    'lead.dataNote': 'We only use your information for this promotion: to save your score, send you your coupon and, if you opt in, send you news. You can ask us to show, correct or delete your information at any time by contacting the store.',
+    'lead.underage': 'This promotion is for people aged {minAge} or older. Thanks for stopping by, see you later!',
+    'rider.go': 'Let\'s go!',
+    'rider.outfit': 'Pick your Vans look',
+    'mission.body': 'Spell VANS as fast as you can. Collect the letters in order, land tricks and grab checkers to cut your time.',
+    'end.title': 'Time\'s up!',
+    'end.missionDone': 'Mission accomplished!',
+    'end.missionFailSub': 'It stopped at {time}. Give it another shot, you got this!',
+    'end.shareCall': 'So close! Share the game with your friends so they can live the VANS experience too and take another run together.',
+    'share.text': 'I scored {score} points in Vans Spot {city}! Think you can beat me? Coupons at {site}',
+    'share.invite': 'Join Vans Spot {city}! Skate, land tricks and win rewards. All the looks at {site}'
+  };
+
+  var dict = { es: es, en: en, 'es-UY': esUY, 'es-MX': esMX, 'en-US': enUS };
 
   function fill(str, vars) {
     if (!vars) return str;
@@ -456,9 +545,11 @@
     es: es,
     en: en,
     lang: 'es',
+    // lang puede ser 'es' | 'en' o una variante regional: 'es-UY' | 'es-MX' | 'en-US' (solo pisa textos clave)
     get: function (lang, key, vars) {
-      var d = dict[lang] || es;
-      var s = d[key];
+      var base = String(lang || 'es').split('-')[0];
+      var s = dict[lang] ? dict[lang][key] : null;
+      if (s == null && dict[base]) s = dict[base][key];
       if (s == null) s = es[key];
       if (s == null) return key;
       return fill(s, vars);

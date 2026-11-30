@@ -120,7 +120,7 @@
     keys = {}; paused = false; acc = 0; lastT = 0; endShown = false;
     if (window.VS_UI && VS_UI.resetTouch) VS_UI.resetTouch();
     if (window.VS_UI && VS_UI.current !== 'play') VS_UI.screen('play');
-    try { if (worldOK && window.VS_World && VS_World.setPlayer) VS_World.setPlayer({ name: ((window.VS_Leads && VS_Leads.current && VS_Leads.current()) || {}).name }); } catch (e) { console.error('VS_World.setPlayer', e); }
+    try { if (worldOK && window.VS_World && VS_World.setPlayer) VS_World.setPlayer({ name: ((window.VS_Leads && VS_Leads.current && VS_Leads.current()) || {}).name, outfitId: lastSel.outfitId, vehicle: vehicle, gender: (lastSel.character || {}).gender, lang: (window.VS_UI && VS_UI.lang) || 'es', countryId: lastSel.countryId }); } catch (e) { console.error('VS_World.setPlayer', e); }
     mode = 'play';
     if (window.VS_Audio) VS_Audio.play(level);
     // runStart / runEnd / claim con el servidor los hace VS_UI (dueño del flujo de cupones).
