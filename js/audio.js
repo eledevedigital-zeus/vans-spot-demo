@@ -102,7 +102,7 @@
     for (var ch = 0; ch < 2; ch++) {
       var d = ir.getChannelData(ch), lp = 0;
       for (var i = pre; i < len; i++) {
-        var t = (i - pre) / sr, env_ = Math.exp(-t * 5.0);
+        var t = (i - pre) / sr, env_ = Math.exp(-t * 9.0);
         var k = clamp(0.65 * Math.exp(-t * 2.6) + 0.05, 0.05, 0.7);
         lp += ((Math.random() * 2 - 1) - lp) * k;
         d[i] = lp * env_ * 0.9 * Math.min(1, t / 0.02);
@@ -162,22 +162,32 @@
     }
     A.sparks = norm(b, 0.9);
 
-    // aplauso (3 s)
+    // aplauso (3 s): palmas sueltas y graves (muchas y agudas suenan a lluvia)
     b = mkBuf(sr * 3); d = b.getChannelData(0);
-    for (i = 0; i < 900; i++) {
-      var s1 = Math.floor(Math.random() * (d.length - 400)), am2 = Math.pow(Math.random(), 1.6), p2 = 0;
-      for (k = 0; k < 90; k++) { var z2 = Math.random() * 2 - 1; d[s1 + k] += am2 * (z2 - p2 * 0.6) * Math.exp(-k / 22); p2 = z2; }
+    for (i = 0; i < 46; i++) {
+      var s1 = Math.floor(Math.random() * (d.length - sr * 0.06)), am2 = rnd(0.25, 1), f2 = rnd(650, 1150), lp2 = 0;
+      for (k = 0; k < sr * 0.05; k++) {
+        lp2 += ((Math.random() * 2 - 1) - lp2) * 0.25;
+        d[s1 + k] += am2 * (Math.sin(2 * PI * f2 * k / sr) * 0.6 + lp2 * 0.5) * Math.exp(-k / (sr * 0.007)) * Math.min(1, k / 30);
+      }
     }
-    A.clap = norm(b, 0.9);
+    A.clap = norm(b, 0.7);
 
-    // murmullo de gente (4 s, loop perfecto: ciclos enteros)
+    // gente (4 s): voces con tono y vocales, sin ruido blanco
     b = mkBuf(sr * 4); d = b.getChannelData(0);
-    var cyc = [13, 17, 21, 26, 9, 31], ph = [], m;
-    for (m = 0; m < cyc.length; m++) ph.push(Math.random());
-    for (i = 0; i < d.length; i++) {
-      var e = 0;
-      for (m = 0; m < cyc.length; m++) { var sn = 0.5 + 0.5 * Math.sin(2 * PI * (cyc[m] * i / d.length + ph[m])); e += sn * sn; }
-      d[i] = (Math.random() * 2 - 1) * (0.25 + e / cyc.length);
+    var m, VOW = [[700, 1150], [450, 1900], [400, 800], [600, 1700]];
+    for (c = 0; c < 22; c++) {
+      var f0 = c % 2 ? rnd(95, 150) : rnd(170, 250), pos = Math.random() * 0.4;
+      while (pos < 3.7) {
+        var dur_ = rnd(0.14, 0.34), vw = VOW[Math.floor(Math.random() * 4)], ff = f0 * rnd(0.92, 1.12), st = Math.floor(pos * sr), nn2 = Math.floor(dur_ * sr);
+        for (m = 1; m <= 9; m++) {
+          var fh = ff * m, ga = 0;
+          for (k = 0; k < 2; k++) { var dz = (fh - vw[k]) / 220; ga += Math.exp(-dz * dz) * (k ? 0.45 : 1); }
+          ga = (ga + 0.12 / m) * 0.05; var ph0 = Math.random() * 6.28;
+          for (i = 0; i < nn2 && st + i < d.length; i++) d[st + i] += ga * Math.sin(2 * PI * fh * i / sr + ph0) * Math.sin(PI * i / nn2);
+        }
+        pos += dur_ + rnd(0.03, 0.5);
+      }
     }
     A.babble = norm(b, 0.8);
 
@@ -493,7 +503,7 @@
     // LFO lentos sobre el tráfico (oleadas de autos): profundidad < nivel base
     [[L.trLG, 0.07, 0.025], [L.trRG, 0.11, 0.025]].forEach(function (a) {
       var lfo = ctx.createOscillator(); lfo.frequency.value = a[1]; var lg = ctx.createGain(); lg.gain.value = a[2];
-      lfo.connect(lg); lg.connect(a[0].gain); lfo.start();
+      lfo.connect(lg);   // apagado: no se suma al volumen
     });
     // gente en los bordes (estéreo): dos pistas de murmullo, izquierda y derecha
     L.crowd = [];
@@ -515,9 +525,9 @@
     [L.trLG, L.trRG, L.trHLG, L.trHRG, L.cityG].forEach(function (g) { setT(g.gain, 0, 0.15); });
   }
   function ambBase() {
-    setT(L.trLG.gain, 0.05, 0.6); setT(L.trRG.gain, 0.05, 0.6);
+    setT(L.trLG.gain, 0, 0.6); setT(L.trRG.gain, 0, 0.6);   // sin ruido de fondo continuo
     setT(L.trHLG.gain, 0, 0.6); setT(L.trHRG.gain, 0, 0.6);
-    setT(L.cityG.gain, 0.03, 0.6);
+    setT(L.cityG.gain, 0, 0.6);
   }
 
   /* =====================================================================
@@ -791,14 +801,14 @@
     var hissLvl = asph ? 0.24 : plaza ? 0.12 : side ? 0.15 : grass ? 0.1 : 0.18;
     setT(L.hiss.frequency, grass ? 300 : 380 + sp * 320, 0.12);
     setT(L.rollOsc.frequency, 46 + sp * 44, 0.15);
-    setT(L.hissG.gain, (skate ? rv * hissLvl * 0.07 * sp * sp : rv * hissLvl * 0.03 * sp * sp), 0.2);
+    setT(L.hissG.gain, 0, 0.2);   // sin siseo continuo
     setT(L.rumbleG.gain, (skate ? (asph ? 0.2 : plaza ? 0.14 : 0.12) : 0.1) * rv * sp, 0.2);
     L.tileSrc.playbackRate.setTargetAtTime(clamp((speed / 2.1) / 5, 0.05, 3), snow, 0.05);   // un golpe cada ~2 m
     var tileV = rv * clamp(speed / 3, 0, 1);
     setT(L.tileG.gain, skate ? tileV * (plaza ? 0.07 : side ? 0.03 : 0) : tileV * (plaza ? 0.03 : side ? 0.015 : 0), 0.15);
     // BMX
     setT(L.hum.frequency, 260 + sp * 500, 0.1);
-    setT(L.humG.gain, bmx ? rv * 0.012 * sp * sp : 0, 0.2);
+    setT(L.humG.gain, 0, 0.2);
     var accel = (speed - lastSpeed) / step; lastSpeed = speed;
     var coast = accel < 0.3;
     L.tickSrc.playbackRate.setTargetAtTime(clamp(speed * 2.4 / 10, 0.05, 3), snow, 0.05);
@@ -814,16 +824,16 @@
     var metal = grinding && gkind === 'rail', grit = grinding && gkind === 'ledge', jt = 0.8 + Math.random() * 0.4;
     setT(L.m1.frequency, 900 + speed * 60, 0.1);
     setT(L.m2.frequency, 1900 + speed * 90, 0.1);
-    setT(L.metalG.gain, metal ? (bmx ? 0.07 : 0.1) * (0.4 + 0.6 * sp) : 0, 0.08);
-    setT(L.sparkG.gain, metal ? 0.05 * (0.5 + 0.5 * sp) : 0, 0.1);
+    setT(L.metalG.gain, metal ? (bmx ? 0.045 : 0.06) * (0.4 + 0.6 * sp) : 0, 0.08);
+    setT(L.sparkG.gain, 0, 0.1);
     L.sparkSrc.playbackRate.setTargetAtTime(0.8 + sp * 0.8, snow, 0.1);
-    setT(L.gritG.gain, grit ? 0.14 * (0.4 + 0.6 * sp) : 0, 0.1);
-    setT(L.gritCrG.gain, grit ? 0.04 : 0, 0.1);
+    setT(L.gritG.gain, grit ? 0.07 * (0.4 + 0.6 * sp) : 0, 0.1);
+    setT(L.gritCrG.gain, 0, 0.1);
     setT(L.manG.gain, 0, 0.15);
     // gente en los bordes
     if (edgeT > 0.15) { edgeT = 0; crowdTick(s, camH); }
-    setT(L.crowd[0].gain, crowdL * 0.07, 0.5);
-    setT(L.crowd[1].gain, crowdR * 0.07, 0.5);
+    setT(L.crowd[0].gain, crowdL * 0.02, 0.5);
+    setT(L.crowd[1].gain, crowdR * 0.02, 0.5);
   }
   function crowdTick(s, camH) {
     var h = camH == null ? s.heading || 0 : camH;
