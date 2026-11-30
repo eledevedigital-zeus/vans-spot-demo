@@ -352,6 +352,84 @@
   function moldMarkup(o, plat) {
     return '<canvas class="shoe-cv" width="400" height="250" data-oid="' + h(o.id) + '" data-plat="' + (plat ? 1 : 0) + '" role="img" aria-label="' + h(o.id) + '"></canvas>';
   }
+  /* Colores dominantes de la foto lateral (ya sin fondo) para pintar las vistas estimadas. */
+  function lum255(r, g, b) { return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }
+  function cssRgb(a) { return 'rgb(' + Math.round(a[0]) + ',' + Math.round(a[1]) + ',' + Math.round(a[2]) + ')'; }
+  function samplePhoto(cv) {
+    var w = cv.width, hh = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, hh).data;
+    var avg = function (x0, x1, y0, y1, pred) {
+      var r = 0, g = 0, b = 0, n = 0;
+      for (var y = Math.floor(y0); y < y1; y++) for (var x = Math.floor(x0); x < x1; x++) {
+        var i = (y * w + x) * 4;
+        if (d[i + 3] < 220) continue;
+        if (pred(lum255(d[i], d[i + 1], d[i + 2]))) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      }
+      return n > 20 ? [r / n, g / n, b / n] : null;
+    };
+    var dark = avg(w * 0.3, w * 0.7, hh * 0.12, hh * 0.5, function (l) { return l < 0.4; });
+    var light = avg(w * 0.3, w * 0.7, hh * 0.12, hh * 0.5, function (l) { return l > 0.6; });
+    var sole = avg(w * 0.2, w * 0.8, hh * 0.8, hh * 0.97, function (l) { return l > 0.6; });
+    return { dark: cssRgb(dark || [20, 20, 22]), light: cssRgb(light || [240, 236, 225]), sole: cssRgb(sole || [244, 241, 234]) };
+  }
+  function rrect(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function paintSole(g, W, H, sy, col) {
+    g.fillStyle = col.sole; g.fillRect(0, sy, W, H - sy);
+    var gr = g.createLinearGradient(0, sy, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.18)');
+    g.fillStyle = gr; g.fillRect(0, sy, W, H - sy);
+    g.fillStyle = '#16161a'; g.fillRect(0, sy - H * 0.012, W, H * 0.026);          // línea negra del foxing (misma altura que en la foto lateral)
+  }
+  // Vista frontal estimada: capellada con el color dominante, puntera de goma, costuras, cordones o damero.
+  function synthFront(o, cvp, lenX, hgt, soleF) {
+    var S = 2600, W = Math.max(128, Math.round(lenX * S)), H = Math.max(96, Math.round(hgt * S));
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), col = samplePhoto(cvp), sy = H * (1 - soleF), laced = o.id !== 'slip-on-checker';
+    g.fillStyle = col.dark; g.fillRect(0, 0, W, H);
+    if (o.id === 'slip-on-checker') {
+      var cell = H * 0.16;                                                          // mismo tamaño de cuadrado que en la foto lateral
+      for (var yy = 0, r = 0; yy < sy; yy += cell, r++) for (var xx = -cell / 2, k = 0; xx < W; xx += cell, k++) {
+        g.fillStyle = (r + k) % 2 ? col.light : col.dark; g.fillRect(xx, sy - yy - cell, cell, cell);
+      }
+    }
+    // puntera de goma
+    g.fillStyle = col.sole; rrect(g, W * 0.05, sy - H * 0.13, W * 0.9, H * 0.15, H * 0.07); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, H * 0.008); g.stroke();
+    // costura de la caña / empeine
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, H * 0.007); g.setLineDash([H * 0.028, H * 0.022]);
+    g.beginPath(); g.moveTo(W * 0.1, sy - H * 0.16); g.quadraticCurveTo(W * 0.5, sy - H * 0.34, W * 0.9, sy - H * 0.16); g.stroke();
+    g.setLineDash([]);
+    if (laced) {                                                                     // filas de cordones vistas de frente
+      var rows = o.id === 'sk8-hi' ? 6 : 4, top = o.id === 'sk8-hi' ? H * 0.1 : sy - H * 0.5, bot = sy - H * 0.2;
+      for (var i = 0; i < rows; i++) {
+        var y = top + (bot - top) * (i / (rows - 1)), wv = W * (0.3 + 0.04 * (i / rows));
+        g.fillStyle = 'rgba(0,0,0,.35)'; rrect(g, W / 2 - wv / 2, y + H * 0.012, wv, H * 0.05, H * 0.025); g.fill();
+        g.fillStyle = '#f4f4f0'; rrect(g, W / 2 - wv / 2, y, wv, H * 0.05, H * 0.025); g.fill();
+      }
+    }
+    paintSole(g, W, H, sy, col);
+    return c;
+  }
+  // Talón estimado (cuando no hay foto trasera): contrafuerte, costura central y etiqueta roja.
+  function synthBack(o, cvp, lenX, hgt, soleF) {
+    var S = 2600, W = Math.max(128, Math.round(lenX * S)), H = Math.max(96, Math.round(hgt * S));
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), col = samplePhoto(cvp), sy = H * (1 - soleF);
+    g.fillStyle = col.dark; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = Math.max(1, H * 0.007); g.setLineDash([H * 0.028, H * 0.022]);
+    g.beginPath(); g.moveTo(W * 0.06, H * 0.1); g.lineTo(W * 0.94, H * 0.1); g.stroke();                       // borde del cuello
+    g.beginPath(); g.moveTo(W / 2, H * 0.16); g.lineTo(W / 2, sy - H * 0.04); g.stroke();                       // costura central
+    g.beginPath(); g.moveTo(W * 0.12, sy - H * 0.03); g.quadraticCurveTo(W / 2, sy - H * 0.3, W * 0.88, sy - H * 0.03); g.stroke();
+    g.setLineDash([]);
+    paintSole(g, W, H, sy, col);
+    var th = (H - sy) * 0.58, ty = sy + (H - sy) * 0.18;                                                       // etiqueta roja
+    g.fillStyle = '#d3202f'; rrect(g, W * 0.37, ty, W * 0.26, th, th * 0.18); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(W * 0.4, ty + th * 0.3, W * 0.2, th * 0.1); g.fillRect(W * 0.43, ty + th * 0.58, W * 0.14, th * 0.1);
+    return c;
+  }
+
   function moldRenderer() {
     if (MOLD.r) return MOLD.r;
     var T = window.THREE;
@@ -431,35 +509,33 @@
     var tex = new T.CanvasTexture(cvp);
     if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) tex.encoding = T.sRGBEncoding;
     tex.anisotropy = 4; texs.push(tex);
-    var tB = mkTex(tiles && tiles.back || blank), tT = mkTex(tiles && tiles.top || blank), tU = mkTex(tiles && tiles.sole || blank);
-    var hasB = tiles && tiles.back ? 1 : 0, hasT = tiles && tiles.top ? 1 : 0, hasU = tiles && tiles.sole ? 1 : 0;
     var soleF = (SOLE_FRAC[o.id] || 0.27) * (plat ? 0.85 : 1);
+    var tF = mkTex(synthFront(o, cvp, lenX, hgt, soleF));
+    var tB = mkTex(tiles && tiles.back || synthBack(o, cvp, lenX, hgt, soleF)), tT = mkTex(tiles && tiles.top || blank), tU = mkTex(tiles && tiles.sole || blank);
+    var hasF = 1, hasB = 1, hasT = tiles && tiles.top ? 1 : 0, hasU = tiles && tiles.sole ? 1 : 0;
     var mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0 });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.soleF = { value: soleF };
       sh.uniforms.texB = { value: tB }; sh.uniforms.texT = { value: tT }; sh.uniforms.texU = { value: tU };
-      sh.uniforms.hasB = { value: hasB }; sh.uniforms.hasT = { value: hasT }; sh.uniforms.hasU = { value: hasU };
+      sh.uniforms.texF = { value: tF }; sh.uniforms.hasF = { value: hasF }; sh.uniforms.hasB = { value: hasB }; sh.uniforms.hasT = { value: hasT }; sh.uniforms.hasU = { value: hasU };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec2 tuv;\nattribute vec2 uvB;\nattribute vec2 uvT;\nattribute vec2 uvU;\nattribute float fy;\nvarying vec2 vTuv;\nvarying vec2 vUvB;\nvarying vec2 vUvT;\nvarying vec2 vUvU;\nvarying float vFy;\nvarying vec3 vN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTuv = tuv; vUvB = uvB; vUvT = uvT; vUvU = uvU; vFy = fy; vN = normal;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vTuv;\nvarying vec2 vUvB;\nvarying vec2 vUvT;\nvarying vec2 vUvU;\nvarying float vFy;\nvarying vec3 vN;\nuniform sampler2D texB;\nuniform sampler2D texT;\nuniform sampler2D texU;\nuniform float hasB;\nuniform float hasT;\nuniform float hasU;\nuniform float soleF;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vTuv;\nvarying vec2 vUvB;\nvarying vec2 vUvT;\nvarying vec2 vUvU;\nvarying float vFy;\nvarying vec3 vN;\nuniform sampler2D texF;\nuniform sampler2D texB;\nuniform sampler2D texT;\nuniform sampler2D texU;\nuniform float hasF;\nuniform float hasB;\nuniform float hasT;\nuniform float hasU;\nuniform float soleF;')
         .replace('#include <map_fragment>',
           'vec4 cs = texture2D(map, vTuv);\n' +
+          'vec4 cf = texture2D(texF, vUvB);\n' +
           'vec4 cb = texture2D(texB, vUvB);\n' +
           'vec4 ct = texture2D(texT, vUvT);\n' +
           'vec4 cu = texture2D(texU, vUvU);\n' +
           'float soleK = 1.0 - smoothstep(soleF - 0.04, soleF + 0.04, vFy);\n' +
           'vec3 baseC = mix(vec3(0.05), vec3(0.8), soleK);\n' +
-          'float ws = smoothstep(0.22, 0.5, abs(vN.x)) * cs.a;\n' +
-          'float wb = smoothstep(0.3, 0.65, -vN.z) * cb.a * hasB;\n' +
-          'float wt = smoothstep(0.55, 0.88, vN.y) * ct.a * hasT;\n' +
-          'float wu = smoothstep(0.3, 0.65, -vN.y) * cu.a * hasU;\n' +
-          'vec3 col = baseC;\n' +
-          'col = mix(col, cb.rgb, wb);\n' +
-          'col = mix(col, ct.rgb, wt);\n' +
-          'col = mix(col, cu.rgb, wu);\n' +
-          'col = mix(col, cs.rgb, ws);\n' +
+          'vec3 nn = normalize(vN);\n' +
+          'float wS = pow(abs(nn.x), 4.0), wF = pow(max(nn.z, 0.0), 4.0), wB = pow(max(-nn.z, 0.0), 4.0), wT = pow(max(nn.y, 0.0), 4.0), wU = pow(max(-nn.y, 0.0), 4.0);\n' +
+          'float aS = cs.a, aF = cf.a * hasF, aB = cb.a * hasB, aT = ct.a * hasT, aU = cu.a * hasU;\n' +
+          'vec3 col = wS * (aS * cs.rgb + (1.0 - aS) * baseC) + wF * (aF * cf.rgb + (1.0 - aF) * baseC) + wB * (aB * cb.rgb + (1.0 - aB) * baseC) + wT * (aT * ct.rgb + (1.0 - aT) * baseC) + wU * (aU * cu.rgb + (1.0 - aU) * baseC);\n' +
+          'col /= (wS + wF + wB + wT + wU + 0.0001);\n' +
           'diffuseColor.rgb *= col;');
     };
     var mesh = new T.Mesh(geoM, mat);
@@ -514,7 +590,8 @@
       MOLD.items.forEach(function (it) {
         if (!it.cv.isConnected) return;
         var sel = it.cv.closest('.card') && it.cv.closest('.card').classList.contains('sel');
-        if (!reduce) it.m.ang += dt * (Math.PI * 2 / (sel ? 5.5 : 9));
+        if (MOLD.fixed != null) it.m.ang = MOLD.fixed;
+        else if (!reduce) it.m.ang += dt * (Math.PI * 2 / (sel ? 5.5 : 9));
         it.m.pivot.rotation.y = it.m.ang;
         MOLD.r.render(it.m.scene, it.m.cam);
         it.ctx.clearRect(0, 0, 400, 250);
@@ -1623,6 +1700,7 @@
     t: t,
     selection: selection,
     resetTouch: resetTouch,
+    moldAngle: function (a) { MOLD.fixed = a == null ? null : a; },   // depuración: fija el ángulo de las zapatillas 3D
     setLang: function (l) { setLang(l); updateLangTog(); applyStaticText(); if (MENUS.indexOf(cur) >= 0) render(cur); },
     get lang() { return S.lang; },
     get isTouch() { return isTouch; },
