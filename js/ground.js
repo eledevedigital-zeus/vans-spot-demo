@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
 
-  var DEPTH = 0.10;      // cuánto más abajo está la calle
+  var DEPTH = 0.18;      // cuánto más abajo está la calle
   var CUT = 0.9;         // largo del rebaje de cordón (m)
   var FAR = 430;         // igual que world.js: hasta dónde se prolonga lo que toca el borde del nivel
   var LOW = { asphalt: 1, crosswalk: 1 };

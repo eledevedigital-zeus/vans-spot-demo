@@ -20,7 +20,7 @@
     steerSmooth: 14,                   // 1/s, filtro del giro en el piso
     ledgeKeep: 0.12,
     // cordón: subir pide velocidad (o salto); bajar es una caída chica y suave
-    curbUpSpeed: 2, curbUpLoss: 0.08, curbStep: 0.045, curbUpRate: 2.2, curbDownRate: 1.6,
+    curbUpSpeed: -1, curbUpLoss: 0,   /* el cordón es sólo estético: nunca frena ni traba */ curbStep: 0.045, curbUpRate: 3.2, curbDownRate: 2.4,
     brake: 17,
     reverseAccel: 6,
     reverseMax: 3,
@@ -53,7 +53,7 @@
     spinRate: 8.5,         // rad/s con steer pleno
     alignTol: PI * 70 / 180,  // 70°
     // ayuda al manejar inclinando el celular (input.assist)
-    tiltAirDead: 0.4, tiltAlignRate: 9, tiltAlignTime: 0.28, tiltLandTol: 0.5, tiltAlignTol: 1.4, tiltImpact: 1.4,
+    tiltAirDead: 0.4, tiltAlignRate: 9, tiltAlignTime: 0.28, tiltLandTol: 0.5, tiltAlignTol: 1.4, tiltImpact: 1.4, airImpact: 1.7,
     landTol: 0.8,          // fracción mínima del truco para no caerse
     fakieTime: 0.5,
     // rampas
@@ -211,7 +211,7 @@
       dir: sp.heading || 0, sup: null, grind: null,
       _P: build(level), _air: null, _pj: false, _pt: false, _p1: false, _p2: false, _p3: false, _th: false, _th1: false, _jh: false, _rep: {}, _bucket: 800,
       _hit: false, _nsx: 0, _nsz: 1, _blockT: 0, _jb: 0, _tq: 0, _tqKey: 'kickflip', _st: 0, _dT: 0, _coyote: 0, _bailT: 0, _grindCd: 0, _fakieT: 0, _manT: 0, _comboT: 0, _lastKey: '', _time: 0,
-      _picked: {}, _gy: 0, _curbT: 0
+      _picked: {}, _landT: -9, _gy: 0, _curbT: 0
     };
     for (var ci = 0; ci < s.checkersTotal; ci++) s.checkerTaken.push(false);
     s.surface = surfaceAt(s, s.x, s.z);
@@ -624,7 +624,7 @@
     if (isGrab(t)) { endGrab(s); return true; }
     if (t.kind === 'grind' || t.kind === 'manual') return true;
     if (t.done) return true;
-    if (t.t >= (s._assist ? tuning.tiltLandTol : tuning.landTol)) { completeFlip(s); return true; }
+    if (t.t >= tuning.tiltLandTol) { completeFlip(s); return true; }
     return false;
   }
 
@@ -634,12 +634,12 @@
     s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref;
     s._gy = sp.ref ? groundH(s._P.level, s.x, s.z) : sp.h;
     var dd = Math.abs(wrap(s.heading - s.dir));
-    var atol = s._assist ? T.tiltAlignTol : T.alignTol;
+    var atol = T.tiltAlignTol;   // aterrizaje permisivo para todos
     var aligned = dd <= atol, fak = Math.abs(dd - PI) <= atol;
     var ok = resolveTrickForLanding(s);
     if (!aligned && !fak) ok = false;
     if (s._crash) { ok = false; s._crash = false; }
-    s.stats.landings++;
+    s.stats.landings++; s._landT = s._time;
     emit(s, { type: 'land', ok: ok && !bailing });
     if (!ok) { if (!bailing) { s.trick = null; bailOut(s); } }
     else if (!bailing) {
@@ -675,7 +675,7 @@
     if (!best) return false;
     var g2 = best.g, air = s._air, tr = s.trick;
     if (isGrab(tr)) endGrab(s);
-    else if (tr && !tr.done && tr.t >= T.landTol && air && tr.kind !== 'grind') completeFlip(s);
+    else if (tr && !tr.done && tr.t >= T.tiltLandTol && air && tr.kind !== 'grind') completeFlip(s);
     var flipped = !!(air && air.list.some(function (it) { return it.kind !== 'grab' && it.kind !== 'nofooter'; }));
     if (air) { if (Math.abs(s.spin) < 0.8 * PI) s.spin = 0; commitAir(s); }
     var sa2 = clamp(best.sa, 0, g2.len);
@@ -822,7 +822,7 @@
       if (im1 > imp) imp = im1;
       if (im2 > imp) imp = im2;
     }
-    if (imp > T.bailImpact * (s._assist ? T.tiltImpact : 1) && !bailing) bailOut(s);
+    if (imp > T.bailImpact * (s._assist || s._time - s._landT < 0.6 ? T.tiltImpact : 1) && !bailing) bailOut(s);
     // ayuda anti-atasco: empujando contra algo casi sin avanzar -> el rider gira para salir (primero por la tangente, luego hacia afuera)
     if (!bailing && s._hit && drive > 0.3 && s.speed < 1.5) s._blockT += dt; else s._blockT = Math.max(0, s._blockT - 2 * dt);
     if (s._blockT > 0.4) {
@@ -886,7 +886,7 @@
   function tiltAlign(s, dt, w) {
     var h = s.y - groundH(s._P.level, s.x, s.z);
     if (s.vy > 0 || h > -s.vy * tuning.tiltAlignTime + 0.6) return;
-    if (w && h > 0.45) return;   // girando a propósito: ayuda sólo al final
+    if (w && h > 1.1) return;   // girando a propósito: ayuda sólo al final
     var d = wrap(s.heading - s.dir), back = Math.abs(d) > PI / 2, e = back ? wrap(d - PI) : d;
     var k = clamp(-e, -tuning.tiltAlignRate * dt, tuning.tiltAlignRate * dt);
     s.heading = wrap(s.heading + k); s.spin += k;
@@ -908,7 +908,7 @@
     if (!bailing) {
       var w = T.spinRate * steer;
       s.heading = wrap(s.heading + w * dt); s.spin += w * dt;
-      if (s._assist) tiltAlign(s, dt, w);
+      tiltAlign(s, dt, w);
       // trucos: buffer de 150 ms + encadenado
       if (s._tq > 0 && canStartTrick(s)) startTrick(s, s._tqKey);
       // grab / no-footer: mantener Saltar en el aire
@@ -946,7 +946,7 @@
       clampArea(s);
       var aimp2 = resolveObstacles(s);
       if (aimp2 > aimp) aimp = aimp2;
-      if (aimp > T.bailImpact * (s._assist ? T.tiltImpact : 1)) s._crash = true;
+      if (aimp > T.bailImpact * T.airImpact) s._crash = true;
       var gfl = groundH(s._P.level, s.x, s.z);
       if (s.y < gfl) { s.y = gfl; landOn(s, { h: gfl, ref: null }); clampArea(s); resolveObstacles(s); return; }
     }

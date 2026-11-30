@@ -312,7 +312,7 @@
   // ------------------------------------------------------------------ La Cañada, sierras
   function waterTex(c) {
     return c.canvasTex(256, 256, function (g, w, h) {
-      var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#4f8d8a'); gr.addColorStop(1, '#3f7c80'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#6f7a68'); gr.addColorStop(1, '#5c6858'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
       var r = c.rng(9);
       for (var i = 0; i < 170; i++) {
         var x = r() * w, y = r() * h, l = 10 + r() * 28; g.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,.18)' : 'rgba(10,50,60,.2)'; g.lineWidth = 1.5;
@@ -340,7 +340,7 @@
     var wtex = waterTex(c); wtex.wrapS = wtex.wrapT = T.RepeatWrapping;
     var wb = new c.Builder();
     SEGS.forEach(function (sg) { wb.floor(CW + 1.5, sg[0], CE - 1.5, sg[1], 0.07, '#ffffff', 6); });
-    var wm = wb.build(c.track(new T.MeshLambertMaterial({ map: wtex, color: '#b4d0c8', emissive: '#18454a', emissiveIntensity: 0.3 })), { cast: false, receive: false });
+    var wm = wb.build(c.track(new T.MeshLambertMaterial({ map: wtex, color: '#b9bba8', emissive: '#23291f', emissiveIntensity: 0.3 })), { cast: false, receive: false });
     if (wm) { c.track(wm.geometry); wm.renderOrder = 2; c.add(wm); c.onUpdate(function (dt) { wtex.offset.y += (dt || 0) * 0.03; wtex.offset.x += (dt || 0) * 0.004; }); }
     // puentes de arcos: parapetos de piedra con arcos ciegos, remate y bolas en las puntas
     BR.forEach(function (zc) {
@@ -382,8 +382,8 @@
     screens: [],
   };
   W.photoGroundCfg[ID] = {
-    asphalt: { f: 'asfalto', m: 3.2, color: '#c6c3be', k: 3.5, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c0bdb8', k: 3.2, n: 0.5 },
-    sidewalk: { f: 'vereda', m: 3, color: '#e9e2d2', k: 1.9, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#efe7d4', k: 1.95, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#c9de98', k: 1.7, n: 0.6 },
+    asphalt: { f: 'asfalto', m: 3.2, color: '#c6c3be', k: 2.17, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c0bdb8', k: 1.98, n: 0.5 },
+    sidewalk: { f: 'vereda', m: 3, color: '#e9e2d2', k: 2.13, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#efe7d4', k: 2.18, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#c9de98', k: 1.7, n: 0.6 },
   };
   W.curbCfg[ID] = { c: ['#bdb5a2', '#b0a894'], gutter: '#3a3836', w: 0.3 };
   W.streetMix[ID] = ['tipa-cba', 'jacaranda', 'palo-borracho', 'algarrobo'];

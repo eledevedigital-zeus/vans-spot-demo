@@ -98,8 +98,8 @@
   W.birds[ID] = { pigeons: 20, gulls: 8, r0: 7, dr: 4, at: { x: 12, z: 46 } };
   W.photoGroundCfg = W.photoGroundCfg || {};
   W.photoGroundCfg[ID] = {   // asfalto gris, veredas de baldosa, adoquín cálido en la costanera y la plaza
-    asphalt: { f: 'asfalto', m: 3.2, color: '#c8c5c1', k: 3.5, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c1beba', k: 3.2, n: 0.5 },
-    sidewalk: { f: 'vereda', m: 3, color: '#e2dccf', k: 1.9, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#d6c9b3', k: 1.85, n: 0.65 }, grass: { f: 'pasto', m: 3, color: '#c9df96', k: 1.7, n: 0.6 },
+    asphalt: { f: 'asfalto', m: 3.2, color: '#c8c5c1', k: 2.17, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c1beba', k: 1.98, n: 0.5 },
+    sidewalk: { f: 'vereda', m: 3, color: '#e2dccf', k: 2.13, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#d6c9b3', k: 2.07, n: 0.65 }, grass: { f: 'pasto', m: 3, color: '#c9df96', k: 1.7, n: 0.6 },
   };
   W.curbCfg = W.curbCfg || {};
   W.curbCfg[ID] = { c: ['#b9b4a8', '#aca79b'], gutter: '#34332f', w: 0.3 };

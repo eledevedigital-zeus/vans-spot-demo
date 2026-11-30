@@ -148,6 +148,7 @@ window.VS_World = (() => {
   const G = {
     box: new T.BoxGeometry(1, 1, 1),
     cyl: new T.CylinderGeometry(0.5, 0.5, 1, 10, 1),
+    cyl4: new T.CylinderGeometry(0.5, 0.5, 1, 4, 1),
     cyl6: new T.CylinderGeometry(0.5, 0.5, 1, 6, 1),
     cyl16: new T.CylinderGeometry(0.5, 0.5, 1, 16, 1),
     cone4: new T.ConeGeometry(0.5, 1, 4, 1),
@@ -157,9 +158,11 @@ window.VS_World = (() => {
     ico0: new T.IcosahedronGeometry(1, 0),
   };
   function box(b, M, x, y, z, w, h, d, color, ry = 0, rx = 0) { b.addGeo(G.box, place(M, x, y, z, w, h, d, ry, rx), color); }
-  function cyl(b, M, x, y, z, r, h, color, geo = G.cyl) { b.addGeo(geo, place(M, x, y, z, r * 2, h, r * 2), color); }
+  let LITE = false;   // celular: caños de menos lados y cajas sin bisel
+  function cyl(b, M, x, y, z, r, h, color, geo = G.cyl) { if (LITE && r < 0.3) geo = G.cyl6; b.addGeo(geo, place(M, x, y, z, r * 2, h, r * 2), color); }
   // cilindro entre dos puntos (arrays [x,y,z]) en coordenadas de M
   function rod(b, M, a, c, r, color, geo = G.cyl) {
+    if (LITE) geo = r < 0.06 ? G.cyl4 : G.cyl6;
     const A = V3(a[0], a[1], a[2]), C = V3(c[0], c[1], c[2]), d = C.clone().sub(A), L = d.length();
     if (L < 1e-4) return;
     const q = new T.Quaternion().setFromUnitVectors(UP, d.normalize());
@@ -721,6 +724,7 @@ window.VS_World = (() => {
     applyTheme(lv.theme);
     SITE = siteFor(lv);
     ctx = makeContext(lv);
+    LITE = isTouch() && GFX !== 'alta';
     const steps = [buildGround, buildGrassTufts, buildMarkings, buildCurbs, buildBlocks, buildFiller, buildSkyline, buildFeatures, buildAO, buildHints,
       buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife, buildShopShoes, buildNomenclatura, buildScuffs, buildPlaza, buildScreens, buildProps];
     for (const step of steps) { try { step(ctx, lv); } catch (err) { console.error('[VS_World] error en', step.name, err); } }
@@ -807,24 +811,24 @@ window.VS_World = (() => {
   const GFX = ((typeof location !== 'undefined' && /[?&]graficos=(alta|baja)/.exec(location.search)) || [])[1] || '';
   W.photoGroundCfg = {
     'buenos-aires': {
-      asphalt: { f: 'asfalto', m: 3.2, color: '#cdc7c0', k: 3.7, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c9c3bc', k: 3.3, n: 0.5 },
-      sidewalk: { f: 'vereda', m: 3, color: '#f0ebe0', k: 1.9, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#f0e8da', k: 1.9, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#cfe3a0', k: 1.7, n: 0.6 },
+      asphalt: { f: 'asfalto', m: 3.2, color: '#cdc7c0', k: 2.29, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c9c3bc', k: 2.05, n: 0.5 },
+      sidewalk: { f: 'vereda', m: 3, color: '#f0ebe0', k: 2.13, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#f0e8da', k: 2.13, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#cfe3a0', k: 1.7, n: 0.6 },
     },
     // CDMX: asfalto gris frio, vereda y plaza de piedra clara
     cdmx: {
-      asphalt: { f: 'asfalto', m: 3.2, color: '#cbc7c2', k: 3.5, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c8c4bf', k: 3.2, n: 0.5 },
-      sidewalk: { f: 'vereda', m: 3, color: '#ece5d6', k: 1.9, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#ebe3d2', k: 1.9, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#c8dd98', k: 1.7, n: 0.6 },
+      asphalt: { f: 'asfalto', m: 3.2, color: '#cbc7c2', k: 2.17, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#c8c4bf', k: 1.98, n: 0.5 },
+      sidewalk: { f: 'vereda', m: 3, color: '#ece5d6', k: 2.13, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#ebe3d2', k: 2.13, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#c8dd98', k: 1.7, n: 0.6 },
     },
     // Montevideo: asfalto gris oscuro, veredas de baldosa gris, plaza de granito claro
     montevideo: {
-      asphalt: { f: 'asfalto', m: 3.2, color: '#c3c1bf', k: 3.4, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#bdbbb9', k: 3.1, n: 0.5 },
-      sidewalk: { f: 'vereda', m: 3, color: '#dedbd4', k: 1.85, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#e4ddcf', k: 1.9, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#cde29c', k: 1.7, n: 0.6 },
+      asphalt: { f: 'asfalto', m: 3.2, color: '#c3c1bf', k: 2.11, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#bdbbb9', k: 1.92, n: 0.5 },
+      sidewalk: { f: 'vereda', m: 3, color: '#dedbd4', k: 2.07, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#e4ddcf', k: 2.13, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#cde29c', k: 1.7, n: 0.6 },
     },
     // Los Angeles: hormigon claro y soleado (arena queda dibujada)
     'los-angeles': {
-      asphalt: { f: 'asfalto', m: 3.2, color: '#cfcac3', k: 3.5, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#cbc6bf', k: 3.2, n: 0.5 },
-      sidewalk: { f: 'vereda', m: 3, color: '#f3eee5', k: 1.9, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#efe8da', k: 1.9, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#d2e29c', k: 1.7, n: 0.6 },
-      concrete: { f: 'vereda', m: 3.4, color: '#e4e1db', k: 1.8, n: 0.5 }, boardwalk: { f: 'vereda', m: 3, color: '#dcd4c6', k: 1.85, n: 0.5 },
+      asphalt: { f: 'asfalto', m: 3.2, color: '#cfcac3', k: 2.17, n: 0.6 }, base: { f: 'asfalto', m: 4.5, color: '#cbc6bf', k: 1.98, n: 0.5 },
+      sidewalk: { f: 'vereda', m: 3, color: '#f3eee5', k: 2.13, n: 0.6 }, plaza: { f: 'plaza', m: 3.4, color: '#efe8da', k: 2.13, n: 0.6 }, grass: { f: 'pasto', m: 3, color: '#d2e29c', k: 1.7, n: 0.6 },
+      concrete: { f: 'vereda', m: 3.4, color: '#e4e1db', k: 2.02, n: 0.5 }, boardwalk: { f: 'vereda', m: 3, color: '#dcd4c6', k: 2.07, n: 0.5 },
     },
   };
   // Cordones por ciudad: granito/hormigon en piezas de ~1 m + linea de cuneta oscura del lado de la calle.
@@ -930,7 +934,7 @@ window.VS_World = (() => {
   // Todo con depthWrite apagado, igual que el piso, y dibujado al final del piso: la tapa tapa el borde de la calle que la vereda esconde.
   function buildCurbs(c, lv) {
     if (!GRD) return;
-    const cc = GRD.curbs(lv), cfgc = W.curbCfg[lv.id] || W.curbCfg.default, cr = rng(hash((lv.id || '') + ':curb')), wv = cfgc.w, b = new Builder();
+    const cc = GRD.curbs(lv), cfgc = Object.assign({}, W.curbCfg.default, W.curbCfg[lv.id]), cr = rng(hash((lv.id || '') + ':curb')), wv = cfgc.w, b = new Builder();
     const tone = (hex, k) => new T.Color(hex).multiplyScalar((0.94 + cr() * 0.1) * k);
     for (const p0 of cc.pieces) {
       let p = p0; const L = Math.hypot(p.x2 - p.x1, p.z2 - p.z1); if (L < 0.02) continue;
@@ -947,8 +951,11 @@ window.VS_World = (() => {
         const A2 = [A[0] - n[0] * wv, A[1] - n[1] * wv], B2 = [B[0] - n[0] * wv, B[1] - n[1] * wv];   // tapa: hacia el lado alto
         b.quad([A2[0], 0, A2[1]], [B2[0], 0, B2[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], col0.getHex());
         // cuneta oscura sobre la calle, al pie
-        const A3 = [A[0] + n[0] * 0.18, A[1] + n[1] * 0.18], B3 = [B[0] + n[0] * 0.18, B[1] + n[1] * 0.18];
-        b.quad([A[0], -DEP, A[1]], [B[0], -DEP, B[1]], [B3[0], -DEP, B3[1]], [A3[0], -DEP, A3[1]], cfgc.gutter);
+        const gq = (o0, o1, hex) => b.quad([A[0] + n[0] * o0, -DEP, A[1] + n[1] * o0], [B[0] + n[0] * o0, -DEP, B[1] + n[1] * o0], [B[0] + n[0] * o1, -DEP, B[1] + n[1] * o1], [A[0] + n[0] * o1, -DEP, A[1] + n[1] * o1], hex);
+        gq(0, 0.12, '#141413'); gq(0.12, 0.5, '#7d7a74');                     // sombra al pie y cuneta de hormigón
+        // canto vivo claro en la arista y junta oscura contra la baldosa: se lee el escalón desde lejos
+        const cq = (o0, o1, hex) => b.quad([A[0] - n[0] * o1, 0, A[1] - n[1] * o1], [B[0] - n[0] * o1, 0, B[1] - n[1] * o1], [B[0] - n[0] * o0, 0, B[1] - n[1] * o0], [A[0] - n[0] * o0, 0, A[1] - n[1] * o0], hex);
+        cq(0, 0.07, '#f2efe6'); cq(wv, wv + 0.05, '#4a4742');
         t = e;
       }
     }
@@ -1097,13 +1104,27 @@ window.VS_World = (() => {
       for (const sx of [-1, 1]) for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1), x = sx * w / 2; sb.tri(lp(F, x, a[0], a[1]), lp(F, x, b[0], b[1]), lp(F, x, y + 0.02 - k * 0.0, 0.06), dk); }
     }
   }
+  const flatQ = (b, F, x0, y0, x1, y1, z, hex) => b.quad(lp(F, x0, y0, z), lp(F, x1, y0, z), lp(F, x1, y1, z), lp(F, x0, y1, z), hex);
+  // Marquesina: caja saliente con cornisa, zócalo iluminado, laterales, tensores y faroles. Devuelve la z del frente para el cartel.
+  function marquee(c, F, w, o) {
+    const sb = c.b('solid'), gb = c.b('glow'), mb = c.b('metal'), y = o.y || 3.92, h = o.h || 0.86, d = o.d || 0.46, body = o.body || '#17191b', trim = o.trim || '#c9a25a', zf = 0.1 + d, D = detailLevel(c);
+    box(sb, F, 0, y, 0.1 + d / 2, w, h, d, body);
+    box(sb, F, 0, y + h / 2 + 0.05, 0.12 + d / 2, w + 0.2, 0.1, d + 0.12, trim); box(sb, F, 0, y - h / 2 - 0.03, 0.11 + d / 2, w + 0.1, 0.06, d + 0.06, trim);   // cornisa y zócalo
+    box(gb, F, 0, y - h / 2 - 0.07, 0.1 + d * 0.62, w - 0.3, 0.03, 0.12, o.light || '#ffe7b8');                                                             // tira de luz hacia la vereda
+    for (const sx of [-1, 1]) { box(sb, F, sx * (w / 2 + 0.02), y, 0.11 + d / 2, 0.06, h + 0.04, d + 0.04, trim); if (D > 0) rod(mb, F, [sx * w * 0.38, y + h / 2 + 0.7, 0.06], [sx * w * 0.38, y + h / 2 + 0.08, zf - 0.06], 0.016, '#2b2e30', G.cyl6); }
+    if (o.bulbs && D > 0) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.28 : 0.6))); for (let i = 0; i <= n; i++) for (const yy of [y + h / 2 - 0.06, y - h / 2 + 0.06]) { const bx = -w / 2 + 0.1 + (w - 0.2) * i / n; flatQ(gb, F, bx - 0.025, yy - 0.025, bx + 0.025, yy + 0.025, zf + 0.012, '#ffd98a'); } }
+    if (o.spots && D > 1) for (let k = -1; k <= 1; k++) { rod(mb, F, [k * w * 0.3, y + h / 2 + 0.1, zf - 0.05], [k * w * 0.3, y + h / 2 + 0.26, zf + 0.3], 0.014, '#1b1d1f', G.cyl6); cyl(mb, F, k * w * 0.3, y + h / 2 + 0.24, zf + 0.34, 0.06, 0.12, '#1b1d1f', G.cyl6); box(gb, F, k * w * 0.3, y + h / 2 + 0.17, zf + 0.34, 0.08, 0.02, 0.08, '#fff0cf'); }
+    if (o.check) { const n = Math.max(6, Math.round(w / 0.2)); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) flatQ(sb, F, -w / 2 + w * i / n, y - h / 2 + j * 0.1, -w / 2 + w * (i + 1) / n, y - h / 2 + (j + 1) * 0.1, zf + 0.008, (i + j) & 1 ? '#f4f1ea' : '#111111'); }
+    return zf;
+  }
+  const MARQ = { cafe: { body: '#4a2c1d', trim: '#d8b071', spots: 1 }, farmacia: { body: '#0f5c3c', trim: '#e9f3ec', light: '#d8ffe6' }, libreria: { body: '#22324f', trim: '#caa765', spots: 1 }, kiosco: { body: '#8a1f2b', trim: '#f0c64a', bulbs: 1 }, skate: { body: '#0d0d0d', trim: '#f4f1ea', check: 1, h: 1.06, y: 3.86 }, vans: { body: '#0d0d0d', trim: '#D3202F', check: 1, h: 1.06, y: 3.86 } };
   function shopfront(c, lot, fr, base, rnd) {
     const sb = c.b('solid'), F = fr.F, L = fr.L;
     let kind = rnd(); const sg = c.b('signs'), half = L >= 9 ? 1 : 0.5, u0 = rnd() < 0.5 ? 0 : 1 - half;
     box(sb, F, 0, 1.6, 0.04, L - 0.7, 3.1, 0.08, '#1d2328');                                        // marco
     if ((lot.front === 'W' || lot.front === 'E') && lot.onPlay && avenueShop(c, lot, fr, base, rnd)) kind = 2;
-    if (kind < 0.3) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(10, u0, u0 + half, 2)); fquad(sg, F, -Math.min(2.4, L * 0.3), 3.62, Math.min(2.4, L * 0.3), 4.2, 0.13, '#fff', signUV(14, 0, 0.25)); }
-    else if (kind < 0.6) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(12, u0, u0 + half, 2)); const q = 1 + Math.floor(rnd() * 3); fquad(sg, F, -Math.min(2.2, L * 0.28), 3.62, Math.min(2.2, L * 0.28), 4.2, 0.13, '#fff', signUV(14, q * 0.25, q * 0.25 + 0.25)); }
+    if (kind < 0.3) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(10, u0, u0 + half, 2)); const zm = marquee(c, F, Math.min(L - 0.5, L * 0.6 + 1.2), MARQ.skate); fquad(sg, F, -Math.min(2.4, L * 0.3), 3.64, Math.min(2.4, L * 0.3), 4.22, zm + 0.014, '#fff', signUV(14, 0, 0.25)); }
+    else if (kind < 0.6) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(12, u0, u0 + half, 2)); const q = 1 + Math.floor(rnd() * 3), zm = marquee(c, F, Math.min(L - 0.5, L * 0.56 + 1.2), [MARQ.cafe, MARQ.cafe, MARQ.farmacia, MARQ.libreria][q]); fquad(sg, F, -Math.min(2.2, L * 0.28), 3.62, Math.min(2.2, L * 0.28), 4.2, zm + 0.014, '#fff', signUV(14, q * 0.25, q * 0.25 + 0.25)); }
     else if (kind < 0.85) box(c.b('glow'), F, 0, 1.6, 0.07, L - 0.9, 3.0, 0.14, pick(rnd, ['#e9b56a', '#f2cf8c', '#d99a55', '#f6e2b8', '#c9dbe6']));
     else if (kind < 1) box(sb, F, 0, 1.6, 0.06, L - 0.9, 3.0, 0.14, '#2a333a');
     if (lot.h > 9) for (let x = -L / 2 + 1.8; x < L / 2 - 1; x += 3.6) if (rnd() < 0.22) {           // aire acondicionado bajo una ventana
@@ -1213,7 +1234,7 @@ window.VS_World = (() => {
       awning(c, F, L * 0.88, '#111111', 3.42, 0.9);
       fquad(sg, F, -L * 0.44, 2.78, L * 0.44, 2.92, 0.975, '#fff', signUV(15));
       if (type === 'vans' || type === 'flagship') { box(sb, F, 0, 3.92, 0.22, Math.min(L - 0.4, 7.4), 0.72, 0.1, '#0d0d0d'); fquad(pb, F, -Math.min(L - 0.6, 7.2) / 2, 3.6, Math.min(L - 0.6, 7.2) / 2, 4.25, 0.28, '#fff', promoUV('store')); }
-      else { box(sb, F, 0, 3.92, 0.22, 2.8, 0.72, 0.1, '#0d0d0d'); fquad(vb, F, -1.3, 3.6, 1.3, 4.25, 0.28, '#fff', vinUV('name', 0)); }
+      else { const zm = marquee(c, F, Math.min(L - 0.4, 4.6), MARQ.skate); fquad(vb, F, -1.3, 3.66, 1.3, 4.31, zm + 0.014, '#fff', vinUV('name', 0)); }
       if (type === 'flagship') {                                                            // flagship: pilares de damero y logo gigante
         for (const sx of [-1, 1]) for (let j = 0; j < 8; j++) box(sb, F, sx * (L / 2 - 0.25), 0.28 + j * 0.52, 0.3, 0.45, 0.52, 0.12, j % 2 ? '#111' : '#f4f1ea');
         { const lw = Math.min(L - 1.2, 4.4), lh = lw * LOGO_AR; box(sb, F, 0, 4.95 + lh / 2, 0.25, lw + 0.5, lh + 0.4, 0.12, '#0d0d0d'); fquad(vb, F, -lw / 2, 4.95, lw / 2, 4.95 + lh, 0.32, '#fff', vinUV('logo')); }
@@ -1224,10 +1245,11 @@ window.VS_World = (() => {
         box(sb, F, 0, y, 0.22, Wd - 0.3, 0.03, 0.26, '#8a5a3a');
         for (let x = x0 + 0.25; x < x1 - 0.2; x += 0.09 + rnd() * 0.05) box(sb, F, x, y + 0.13, 0.22, 0.06, 0.2 + rnd() * 0.08, 0.18, pick(rnd, ['#c0392b', '#2471a3', '#d4ac0d', '#1e8449', '#ecf0f1', '#6c3483', '#e67e22']));
       }
-      if (type === 'farmacia') { const gb2 = c.b('glow'); box(gb2, F, x1 - 0.6, 3.95, 0.35, 0.6, 0.2, 0.06, '#2ecc71'); box(gb2, F, x1 - 0.6, 3.95, 0.35, 0.2, 0.6, 0.06, '#2ecc71'); }
+      if (type === 'farmacia') { const gb2 = c.b('glow'); box(gb2, F, x1 - 0.3, 4.75, 0.35, 0.6, 0.2, 0.06, '#2ecc71'); box(gb2, F, x1 - 0.3, 4.75, 0.35, 0.2, 0.6, 0.06, '#2ecc71'); }
       const nm = { cafe: [14, 1], farmacia: [14, 2], libreria: ['v', 1], kiosco: ['v', 2] }[type];
-      if (nm && nm[0] === 'v') fquad(vb, F, -1.3, 3.55, 1.3, 4.25, 0.2, '#fff', vinUV('name', nm[1]));
-      else if (nm) fquad(sg, F, -1.6, 3.62, 1.6, 4.2, 0.13, '#fff', signUV(14, nm[1] * 0.25, nm[1] * 0.25 + 0.25));
+      const zm = nm ? marquee(c, F, Math.min(L - 0.4, 4.8), MARQ[type] || MARQ.cafe) : 0.2;
+      if (nm && nm[0] === 'v') fquad(vb, F, -1.3, 3.56, 1.3, 4.26, zm + 0.014, '#fff', vinUV('name', nm[1]));
+      else if (nm) fquad(sg, F, -1.6, 3.62, 1.6, 4.2, zm + 0.014, '#fff', signUV(14, nm[1] * 0.25, nm[1] * 0.25 + 0.25));
       awning(c, F, L * 0.88, pick(rnd, PALETTE.awnings), 3.42, 0.9);
     }
     for (let x = x0; x <= x1 + 0.01; x += Wd / Math.max(1, Math.round(Wd / 2.2))) bevelBox(sb, F, x, 1.62, 0.5, 0.08, 2.95, 0.09, 0.02, '#1b1f22');   // carpintería
@@ -1383,6 +1405,10 @@ window.VS_World = (() => {
     const dw = Math.min(2.6, L * 0.3), dx1 = L / 2 - 0.5, dx0 = dx1 - dw, wx0 = -L / 2 + 0.4, wx1 = dx0 - 0.3, wc = (wx0 + wx1) / 2, ww = wx1 - wx0;
     // fachada de paneles negros
     box(sb, F, 0, 4.4, D / 2, L, 1.6, D + 0.05, BLK);
+    // marquesina de la tienda: losa saliente con borde de damero, luz por debajo y tensores
+    { const out = 0.85; box(sb, F, 0, 3.64, D + out / 2, L - 0.1, 0.12, out, '#111111'); box(gb, F, 0, 3.565, D + out * 0.55, L - 0.8, 0.02, 0.14, '#fff2d6');
+      const n = Math.round(L / 0.24); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) flatQ(sb, F, -(L - 0.1) / 2 + (L - 0.1) * i / n, 3.55 + j * 0.1, -(L - 0.1) / 2 + (L - 0.1) * (i + 1) / n, 3.65 + j * 0.1, D + out + 0.01, (i + j) & 1 ? '#f4f1ea' : '#111111');
+      box(sb, F, 0, 3.73, D + out, L - 0.06, 0.05, 0.06, '#D3202F'); for (const sx of [-1, 1]) rod(mb, F, [sx * L * 0.4, 4.9, D + 0.04], [sx * L * 0.4, 3.72, D + out - 0.06], 0.018, '#2b2e30', G.cyl6); }
     box(sb, F, -L / 2 + 0.2, 1.8, D / 2, 0.4, 3.6, D, BLK); box(sb, F, L / 2 - 0.25, 1.8, D / 2, 0.5, 3.6, D, BLK); box(sb, F, dx0 - 0.15, 1.8, D / 2, 0.3, 3.6, D, BLK);
     box(sb, F, wc, 0.08, D / 2, ww, 0.16, D, BLK);
     for (let x = -L / 2 + 1.5; x < L / 2; x += 1.5) box(mb, F, x, 4.4, D + 0.03, 0.02, 1.6, 0.01, '#0a0a0a');
@@ -1603,6 +1629,7 @@ window.VS_World = (() => {
   // Caja con aristas redondeadas (bancos, canteros, kioscos).
   const bevCache = new Map();
   function bevelBox(b, M, x, y, z, w, h, d, r, color, ry = 0) {
+    if (LITE) return box(b, M, x, y, z, w, h, d, color, ry);
     const key = [w, h, d, r].map(v => v.toFixed(3)).join(':');
     let g = bevCache.get(key);
     if (!g) {
@@ -1902,6 +1929,16 @@ window.VS_World = (() => {
         }
       }
       for (let i = 0; i < N; i++) for (let j = 0; j < cols; j++) { const a = n0 + i * (cols + 1) + j, b = a + 1, d = a + cols + 1; sb.idx.push(a, b, d + 1, a, d + 1, d); }
+      // gráfica sobre la superficie: guardas de damero a los costados y franja clara
+      const wS = bank ? 0.55 : 0.34, nS = bank ? 12 : 10, stripQ = (xa, xb, ta, tb, hex, up) => sb.quad(lp(F, xb, Y(ta) + up, Z(ta)), lp(F, xa, Y(ta) + up, Z(ta)), lp(F, xa, Y(tb) + up, Z(tb)), lp(F, xb, Y(tb) + up, Z(tb)), hex);
+      for (const sx of [-1, 1]) for (let i = 0; i < nS * 2; i++) for (let j = 0; j < 2; j++) {
+        const xa = sx > 0 ? hw - 0.06 - (j + 1) * wS / 2 : -hw + 0.06 + j * wS / 2; stripQ(xa, xa + wS / 2, 0.14 + 0.86 * i / (nS * 2), 0.14 + 0.86 * (i + 1) / (nS * 2), (i + j) & 1 ? '#f2efe8' : '#151515', 0.006);
+      }
+      for (let i = 0; i < N; i++) for (const sx of [-1, 1]) { const xa = sx > 0 ? hw - 0.16 - wS : -hw + 0.1 + wS; stripQ(xa, xa + 0.06, 0.14 + 0.86 * i / N, 0.14 + 0.86 * (i + 1) / N, '#D3202F', 0.006); }
+      // logo en el centro, acompañando la curva
+      { const lw0 = Math.min(w * 0.42, 4.2), tA = 0.36, tB = Math.min(0.9, tA + lw0 * LOGO_AR / L), uv = signUV(8, 0, LOGO_U), sgb = c.b('signs');
+        for (let i = 0; i < 6; i++) { const a = i / 6, b2 = (i + 1) / 6, ta = lerp(tA, tB, a), tb = lerp(tA, tB, b2), mix = (p, q, k) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)];
+          sgb.quad(lp(F, lw0 / 2, Y(ta) + 0.009, Z(ta)), lp(F, -lw0 / 2, Y(ta) + 0.009, Z(ta)), lp(F, -lw0 / 2, Y(tb) + 0.009, Z(tb)), lp(F, lw0 / 2, Y(tb) + 0.009, Z(tb)), '#fff', [mix(uv[0], uv[3], a), mix(uv[1], uv[2], a), mix(uv[1], uv[2], b2), mix(uv[0], uv[3], b2)]); } }
       // juntas de placas
       const sheet = bank ? 3 : 1.2;
       for (let x = -hw + sheet; x < hw - 0.2; x += sheet) for (let i = 0; i < N; i++) sb.quad(lp(F, x + 0.008, Y(i / N) + 0.004, Z(i / N)), lp(F, x - 0.008, Y(i / N) + 0.004, Z(i / N)), lp(F, x - 0.008, Y((i + 1) / N) + 0.004, Z((i + 1) / N)), lp(F, x + 0.008, Y((i + 1) / N) + 0.004, Z((i + 1) / N)), bank ? '#988f83' : '#9c7145');
@@ -1909,7 +1946,15 @@ window.VS_World = (() => {
       for (const sx of [-1, 1]) {
         for (let i = 0; i < N; i++) {
           const a = lp(F, sx * hw, 0, Z(i / N)), b = lp(F, sx * hw, 0, Z((i + 1) / N)), d = lp(F, sx * hw, Y((i + 1) / N), Z((i + 1) / N)), e = lp(F, sx * hw, Y(i / N), Z(i / N));
-          if (sx > 0) sb.quad(b, a, e, d, bank ? '#a59c90' : '#a87747'); else sb.quad(a, b, d, e, bank ? '#a59c90' : '#a87747');
+          if (sx > 0) sb.quad(b, a, e, d, '#17181a'); else sb.quad(a, b, d, e, '#17181a');
+          // diseño del costado: canto de multilaminado y franja blanca que sigue la curva
+          const t0 = i / N, t1 = (i + 1) / N, xs = sx * (hw + 0.006), band = (f0, f1, hex) => {
+            const lo = (t) => y0 + (Y(t) - y0) * f0(t), hi = (t) => y0 + (Y(t) - y0) * f1(t), A = lp(F, xs, lo(t0), Z(t0)), B = lp(F, xs, lo(t1), Z(t1)), C = lp(F, xs, hi(t1), Z(t1)), D = lp(F, xs, hi(t0), Z(t0));
+            if (sx > 0) sb.quad(B, A, D, C, hex); else sb.quad(A, B, C, D, hex);
+          };
+          band(() => 0.9, () => 0.955, '#d9a86c'); band(() => 0.955, () => 1, '#b9824a');
+          const wv = (t) => 0.4 + 0.16 * Math.sin(t * 5.2 - 0.9);
+          if (t0 >= 0.22) band((t) => wv(t) - 0.06, (t) => wv(t) + 0.08, '#f4f1ea');
         }
         for (let i = 0; i < N; i += 2) rod(mb, F, [sx * (hw + 0.012), Y(i / N) - 0.03, Z(i / N)], [sx * (hw + 0.012), Y((i + 2) / N) - 0.03, Z((i + 2) / N)], 0.028, bank ? '#6f767b' : '#8d959a', G.cyl6);
         for (let t = 0.3; t <= 1.001; t += 0.7 / Math.max(2, Math.round(L / 1.2))) { const y = Y(Math.min(1, t)); box(sb, F, sx * (hw + 0.02), (y + y0) / 2 - 0.01, Z(Math.min(1, t)) - 0.04, 0.05, y - y0 - 0.02, 0.08, frame); }

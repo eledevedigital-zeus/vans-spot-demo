@@ -799,7 +799,7 @@
     var b = new Builder(), fem = ch.gender === 'female', skin = col(ch.skin), hc = col(ch.hair || '#2b1d14'), hat = ch.hat || 'none';
     var hs = ch.hairStyle || 'short', sway = [], i, j, sx, rr = rng(hashStr(String(ch.id || ch.name || 'h') + hs));
     var vr = rng(hashStr(String(ch.id || ch.name || 'f'))), mal = ch.logo === 'M';
-    FV = { jaw: mal ? 0.03 : (vr() - 0.5) * 0.1, nw: mal ? 1.08 : 0.9 + vr() * 0.3, nh: mal ? 1.02 : 0.86 + vr() * 0.26, ck: 0.6 + vr() * 0.8, brow: mal ? 1.25 : 0.7 + vr() * 0.5 };
+    FV = { jaw: mal ? 0.03 : (vr() - 0.5) * 0.1, nw: mal ? 1.08 : 0.9 + vr() * 0.3, nh: mal ? 1.02 : 0.86 + vr() * 0.26, ck: 0.6 + vr() * 0.8, brow: mal ? 1.25 : 0.7 + vr() * 0.5, mw: mal ? 1 : 0.86 + vr() * 0.3, lu: mal ? 1 : 0.7 + vr() * 0.75, ll: mal ? 1 : 0.72 + vr() * 0.6 };
     var fac = ch.facial || 'none', facC = naturalHair(hc, skin), beard = ch.beard || 0, skinL = lum(skin);
     var blush = mixc(skin, '#c8503f', (fem ? 0.3 : 0.22) * clamp(skinL * 2.2, 0.4, 1)), aoC = mixc(skin, '#3a1410', 0.5), bagC = mixc(skin, '#5a3040', 0.35), hiC = mixc(skin, '#ffe6c8', 0.18);
     var lipC = mixc(skin, skinL < 0.18 ? '#5a2226' : (fem ? '#b04a52' : '#a35a50'), fem ? 0.62 : 0.5), dark = mixc(skin, '#2a0f0c', 0.72);
@@ -948,8 +948,8 @@
         } else if (hs === 'ponytail') {
           var pb = scalp(tT, PI, fem, 0.012), pg = new T.Group(); pg.position.copy(pb); b2 = new Builder();
           b2.add(tor(0.016, 0.0065, 6, 14), { c: tieC, pbr: FAB, r: [0.5, 0, 0] });
-          tube(b2, [[0, 0, 0], [0, -0.02, -0.05], [0, -0.1, -0.076], [0, -0.2, -0.066]], function (t) { return 0.013 + 0.018 * Math.sin(PI * Math.pow(t, 0.7)) * (1 - 0.4 * t); }, { c: rootC, pbr: HP }, 7, 8);
-          for (i = 0; i < 26; i++) { var pa = i * 2.4, pr0 = 0.02 + 0.016 * rr(), pl = 0.8 + 0.3 * rr(); L([[0.2, 0, 0.006], [0.75, -0.018, -0.05], [1, -0.1 * pl, -0.078], [0.75, -0.2 * pl, -0.07], [0.35, -0.29 * pl, -0.046]].map(function (q) { return new T.Vector3(Math.cos(pa) * pr0 * q[0], q[1], q[2] + Math.sin(pa) * pr0 * q[0]); }), 0.0125, 0.007, 7, 4, { cen: new T.Vector3(0, -0.11, -0.05), prof: function (t) { return (0.5 + 0.5 * Math.sin(PI * Math.min(1, t + 0.1))) * (1 - 0.6 * t * t); } }); }
+          tube(b2, [[0, 0, 0], [0, -0.02, -0.05], [0, -0.1, -0.076], [0, -0.2, -0.066]], function (t) { return 0.019 + 0.026 * Math.sin(PI * Math.pow(t, 0.7)) * (1 - 0.4 * t); }, { c: rootC, pbr: HP }, 7, 8);
+          for (i = 0; i < 26; i++) { var pa = i * 2.4, pr0 = 0.026 + 0.02 * rr(), pl = 0.8 + 0.3 * rr(); L([[0.2, 0, 0.006], [0.75, -0.018, -0.05], [1, -0.1 * pl, -0.078], [0.75, -0.2 * pl, -0.07], [0.35, -0.29 * pl, -0.046]].map(function (q) { return new T.Vector3(Math.cos(pa) * pr0 * q[0], q[1], q[2] + Math.sin(pa) * pr0 * q[0]); }), 0.0125, 0.007, 7, 4, { cen: new T.Vector3(0, -0.11, -0.05), prof: function (t) { return (0.5 + 0.5 * Math.sin(PI * Math.min(1, t + 0.1))) * (1 - 0.6 * t * t); } }); }
           pg.add(b2.mesh('pony')); b2 = b; g0.push(pg); sway.push({ o: pg, len: 0.24, k: 1 });
         } else for (i = 0; i < 2; i++) {           // trenza: tres cabos que se cruzan
           sx = i ? -1 : 1; var bb = scalp(1.85, sx * 2.12, fem, 0.014), bg = new T.Group(), nb1 = 11; bg.position.copy(bb); b2 = new Builder();
@@ -1078,7 +1078,7 @@
       b.add(hg, { c: shade(C.brow, 0.8), pbr: [0.85, 0] });
     });
     // boca: dos labios con volumen, interior y dientes
-    var W = (fem ? 0.0222 : 0.0243) + 0.0045 * X.smile - 0.003 * X.open, hU = fem ? 0.0082 : 0.0062, hL = fem ? 0.0102 : 0.0088, cy = MOUTH_Y + 0.0036 + 0.0062 * X.smile - 0.003 * X.down;
+    var W = (fem ? 0.0222 : 0.0243) * (FV.mw || 1) + 0.0045 * X.smile - 0.003 * X.open, hU = (fem ? 0.0082 : 0.0062) * (FV.lu || 1), hL = (fem ? 0.0102 : 0.0088) * (FV.ll || 1), cy = MOUTH_Y + 0.0036 + 0.0062 * X.smile - 0.003 * X.down;
     var seam = function (t) { var q = 1 - t * t; return lerp(cy, MOUTH_Y - 0.0015 * X.smile, q) - 0.0007 * Math.cos(t * 7) * q; }, bell = function (t) { return Math.pow(Math.max(0, 1 - t * t), 0.75); };
     [1, 0].forEach(function (up) {
       b.add(gridSurf(16, 6, function (u, v, o) {
