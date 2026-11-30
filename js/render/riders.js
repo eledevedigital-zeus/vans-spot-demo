@@ -1041,44 +1041,49 @@
 
   /* ───────────────────────── zapatillas Vans ───────────────────────── */
   // crudo: origen en el tobillo, punta hacia +Z, suela entre y = -0.051 - espesor  y  y = -0.051
+  var SOLE_Y = -0.051, ZH = -0.1095, ZT = 0.1895, ZL = ZT - ZH;
+  // perfil lateral del borde superior (alto normalizado a la altura total, 40 muestras de talón a punta) medido sobre las fotos de producto
+  var SIL_OLD = [0.38, 0.67, 0.74, 0.72, 0.68, 0.65, 0.63, 0.62, 0.62, 0.63, 0.65, 0.68, 0.75, 0.81, 0.89, 0.98, 0.99, 0.96, 0.92, 0.87, 0.83, 0.78, 0.74, 0.71, 0.68, 0.64, 0.61, 0.57, 0.55, 0.50, 0.47, 0.45, 0.44, 0.42, 0.41, 0.39, 0.38, 0.37, 0.35, 0.31];
+  var SIL_SLIP = [0.51, 0.79, 0.88, 0.83, 0.80, 0.75, 0.72, 0.69, 0.67, 0.69, 0.68, 0.68, 0.68, 0.69, 0.71, 0.72, 0.93, 1.04, 0.95, 0.87, 0.84, 0.81, 0.76, 0.72, 0.69, 0.67, 0.64, 0.62, 0.60, 0.57, 0.56, 0.54, 0.53, 0.52, 0.51, 0.49, 0.48, 0.47, 0.46, 0.37];
+  var SIL_SK8 = [0.32, 0.91, 0.93, 0.92, 0.91, 0.91, 0.91, 0.91, 0.90, 0.91, 0.91, 0.93, 0.98, 0.99, 0.93, 0.86, 0.81, 0.76, 0.71, 0.67, 0.64, 0.60, 0.58, 0.54, 0.52, 0.50, 0.48, 0.47, 0.45, 0.42, 0.39, 0.37, 0.36, 0.35, 0.35, 0.35, 0.34, 0.31, 0.31, 0.27];
+  var SIL_KNU = [0.29, 0.84, 0.73, 0.74, 0.75, 0.71, 0.63, 0.60, 0.57, 0.59, 0.61, 0.63, 0.67, 0.74, 0.78, 0.99, 0.98, 0.97, 0.95, 0.91, 0.90, 0.81, 0.72, 0.72, 0.66, 0.64, 0.59, 0.56, 0.52, 0.49, 0.47, 0.46, 0.45, 0.44, 0.43, 0.42, 0.42, 0.42, 0.41, 0.37];
+  // ts: grosor de suela bajo SOLE_Y · H/ts0/S: altura total y perfil de la foto · ball: medio ancho en el antepié · zo0/zo1: boca del cuello · rim: radio del borde del cuello
+  // path: recorrido de la Sidestripe [z, alto sobre SOLE_Y, ...] trazado sobre la foto lateral
   var SHOE_SPEC = {
-    'old-skool': { top: 0.016, ts: 0.034, stripe: 1, lace: 6 },
-    'sk8-hi': { top: 0.1, ts: 0.034, stripe: 1, lace: 7, hi: true },
-    'slip-on': { top: 0.011, ts: 0.034, stripe: 0, lace: 0, slip: true },
-    'knu': { top: 0.023, ts: 0.042, stripe: 1, lace: 5, puffy: true },
-    'authentic': { top: 0.012, ts: 0.03, stripe: 0, lace: 5 },
-    'era': { top: 0.018, ts: 0.032, stripe: 0, lace: 5 }
+    'old-skool': { top: 0.016, ts: 0.030, ts0: 0.030, H: 0.1353, S: SIL_OLD, ball: 0.0585, zo0: -0.092, zo1: 0.0, rim: 0.0048, stripe: 1, lace: 6, path: [-0.075, 0.032, -0.04, 0.042, -0.01, 0.05, 0.02, 0.0515, 0.05, 0.046, 0.075, 0.035, 0.097, 0.0255] },
+    'sk8-hi': { top: 0.1, ts: 0.0235, ts0: 0.0235, H: 0.1718, S: SIL_SK8, ball: 0.0585, zo0: -0.094, zo1: 0.0, rim: 0.0085, stripe: 1, lace: 7, hi: true, path: [-0.09, 0.05, -0.05, 0.06, -0.018, 0.0655, 0.015, 0.052, 0.049, 0.0255] },
+    'slip-on': { top: 0.011, ts: 0.028, ts0: 0.028, H: 0.1137, S: SIL_SLIP, ball: 0.0585, zo0: -0.088, zo1: 0.022, rim: 0.0032, stripe: 0, lace: 0, slip: true },
+    'knu': { top: 0.023, ts: 0.0345, ts0: 0.0345, H: 0.1431, S: SIL_KNU, ball: 0.0635, zo0: -0.092, zo1: -0.004, rim: 0.0105, stripe: 1, lace: 5, puffy: true, path: [-0.08, 0.027, -0.05, 0.032, -0.015, 0.04, 0.01, 0.043, 0.045, 0.034, 0.075, 0.021, 0.095, 0.0125] },
+    'authentic': { top: 0.012, ts: 0.028, ts0: 0.030, H: 0.1353, S: SIL_OLD, k: 0.78, ball: 0.0575, zo0: -0.092, zo1: 0.004, rim: 0.0035, stripe: 0, lace: 5 },
+    'era': { top: 0.018, ts: 0.03, ts0: 0.030, H: 0.1353, S: SIL_OLD, k: 0.86, ball: 0.0575, zo0: -0.092, zo1: 0.004, rim: 0.0045, stripe: 0, lace: 5 }
   };
-  var SOLE_Y = -0.051, QA = 0.0495, QB = 0.079, QZ = -0.024, VZ = 0.064, VC = 0.127, VA = 0.0535;
-  // hormas: perfil superior [z, alto sobre la suela] trazado de las fotos de producto
-  var LAST_LOW = [-0.1095, 0.05, -0.098, 0.071, -0.07, 0.066, -0.03, 0.057, 0.0, 0.06, 0.03, 0.077, 0.06, 0.069, 0.09, 0.056, 0.12, 0.043, 0.15, 0.031, 0.172, 0.02, 0.1895, 0.007];
-  var LAST_HI = [-0.1095, 0.12, -0.098, 0.154, -0.06, 0.162, -0.02, 0.162, 0.006, 0.152, 0.03, 0.102, 0.055, 0.075, 0.09, 0.057, 0.12, 0.045, 0.15, 0.034, 0.172, 0.024, 0.1895, 0.008];
+  var _WS = 1;
   function subGeo(g, keep) {           // misma malla, solo las caras que pasan el filtro (centroide)
     var p = g.attributes.position, ix = g.index.array, out = [], k, a, b2, c;
     for (k = 0; k < ix.length; k += 3) { a = ix[k]; b2 = ix[k + 1]; c = ix[k + 2]; if (keep((p.getX(a) + p.getX(b2) + p.getX(c)) / 3, (p.getY(a) + p.getY(b2) + p.getY(c)) / 3, (p.getZ(a) + p.getZ(b2) + p.getZ(c)) / 3)) out.push(a, b2, c); }
     var n = g.clone(); n.setIndex(out); return n;
   }
   function shoeAnkle(model, platform) { var sp = SHOE_SPEC[model] || SHOE_SPEC['old-skool']; return (0.051 + sp.ts + (platform ? 0.03 : 0)) * 1.12; }
-  function soleHalf(z) {                       // medio ancho de la planta según z (-0.11 … 0.19)
-    var t = clamp((z + 0.11) / 0.30, 0, 1), w = lerp(0.0475, 0.0565, sstep(0.22, 0.68, t)) - 0.003 * bump(t, 0.2, 0.55);
+  // contorno de la planta visto desde arriba: talón angosto, antepié ancho y punta redondeada (medio ancho según z)
+  function soleHalf(z) {
+    var t = clamp((z - ZH) / ZL, 0, 1), w = lerp(0.0425, 0.0565, sstep(0.16, 0.72, t)) - 0.0035 * bump(t, 0.22, 0.58);
     if (t < 0.17) w *= Math.sqrt(Math.max(0, 1 - Math.pow((0.17 - t) / 0.17, 2)));
     if (t > 0.72) w *= Math.pow(Math.max(0, 1 - Math.pow((t - 0.72) / 0.28, 2.3)), 0.5);
-    return w;
+    return w * _WS;
   }
-  function vampH(zn, sp) { return lerp(sp.slip ? 0.07 : (sp.puffy ? 0.088 : 0.08), sp.puffy ? 0.046 : 0.037, sstep(-0.35, 0.75, zn)); }
-  // x de la superficie lateral de la capellada en (y, z)
-  function sideX(y, z, sp) {
-    var x = 0, d = (z - QZ) / QB;
-    if (Math.abs(d) < 1) x = QA * Math.sqrt(1 - d * d);
-    var zn = (z - VZ) / VC, hh = vampH(zn, sp), yn = (y - SOLE_Y) / hh, s = 1 - zn * zn - yn * yn;
-    if (s > 0) x = Math.max(x, VA * Math.sqrt(s));
-    return x;
+  // alto del borde superior (sobre SOLE_Y) en z, desde el perfil medido en la foto
+  function silH(z, sp) {
+    var S = sp._s, n = 40, i, k;
+    if (!S) { S = sp._s = []; for (k = 0; k < n; k++) S.push(k === 0 || k === n - 1 ? sp.S[k] : 0.25 * sp.S[k - 1] + 0.5 * sp.S[k] + 0.25 * sp.S[k + 1]); }
+    var x = (z - ZH) / ZL * n - 0.5, v;
+    if (x <= 0) v = S[0]; else if (x >= n - 1) v = S[n - 1]; else { i = Math.floor(x); v = S[i] + (S[i + 1] - S[i]) * (x - i); }
+    return Math.max(0.005, (v * sp.H - sp.ts0) * (sp.k || 1));
   }
-  function loft(rings) {               // rings: [{y, k, lift}] sobre el contorno de la planta
-    var N = 32, P = [], I = [], i, j, zs = [], ws = [];
+  function loft(rings, N) {               // rings: [{y, k, lift}] sobre el contorno de la planta
+    N = N || 32;
+    var P = [], I = [], i, j, zs = [], ws = [];
     for (j = 0; j < N; j++) {
       var a = j / N * TAU, z = 0.04 - 0.15 * Math.cos(a);
-      // repartir más puntos en punta y talón
       zs.push(z); ws.push((Math.sin(a) >= 0 ? 1 : -1) * soleHalf(z) * (Math.abs(Math.sin(a)) < 1e-6 ? 0 : 1));
     }
     var U = [];
@@ -1096,60 +1101,63 @@
     opts = opts || {};
     var HI = opts.detail === 'high';
     var sp = SHOE_SPEC[model] || SHOE_SPEC['old-skool'];
+    _WS = (sp.ball || 0.0585) / 0.0565;
     var b = new Builder(), white = col('#f4f1ea'), upC = col(opts.color || '#151515'), acc = col(opts.accent || '#f4f1ea');
-    var slip = !!sp.slip, top = sp.top, ts = sp.ts + (platform ? 0.03 : 0), yb = SOLE_Y - ts, e = 0.0004, i, sx;
-    var lining = shade(upC, lum(upC) > 0.3 ? 0.55 : 1.9), gum = col('#b07d4b'), line = col(opts.line || (lum(upC) < 0.2 ? '#17171a' : upC));
+    var slip = !!sp.slip, ts = sp.ts + (platform ? 0.03 : 0), yb = SOLE_Y - ts, e = 0.0004, i, sx;
+    var padded = !!(sp.hi || sp.puffy || slip);
+    var lining = padded ? col('#ece7da') : shade(upC, lum(upC) > 0.3 ? 0.55 : 1.9), footC = padded ? col('#d8d1c0') : col('#0c0c0e'), gum = col('#b07d4b'), line = col(opts.line || (lum(upC) < 0.2 ? '#17171a' : upC));
     var laceC = col(opts.lace || '#f4f1ea'), upPbr = SUEDE;
     // ── suela: goma blanca con línea de foxing, base caramelo y waffle abajo ──
     var l0 = SOLE_Y - 0.0105, l1 = SOLE_Y - 0.0065, ga = yb + 0.006;
     // c: 0 caramelo, 1 blanco, 2 línea
-    var rings = [{ y: yb, k: 0.9, c: 0 }, { y: yb + 0.0035, k: 1.0, c: 0 }, { y: ga, k: 1.005, c: 0 }, { y: ga + e, k: 1.005, c: 1 }, { y: l0, k: 1.012, lift: 0.004, c: 1 }, { y: l0 + e, k: 1.012, lift: 0.004, c: 2 }, { y: l1, k: 1.012, lift: 0.006, c: 2 }, { y: l1 + e, k: 1.012, lift: 0.006, c: 1 }, { y: SOLE_Y + 0.004, k: 1.008, lift: 0.01, c: 1 }, { y: SOLE_Y + 0.008, k: 0.95, lift: 0.01, c: 1 }];
+    var rings = [{ y: yb, k: 0.92, c: 0 }, { y: yb + 0.0035, k: 1.0, c: 0 }, { y: ga, k: 1.005, c: 0 }, { y: ga + e, k: 1.005, c: 1 }, { y: l0, k: 1.012, lift: 0.004, c: 1 }, { y: l0 + e, k: 1.012, lift: 0.004, c: 2 }, { y: l1, k: 1.012, lift: 0.006, c: 2 }, { y: l1 + e, k: 1.012, lift: 0.006, c: 1 }, { y: SOLE_Y + 0.004, k: 1.008, lift: 0.01, c: 1 }, { y: SOLE_Y + 0.008, k: 0.95, lift: 0.01, c: 1 }];
     if (platform) { var pm = yb + ts * 0.45; rings.splice(4, 0, { y: pm, k: 1.012, c: 1 }, { y: pm + e, k: 1.012, c: 2 }, { y: pm + 0.003, k: 1.012, c: 2 }, { y: pm + 0.003 + e, k: 1.012, c: 1 }); }
     var pal = [gum, white, line];
-    b.add(loft(rings), { pbr: RUB, c: function (v, c, u) { c.copy(pal[Math.round(u)] || white); } });
-    var sh = new T.Shape(), n = 36;
-    for (i = 0; i <= n; i++) { var a = i / n * TAU, z = 0.04 - 0.15 * Math.cos(a), x = (Math.sin(a) >= 0 ? 1 : -1) * soleHalf(z) * 0.9; if (i === 0) sh.moveTo(x, z); else sh.lineTo(x, z); }
+    b.add(smooth(loft(rings, HI ? 64 : 34)), { pbr: RUB, c: function (v, c, u) { c.copy(pal[Math.round(u)] || white); } });
+    var sh = new T.Shape(), n = HI ? 64 : 36;
+    for (i = 0; i <= n; i++) { var a = i / n * TAU, z = 0.04 - 0.15 * Math.cos(a), x = (Math.sin(a) >= 0 ? 1 : -1) * soleHalf(z) * 0.92; if (i === 0) sh.moveTo(x, z); else sh.lineTo(x, z); }
     var bot = new T.ShapeGeometry(sh, 1); bot.rotateX(PI / 2);
     // ShapeGeometry mira a +Z; con rotateX(90°) mira a -Y y el eje y de la forma pasa a +Z
     b.add(bot, { c: '#b07d4b', pbr: RUB, uv: R_WAFFLE, uvFn: function (v) { return [clamp(v.x / 0.11 + 0.5, 0, 1), clamp((v.z + 0.11) / 0.30, 0, 1)]; }, p: [0, yb - 0.0002, 0] });
-    // canto de la suela waffle: dientes en el borde de abajo
-    if (HI) for (i = 0; i < 46; i++) { var wa = i / 46 * TAU, wz = 0.04 - 0.15 * Math.cos(wa), wx = (Math.sin(wa) >= 0 ? 1 : -1) * soleHalf(wz) * 1.004; b.add(rbox(0.0035, 0.0045, 0.0035, 0.001, 1), { c: '#8a5f36', pbr: RUB, p: [wx, yb + 0.003, wz], r: [0, PI / 4, 0] }); }
     // taco rojo
-    b.add(rbox(0.036, Math.min(0.02, ts * 0.55), 0.005, 0.0018, 1), { c: RED, pbr: RUB, uv: R_HEEL, p: [0, yb + ts * 0.56, -0.1125], r: [0, PI, 0] });
+    b.add(rbox(0.036, Math.min(0.02, ts * 0.55), 0.005, 0.0018, 1), { c: RED, pbr: RUB, uv: R_HEEL, p: [0, yb + ts * 0.56, -0.108], r: [0, PI, 0] });
 
-    // ── capellada: se arma por secciones a lo largo de una horma (perfil lateral trazado de las fotos) ──
-    var prf = sp.hi ? LAST_HI : LAST_LOW, hk = sp.puffy ? 1.15 : (slip ? 0.95 : 1), zO0 = -0.084, zO1 = sp.hi ? 0.0 : 0.016;
-    var Hh = function (z) { return Math.max(0.006, trk(z, prf)) * (z < 0.12 ? hk : lerp(hk, 1, sstep(0.12, 0.17, z))); };
-    var Ww = function (z) { return Math.max(0.0015, soleHalf(clamp(z, -0.1095, 0.1895)) * 0.955); };
+    // ── capellada: secciones a lo largo de la horma; el alto sale del perfil medido en la foto ──
+    var zO0 = sp.zo0, zO1 = sp.zo1, rimK = (sp.hi || sp.puffy) ? 1.15 : 0.7;
+    var S0 = 0.8, S0P = Math.pow(S0, 0.85), C0 = Math.sqrt(1 - S0 * S0), U0 = Math.asin(S0) / PI, Y0 = SOLE_Y - 0.004, yFloor = SOLE_Y + 0.0108;
+    var open = function (z) { return sstep(zO0 - 0.005, zO0 + 0.005, z) * sstep(zO1 + 0.008, zO1 - 0.002, z); };
+    var laceZ = function (z) { return slip ? 0 : sstep(zO1 - 0.03, zO1 - 0.006, z) * sstep(0.125, 0.108, z); };
+    var Hh = function (z) { return Math.max(0.006, silH(z, sp) - 0.0065 * laceZ(z) - sp.rim * rimK * open(z)); };
+    var Hdome = function (z) { var H = Hh(z), mo = open(z); return mo > 0 ? lerp(H, (H + 0.004) / S0P - 0.004, mo) : H; };
+    var Ww = function (z) { return Math.max(0.0015, soleHalf(clamp(z, ZH, ZT)) * 0.955); };
     var Aa = function (z) { return lerp(0.5, 0.86, sstep(-0.02, 0.17, z)); };
-    var open = function (z) { return sstep(zO0 - 0.014, zO0 + 0.012, z) * sstep(zO1 + 0.014, zO1 - 0.012, z); };
-    var roll = sp.puffy ? 2.4 : (sp.hi ? 1.2 : 1);
-    // punto de la superficie: u = alrededor (0 = costado +x abajo, 0.5 = arriba), z a lo largo
+    var hiTaper = function (h) { return sp.hi ? 1 - 0.1 * sstep(0.08, 0.16, h) : (sp.puffy ? 1.035 : 1); };
+    // punto de la superficie: u = alrededor (0 = costado +x abajo, 0.5 = arriba), z a lo largo; en la boca del cuello la parte de arriba baja hacia la plantilla
     var surf = function (u, z, o) {
-      var th = PI * u, c = Math.cos(th), s = Math.sin(th), H = Hh(z), w = Ww(z), mo = open(z);
-      var x = w * (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), Aa(z)) * (1 - 0.13 * s * s);
-      var y = SOLE_Y - 0.004 + (H + 0.004) * Math.pow(s, 0.85);
-      if (sp.hi) x *= 1 - 0.1 * sstep(0.08, 0.16, y - SOLE_Y);
-      if (mo > 0) {
-        var flat = sstep(0.5, 0.78, s), rim = bump(s, 0.3, 0.74);
-        y -= mo * flat * 0.02; x *= 1 + 0.07 * roll * mo * rim; y += 0.004 * roll * mo * rim;
+      var th = PI * u, c = Math.cos(th), s = Math.sin(th), w = Ww(z), mo = open(z), A = Aa(z), Hd = Hdome(z);
+      var x = w * (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), A) * (1 - 0.13 * s * s);
+      var y = Y0 + (Hd + 0.004) * Math.pow(s, 0.85);
+      x *= hiTaper(y - SOLE_Y);
+      if (mo > 0 && u > U0 && u < 1 - U0) {
+        var p = (0.5 - u) / (0.5 - U0), yr = Y0 + (Hd + 0.004) * S0P, xr = w * Math.pow(C0, A) * (1 - 0.13 * S0 * S0) * hiTaper(yr - SOLE_Y);
+        x = lerp(x, xr * p, mo); y = lerp(y, yFloor + (yr - yFloor) * Math.pow(Math.abs(p), 3), mo);
       }
       return o.set(x, y, z);
     };
     // x del costado a una altura h sobre la suela (para la tira lateral y las costuras)
     var sideAt = function (h, z) {
-      var H = Hh(z), s = Math.pow(clamp(h / (H + 0.004), 0, 0.999), 1 / 0.85), c = Math.sqrt(1 - s * s);
-      var x = Ww(z) * Math.pow(c, Aa(z)) * (1 - 0.13 * s * s); if (sp.hi) x *= 1 - 0.1 * sstep(0.08, 0.16, h);
-      return x;
+      var Hd = Hdome(z), s = Math.pow(clamp((h + 0.004) / (Hd + 0.004), 0, 0.999), 1 / 0.85), c = Math.sqrt(1 - s * s);
+      return Ww(z) * Math.pow(c, Aa(z)) * (1 - 0.13 * s * s) * hiTaper(h);
     };
-    var NU = HI ? 44 : 18, NZ = HI ? 60 : 24;
-    var up = gridSurf(NU, NZ, function (u, v, o) { surf(u, -0.1095 + 0.299 * (0.5 - 0.5 * Math.cos(PI * v)), o); }, [0, 1, 0]);
-    var black = col('#0c0c0e'), bind = slip ? col('#131315') : lining;
-    var upCol = function (v, c) {
-      var z = v.z, h = v.y - SOLE_Y, mo = open(z), H = Hh(z), w = Ww(z), cen = 1 - Math.abs(v.x) / (w + 1e-4);
+    var NU = HI ? 48 : 18, NZ = HI ? 72 : 26;
+    var up = gridSurf(NU, NZ, function (u, v, o) { surf(u, ZH + ZL * (0.5 - 0.5 * Math.cos(PI * v)), o); }, [0, 1, 0]);
+    var black = col('#0c0c0e'), tY = function (z) { return SOLE_Y + silH(z, sp) - 0.0015; };
+    var inBowl = function (z, uu) { return open(z) > 0.35 && uu > U0 + 0.012 && uu < 1 - U0 - 0.012; };
+    var upCol = function (v, c, uu) {
+      var z = v.z, h = v.y - SOLE_Y;
       c.copy(slip ? _c2.set('#8c8b88') : upC);
       if (HI && !slip) { var k = 0.05 * Math.sin(z * 140 + v.x * 90) * Math.sin(v.y * 170) + 0.1 * sstep(0.12, 0.185, z) * sstep(0.03, 0.01, h); c.lerp(_c2.setRGB(0.5, 0.48, 0.45), clamp(k, 0, 0.14)); }
-      if (mo > 0.3 && h > H * 0.6) { var inn = sstep(0.28, 0.5, cen); c.copy(bind).lerp(black, inn); }           // rollo del cuello y hueco del pie
+      if (inBowl(z, uu)) c.copy(lining).lerp(footC, sstep(0.3, 0.95, clamp((Hh(z) - h) / 0.045, 0, 1)));   // interior del cuello y plantilla
       c.multiplyScalar(lerp(0.72, 1, sstep(0.0, 0.014, h)));                                                      // oclusión contra la suela
     };
     var inZ = function (z0, z1) { return function (cx, cy, cz) { return cz >= z0 && cz < z1; }; };
@@ -1157,48 +1165,58 @@
       // damero en la pala y el talón; panel lateral negro y elásticos
       var ckT = function (v) { return [clamp(v.x / 0.185 + 0.5, 0.02, 0.98), clamp((v.z - 0.022) / 0.185, 0.02, 0.98)]; };
       var ckS = function (v) { return [clamp((v.z + 0.112) / 0.185, 0.02, 0.98), clamp((v.y + 0.06) / 0.185, 0.02, 0.98)]; };
-      b.add(subGeo(up, inZ(0.028, 9)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckT });
-      b.add(subGeo(up, inZ(-9, -0.066)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckS });
-      b.add(subGeo(up, inZ(-0.066, 0.028)), { c: function (v, c) { upCol(v, c); if (!(open(v.z) > 0.3 && v.y - SOLE_Y > Hh(v.z) * 0.6)) c.set('#141416').multiplyScalar(lerp(0.72, 1, sstep(0, 0.014, v.y - SOLE_Y))); }, pbr: upPbr });
+      b.add(subGeo(up, inZ(zO1 + 0.006, 9)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckT });
+      b.add(subGeo(up, inZ(-9, zO0 - 0.02)), { c: upCol, pbr: upPbr, uv: R_CHECKF, uvFn: ckS });
+      b.add(subGeo(up, inZ(zO0 - 0.02, zO1 + 0.006)), { c: function (v, c, uu) { upCol(v, c, uu); if (!inBowl(v.z, uu)) c.set('#141416').multiplyScalar(lerp(0.72, 1, sstep(0, 0.014, v.y - SOLE_Y))); }, pbr: upPbr });
       up.dispose();
-      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; b.add(ell(0.003, 0.016, 0.012, 8, 6), { c: '#232326', pbr: FAB, p: [sx * (sideAt(0.05, 0.03) + 0.0006), SOLE_Y + 0.05, 0.03], r: [0.5, 0, 0] }); }
+      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; b.add(ell(0.003, 0.016, 0.012, 8, 6), { c: '#232326', pbr: FAB, p: [sx * (sideAt(0.045, zO1 - 0.006) + 0.0006), SOLE_Y + 0.045, zO1 - 0.006], r: [0.5, 0, 0] }); }
     } else {
       var sueFn = function (v) { return [clamp((v.z + 0.12) / 0.32 + v.x * 0.9, 0.02, 0.98), clamp((v.y + 0.07) / 0.2 + v.x * 1.7 + 0.25, 0.02, 0.98)]; };
       b.add(up, HI ? { c: upCol, pbr: upPbr, uv: R_FABRIC, uvFn: sueFn } : { c: upCol, pbr: upPbr });
     }
-    var topY = function (z) { return SOLE_Y + Hh(z); };
+    // ── borde del cuello acolchado: un rollo que da la vuelta por el talón, con el forro asomando por dentro ──
+    var rr = sp.rim, nr = 8, k2, pR = [], pL = [], z2;
+    for (k2 = 0; k2 <= nr; k2++) { z2 = lerp(zO1 - 0.002, zO0 + 0.008, k2 / nr); pR.push(surf(U0, z2, new T.Vector3())); pL.push(surf(1 - U0, z2, new T.Vector3())); }
+    var zc = zO0 - 0.012, cB = new T.Vector3(0, SOLE_Y + silH(zc, sp) - sp.rim * rimK, zc), aR = pR[nr];
+    var bR = new T.Vector3(aR.x * 0.6, lerp(aR.y, cB.y, 0.55), lerp(aR.z, zc, 0.6)), bL = new T.Vector3(-bR.x, bR.y, bR.z);
+    var loop = pR.concat([bR, cB, bL], pL.slice().reverse());
+    tube(b, loop, rr, { c: slip ? col('#141416') : upC, pbr: upPbr }, HI ? 8 : 5, loop.length * (HI ? 4 : 2), false);
+    if (padded && !slip) {
+      var loop2 = loop.map(function (p) { return new T.Vector3(p.x * 0.9, p.y - rr * 0.35, p.z + (p.z < zO0 + 0.01 ? 0.004 : 0)); });
+      tube(b, loop2, rr * 0.78, { c: lining, pbr: FAB }, HI ? 8 : 5, loop.length * (HI ? 4 : 2), false);
+    }
     if (!slip) {
       // ── lengüeta (asoma por delante del cuello) con etiqueta ──
-      var tz0 = zO1 - 0.02, tz1 = 0.112, tw = sp.puffy ? 0.03 : 0.025, tpf = sp.puffy ? 0.017 : 0.004;
-      b.add(gridSurf(6, 10, function (u, v, o) {
-        var z = lerp(tz0, tz1, v), xx = (u - 0.5) * 2 * tw, back = sstep(zO1 + 0.02, tz0, z);
-        o.set(xx, topY(Math.max(z, zO1 + 0.004)) + 0.0015 + tpf * (1 - xx * xx / (tw * tw)) + (sp.hi ? 0.012 : 0.02) * back - 4.5 * xx * xx, z - (sp.hi ? 0.004 : 0) * back);
+      var tz0 = zO1 - 0.022, tz1 = 0.112, tw = sp.puffy ? 0.03 : 0.025, tpf = sp.puffy ? 0.017 : 0.004;
+      b.add(gridSurf(6, 14, function (u, v, o) {
+        var z = lerp(tz0, tz1, v), xx = (u - 0.5) * 2 * tw;
+        o.set(xx, tY(z) - tpf * xx * xx / (tw * tw) - 4.5 * xx * xx, z);
       }, [0, 1, 0]), { c: shade(upC, 1.3), pbr: upPbr });
-      b.add(rbox(0.016, 0.003, 0.012, 0.0012, 1), { c: RED, pbr: FAB, p: [0, topY(zO1 + 0.006) + tpf + 0.016, zO1 - 0.008], r: [0.35, 0, 0] });
+      b.add(rbox(0.016, 0.003, 0.012, 0.0012, 1), { c: RED, pbr: FAB, p: [0, tY(tz0 + 0.008) + 0.0006, tz0 + 0.006], r: [0.2, 0, 0] });
       // ── cordones con espesor, cruzados sobre la lengüeta, y ojales ──
       var LZ = sp.hi ? [0.106, 0.088, 0.07, 0.052, 0.036, 0.024, 0.014, 0.005] : (sp.puffy ? [0.104, 0.084, 0.064, 0.044, 0.026] : [0.106, 0.09, 0.074, 0.058, 0.042, 0.027]);
-      var lw = sp.puffy ? 0.0066 : 0.0042, hwL = sp.puffy ? 0.031 : 0.027, j, pz = null, py = 0;
+      var lw = sp.puffy ? 0.0066 : 0.0042, hwL = sp.puffy ? 0.031 : 0.027, j, pz = null, py = 0, pey = 0;
       for (j = 0; j < LZ.length; j++) {
-        var lz = LZ[j], ly = topY(lz) + tpf * 0.6 + 0.003, ey = topY(lz) - 0.006 - 4.5 * hwL * hwL, cross = (j & 1) ? 1 : -1;
+        var lz = LZ[j], ly = tY(lz) + lw * 0.3, ey = tY(lz) - 4.5 * hwL * hwL - tpf * 0.8, cross = (j & 1) ? 1 : -1;
         tube(b, [[-hwL, ey, lz - cross * 0.004], [0, ly, lz], [hwL, ey, lz + cross * 0.004]], lw, { c: laceC, pbr: FAB }, HI ? 8 : 5, HI ? 8 : 4, false);
         if (pz != null && (HI || !(j & 1))) {
-          tube(b, [[-hwL, ey, lz], [0, (ly + py) / 2 + 0.0035, (lz + pz) / 2], [hwL, topY(pz) - 0.006 - 4.5 * hwL * hwL, pz]], lw * 0.85, { c: laceC, pbr: FAB }, HI ? 6 : 4, HI ? 6 : 3, false);
-          if (HI) tube(b, [[hwL, ey, lz], [0, (ly + py) / 2 + 0.005, (lz + pz) / 2], [-hwL, topY(pz) - 0.006 - 4.5 * hwL * hwL, pz]], lw * 0.85, { c: laceC, pbr: FAB }, 6, 6, false);
+          tube(b, [[-hwL, ey, lz], [0, (ly + py) / 2 + 0.0035, (lz + pz) / 2], [hwL, pey, pz]], lw * 0.85, { c: laceC, pbr: FAB }, HI ? 6 : 4, HI ? 6 : 3, false);
+          if (HI) tube(b, [[hwL, ey, lz], [0, (ly + py) / 2 + 0.005, (lz + pz) / 2], [-hwL, pey, pz]], lw * 0.85, { c: laceC, pbr: FAB }, 6, 6, false);
         }
         for (i = 0; i < 2; i++) { sx = i ? -1 : 1; b.add(tor(0.0042, 0.0015, HI ? 5 : 4, HI ? 10 : 6), { c: '#a6a6aa', pbr: METAL, p: [sx * (hwL + 0.002), ey + 0.001, lz], r: [PI / 2 - 0.35, 0, sx * 0.55] }); }
-        pz = lz; py = ly;
+        pz = lz; py = ly; pey = ey;
       }
-      var bz = LZ[LZ.length - 1] - 0.004, by = topY(bz) + tpf + 0.008;                                       // moño
-      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[0, by, bz], [sx * 0.018, by + 0.006, bz + 0.008], [sx * 0.03, by - 0.004, bz + 0.012], [sx * 0.014, by - 0.006, bz + 0.006], [0, by, bz]], lw * 0.8, { c: laceC, pbr: FAB }, 4, 8, false); }
+      var bz = LZ[LZ.length - 1] - 0.004, by = tY(bz) + lw * 0.5;                                       // moño
+      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[0, by, bz], [sx * 0.018, by + 0.0035, bz + 0.008], [sx * 0.03, by - 0.004, bz + 0.012], [sx * 0.014, by - 0.006, bz + 0.006], [0, by, bz]], lw * 0.8, { c: laceC, pbr: FAB }, 4, 8, false); }
     }
     // ── Sidestripe: banda en relieve que sigue la curva real ──
     if (sp.stripe) {
-      var path = [-0.102, 0.03, -0.06, 0.026, -0.02, 0.031, 0.018, 0.04, 0.048, 0.035, 0.074, 0.02, 0.09, 0.008];
-      var sr = sp.puffy ? 0.0108 : 0.0068, flat = sp.puffy ? 0.75 : 0.34, ns = HI ? 30 : 14;
+      var path = sp.path;
+      var sr = sp.puffy ? 0.0108 : 0.0068, flat = sp.puffy ? 0.75 : 0.34, ns = HI ? 30 : 14, z0s = path[0], z1s = path[path.length - 2];
       for (i = 0; i < 2; i++) {
         sx = i ? -1 : 1;
-        var pts = [], q, hh2 = sp.puffy ? 1.08 : 1;
-        for (q = 0; q <= 14; q++) { var zz = lerp(-0.102, 0.09, q / 14), hq = trk(zz, path) * hh2; pts.push(new T.Vector3(sx * (sideAt(hq, zz) + 0.0012), SOLE_Y + hq, zz)); }
+        var pts = [], q;
+        for (q = 0; q <= 14; q++) { var zz = lerp(z0s, z1s, q / 14), hq = trk(zz, path); pts.push(new T.Vector3(sx * (sideAt(hq, zz) + 0.0012), SOLE_Y + hq, zz)); }
         var tg = tubeGeo(pts, function (t) { return sr * (0.62 + 0.38 * Math.sin(PI * Math.min(1, 0.15 + t * 1.2))) * (1 - 0.6 * sstep(0.8, 1, t)); }, HI ? 10 : 6, ns);
         var pp = tg.attributes.position;
         for (q = 0; q < pp.count; q++) { var xs = sx * (sideAt(pp.getY(q) - SOLE_Y, pp.getZ(q)) + 0.0004); pp.setX(q, xs + (pp.getX(q) - xs) * flat + sx * 0.001); }
@@ -1209,13 +1227,12 @@
     var stC = lum(upC) < 0.25 ? col('#b4b4b4') : shade(upC, 0.55), seam = function (fnH, z0, z1, n) {
       for (var si = 0; si < 2; si++) { var s2 = si ? -1 : 1, P2 = [], k; for (k = 0; k <= n; k++) { var z = lerp(z0, z1, k / n), h = fnH(z); P2.push([s2 * (sideAt(h, z) + 0.0007), SOLE_Y + h, z]); } tube(b, P2, HI ? 0.0008 : 0.001, { c: stC, pbr: FAB }, 4, n * 2, false); }
     };
-    if (sp.hi) { seam(function () { return 0.098; }, -0.098, 0.004, 6); seam(function () { return 0.118; }, -0.098, 0.006, 6); seam(function () { return 0.138; }, -0.096, 0.006, 6); }   // acolchado del tobillo
+    if (sp.hi) { [0.55, 0.69, 0.82].forEach(function (f) { seam(function (z) { return silH(z, sp) * f; }, -0.098, 0.0, 8); }); }   // acolchado del tobillo
     if (!slip) {
       seam(function (z) { return 0.012 + 0.03 * sstep(0.118, 0.098, z); }, 0.098, 0.119, 5);                 // puntera
       if (HI) { seam(function () { return 0.008; }, -0.1, 0.17, 12); seam(function (z) { return Hh(z) * 0.8 - 0.004; }, 0.03, 0.105, 8); seam(function (z) { return 0.012 + (z + 0.1) * 0.9; }, -0.1, -0.062, 5); }
     }
-    if (HI) for (i = 0; i < 13; i++) { var ta = (i / 12 - 0.5) * 2.5, tzr = 0.04 + 0.151 * Math.cos(ta * 0.6), txr = soleHalf(Math.min(0.189, tzr)) * 1.014 * (ta < 0 ? -1 : 1) * (Math.abs(ta) < 0.05 ? 0 : 1); b.add(rbox(0.002, 0.016, 0.002, 0.0007, 1), { c: '#dcd8ce', pbr: RUB, p: [txr, SOLE_Y - 0.017, tzr + 0.0006] }); }   // puntera de goma rayada
-    if (sp.puffy) b.add(tor(0.011, 0.003, 5, 10, PI), { c: upC, pbr: FAB, p: [0, topY(-0.1) + 0.006, -0.106], r: [0, PI / 2, 0] });   // tirador del talón
+    if (sp.puffy) b.add(tor(0.011, 0.003, 5, 10, PI), { c: upC, pbr: FAB, p: [0, SOLE_Y + silH(-0.101, sp) + 0.003, -0.104], r: [0, PI / 2, 0] });   // tirador del talón
     var grp = new T.Group(); grp.name = 'shoe-' + model;
     var msh = b.mesh('shoeMesh'); if (HI) msh.material = materialHi();
     grp.add(msh);
