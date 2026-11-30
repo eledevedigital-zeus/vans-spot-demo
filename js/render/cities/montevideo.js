@@ -64,7 +64,7 @@
   }
 
   // ------------------------------------------------------------------ fachadas
-  var PAL_E = ['#ecdcc0', '#e2c9a0', '#d8b98f', '#f0d9c4', '#cfdbe3', '#e7c8c0', '#ddd2c0', '#c9d3b8', '#efe4d2', '#e6c37e'];
+  var PAL_E = ['#e4dccb', '#d8cfc0', '#e2d3b8', '#ddd2c0', '#cfd6d8', '#e7d2c6', '#d9d4c4', '#e8e0d0', '#efe6d4', '#d6c9ae'];
   var PAL_D = ['#f1ece0', '#e8dfcf', '#dccdb4', '#f0d6c8', '#d4dee0', '#e9e1c8', '#ccd6c8'];
   W.facades['mvd-eclectic'] = function (c, lot, fr, opts) {
     var o = Object.assign({ palette: PAL_E }, opts || {});
@@ -81,6 +81,9 @@
     c.box(sb, F, 0, H + 4.9, -2.6, L * 0.34, 2.0, 3.2, tone);
     c.box(sb, F, 0, H + 6.5, -2.6, L * 0.14, 1.6, 2.0, '#d9c7a0');
     return color;
+  };
+  W.facades['mvd-estevez'] = function (c, lot, fr, opts) {   // Palacio Estévez: neoclásico claro junto a la Torre
+    return W.facades.classic(c, lot, fr, Object.assign({ palette: ['#efe9db', '#e8e0cd'], noDome: true, noMansard: true }, opts || {}));
   };
   W.facades['mvd-rambla'] = function (c, lot, fr, opts) {
     if (opts && opts.far) return;
@@ -116,7 +119,7 @@
     }
     var top = prev, cr = c.rod, g = [k.x, 0, k.z];
     cr(sb, null, [top[0], top[1] - 0.2, top[2]], [top[0], top[1] + 0.9, top[2]], 0.27, '#7a9a45');
-    var greens = ['#3f7a2e', '#4d8a35', '#5a9a3c', '#437f31'], nF = 11;
+    var greens = ['#4f7a3a', '#5a8a42', '#487335', '#5f8f45'], nF = 11;
     for (var f = 0; f < nF; f++) {
       var a = f / nF * Math.PI * 2 + rnd() * 0.3, ca = Math.cos(a), sa = Math.sin(a), len = 3.2 + rnd() * 0.8, base = top[1] + 0.8;
       var pts = [[0, 0], [0.55 * len, 0.5], [0.8 * len, 0.18], [1.0 * len, -0.75]];
@@ -194,10 +197,10 @@
   // ------------------------------------------------------------------ Palacio Salvo
   W.landmarks['palacio-salvo'] = function (c, lm) {
     var F0 = c.frameAt(lm.x, lm.z, lm.rot || 0), s = c.b('landmark'), fb = c.b('facadeC'), g = c.b('glow'), m = c.b('metal'), box = c.box, cyl = c.cyl, rod = c.rod, G = c.G;
-    var SAND = '#d9c6a3', STONE = '#e9dec9', DARK = '#c9b48c', VERD = '#6e9c8e';
+    var SAND = '#d8cfc0', STONE = '#e6e0d3', DARK = '#bdb3a0', VERD = '#6e9c8e';
     // cuerpo bajo 26 x 26 m: zócalo rústico y 10 pisos con balcones
-    walls(s, F0, 13, 13, 0, 5.2, '#bfa782', 1, 1);
-    walls(fb, F0, 13, 13, 5.2, 36, '#e6d5b6', 7.2, 6.8);
+    walls(s, F0, 13, 13, 0, 5.2, '#b9ae9a', 1, 1);
+    walls(fb, F0, 13, 13, 5.2, 36, '#d8cfc0', 7.2, 6.8);
     s.floor(-13 + lm.x, -13 + lm.z, 13 + lm.x, 13 + lm.z, 36, '#8d857c');
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { box(s, F0, q[0] * 12.3, 20.6, q[1] * 12.3, 1.9, 31, 1.9, DARK); });
     box(s, F0, 0, 36.5, 0, 28.0, 1.4, 28.0, STONE); box(s, F0, 0, 37.5, 0, 26.6, 0.6, 26.6, '#d6c7a8');
@@ -232,7 +235,7 @@
       rod(m, F0, [q[0] * 11.2, 48.5, q[1] * 11.2], [q[0] * 11.2, 50.0, q[1] * 11.2], 0.04, '#6c7275');
     });
     // torre: cuerpo medio 17,6 m
-    walls(fb, F0, 8.8, 8.8, 37.8, 58, '#dfcba8', 7.2, 6.8);
+    walls(fb, F0, 8.8, 8.8, 37.8, 58, '#d6cdbd', 7.2, 6.8);
     s.floor(lm.x - 8.8, lm.z - 8.8, lm.x + 8.8, lm.z + 8.8, 58, '#8d857c');
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { box(s, F0, q[0] * 8.5, 48, q[1] * 8.5, 1.5, 20.2, 1.5, DARK); });
     box(s, F0, 0, 47.8, 0, 18.6, 0.5, 18.6, STONE); box(s, F0, 0, 58.3, 0, 19.4, 1.0, 19.4, STONE);
@@ -254,17 +257,17 @@
       s.addGeo(G.cone4, c.place(F0, q[0] * 6.6, 75.5, q[1] * 6.6, 2.4, 2.8, 2.4, PI / 4), VERD);
     });
     // cuerpo alto 8,8 m
-    walls(fb, F0, 4.4, 4.4, 70.6, 78, '#e0cdaa', 7.2, 6.8);
+    walls(fb, F0, 4.4, 4.4, 70.6, 78, '#d9d0c1', 7.2, 6.8);
     s.floor(lm.x - 4.4, lm.z - 4.4, lm.x + 4.4, lm.z + 4.4, 78, '#8d857c');
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { box(s, F0, q[0] * 4.3, 74.3, q[1] * 4.3, 1.1, 7.6, 1.1, DARK); });
     box(s, F0, 0, 78.4, 0, 10.2, 0.9, 10.2, STONE);
     // linterna: tambor con columnas, cúpula, farol y aguja
-    cyl(s, F0, 0, 82.2, 0, 3.0, 7.2, '#e6d8bc', G.cyl16);
+    cyl(s, F0, 0, 82.2, 0, 3.0, 7.2, '#e0d8c8', G.cyl16);
     cyl(g, F0, 0, 82.2, 0, 2.7, 6.4, '#ffe3b0', G.cyl16);
     for (var k = 0; k < 12; k++) { var ak = k / 12 * PI * 2; cyl(s, F0, Math.cos(ak) * 3.25, 82.2, Math.sin(ak) * 3.25, 0.2, 7.2, '#efe6d2', G.cyl6); }
     cyl(s, F0, 0, 86.2, 0, 4.1, 0.9, STONE, G.cyl16); cyl(s, F0, 0, 78.8, 0, 3.7, 0.7, STONE, G.cyl16);
     s.addGeo(G.dome, c.place(F0, 0, 86.5, 0, 7.4, 6.2, 7.4), VERD);
-    cyl(s, F0, 0, 92.9, 0, 1.0, 2.4, '#e6d8bc', G.cyl16);
+    cyl(s, F0, 0, 92.9, 0, 1.0, 2.4, '#e0d8c8', G.cyl16);
     cyl(g, F0, 0, 93.1, 0, 1.08, 0.9, '#fff0c0', G.cyl16);
     s.addGeo(G.cone4, c.place(F0, 0, 95.6, 0, 2.2, 3.4, 2.2, PI / 4), VERD);
     rod(m, F0, [0, 97.0, 0], [0, 101.5, 0], 0.07, '#6c7275');
@@ -277,7 +280,7 @@
   // ------------------------------------------------------------------ Monumento a Artigas
   W.landmarks.artigas = function (c, lm) {
     var F0 = c.frameAt(lm.x, lm.z, lm.rot || 0), s = c.b('landmark'), m = c.b('metal'), g = c.b('glow'), box = c.box, G = c.G, rod = c.rod;
-    var GR = '#a39e96', GL = '#bdb8ae', BR = '#5a4a30', BRG = '#6f8a66';
+    var GR = '#6e6a62', GL = '#7d786f', BR = '#5a4a30', BRG = '#6f8a66';
     box(s, F0, 0, 0.25, 0, 9.4, 0.5, 9.4, GR); box(s, F0, 0, 0.75, 0, 8.6, 0.5, 8.6, GL); box(s, F0, 0, 1.25, 0, 7.8, 0.5, 7.8, GR);
     box(s, F0, 0, 5.6, 0, 5.6, 8.6, 5.6, GL);                                  // pedestal de granito
     box(s, F0, 0, 9.95, 0, 6.4, 0.7, 6.4, GR); box(s, F0, 0, 1.9, 0, 6.2, 0.8, 6.2, GR);
@@ -290,6 +293,12 @@
     var Fs = c.frameAt(lm.x, lm.z, PI);
     box(s, Fs, 0, 2.6, 3.2, 2.9, 3.8, 0.6, '#8d887f'); box(m, Fs, 0, 2.2, 3.52, 2.0, 3.0, 0.12, '#3a2f1e'); box(g, Fs, 0, 2.2, 3.6, 1.2, 2.2, 0.02, '#ffcf80');
     for (var sx = -1; sx <= 1; sx += 2) { box(m, Fs, sx * 1.9, 1.6, 3.4, 0.14, 1.3, 0.14, '#2c2c2c'); box(g, Fs, sx * 1.9, 2.4, 3.4, 0.24, 0.3, 0.24, '#ffb040'); var tp = lp(Fs, sx * 1.9, 2.4, 3.5); c.halo(tp[0], tp[1], tp[2], '#ffb860'); }
+    // escalinatas de granito hacia el mausoleo y guardia de honor (uniforme azul, sombrero negro)
+    for (var gx = -1; gx <= 1; gx += 2) {
+      for (var st = 0; st < 3; st++) box(s, Fs, gx * 2.5, 1.62 + st * 0.12, 3.3 + st * 0.0 + (2 - st) * 0.25, 1.6, 0.24, 0.5 + (2 - st) * 0.0, st % 2 ? GL : GR);
+      box(m, Fs, gx * 0.95, 2.0, 3.6, 0.36, 1.0, 0.26, '#1d3a7a'); m.addGeo(G.sphere, c.place(Fs, gx * 0.95, 2.62, 3.6, 0.24, 0.26, 0.24), '#c28a64');
+      box(m, Fs, gx * 0.95, 2.82, 3.6, 0.3, 0.14, 0.3, '#111111'); rod(m, Fs, [gx * 0.95 + 0.22, 1.6, 3.7], [gx * 0.95 + 0.22, 2.9, 3.7], 0.025, '#2a2a2a');
+    }
     // estatua ecuestre de bronce: ancho (x), alto (y), caballo mirando a +Z local, girado al este
     var FS = new T.Matrix4().multiplyMatrices(F0, new T.Matrix4().makeRotationY(PI / 2)), y0 = 10.3;
     function sp(x, y, z, w, h, d, color, rx, rz) { m.addGeo(G.sphere, c.place(FS, x, y, z, w, h, d, 0, rx || 0, rz || 0), color); }
@@ -342,13 +351,16 @@
   // ------------------------------------------------------------------ Torre Ejecutiva (vidrio)
   W.landmarks['torre-ejecutiva'] = function (c, lm) {
     var F0 = c.frameAt(lm.x, lm.z, lm.rot || 0), s = c.b('landmark'), fm = c.b('facadeM'), g = c.b('glow'), m = c.b('metal'), box = c.box, rod = c.rod;
-    walls(fm, F0, 11, 6.5, 0, 9, '#9fb6c6', 6.4, 7.2); s.floor(lm.x - 11, lm.z - 6.5, lm.x + 11, lm.z + 6.5, 9, '#7d8a93');
+    walls(s, F0, 11, 6.5, 0, 9, '#b9b4a8', 1, 1); s.floor(lm.x - 11, lm.z - 6.5, lm.x + 11, lm.z + 6.5, 9, '#7d8a93');
     box(s, F0, 0, 9.3, 0, 22.6, 0.6, 13.6, '#d9dcdc'); box(s, F0, 0, 0.5, 0, 22.4, 1.0, 13.4, '#5f6a72');
-    walls(fm, F0, 9.4, 5.2, 9.6, 66, '#8fb0c8', 6.4, 7.2); s.floor(lm.x - 9.4, lm.z - 5.2, lm.x + 9.4, lm.z + 5.2, 66, '#8a8d90');
+    walls(s, F0, 9.4, 5.2, 9.6, 66, '#c9c4b8', 1, 1); s.floor(lm.x - 9.4, lm.z - 5.2, lm.x + 9.4, lm.z + 5.2, 66, '#8a8d90');
+    for (var wy = 12.6; wy < 65; wy += 3.6) {                                   // sede oficial: hormigón con cintas de ventanas
+      box(s, F0, 0, wy, 5.22, 17.4, 1.5, 0.08, '#35444f'); box(s, F0, 0, wy, -5.22, 17.4, 1.5, 0.08, '#35444f');
+      box(s, F0, 9.42, wy, 0, 0.08, 1.5, 9.6, '#35444f'); box(s, F0, -9.42, wy, 0, 0.08, 1.5, 9.6, '#35444f');
+    }
     box(s, F0, 0, 66.5, 0, 20.2, 1.2, 11.8, '#d3d7d8');
-    walls(fm, F0, 6.8, 3.6, 67.2, 73, '#7ea0ba', 6.4, 7.2); box(s, F0, 0, 73.4, 0, 14.6, 0.8, 8.4, '#d3d7d8');
+    walls(s, F0, 6.8, 3.6, 67.2, 73, '#c0bbaf', 1, 1); box(s, F0, 0, 73.4, 0, 14.6, 0.8, 8.4, '#d3d7d8');
     box(s, F0, 2, 75.4, 0, 5, 3.4, 4.4, '#b7b9b8');
-    for (var sx = -1; sx <= 1; sx += 2) { box(s, F0, sx * 9.4, 38, 0, 0.7, 56, 11, '#6f879a'); }          // montantes laterales oscuros
     box(g, F0, 0, 4.2, 6.7, 14, 3.4, 0.03, '#d8f0ff');                                                    // hall iluminado
     for (var i = 0; i < 2; i++) { var q = i ? 1 : -1; box(s, F0, q * 4, 5.0, 7.0, 0.8, 5, 1.0, '#cfd3d4'); }  // pilotis de entrada
     rod(m, F0, [-3, 76, 0], [-3, 90, 0], 0.1, '#9aa3a8'); rod(m, F0, [2, 77, 0], [2, 83, 0], 0.08, '#9aa3a8');
@@ -432,7 +444,7 @@
     });
     // --- banderas de Uruguay en mástiles que salen de las fachadas (una malla con onda animada)
     // [x, z, normal x, normal z]: pared de donde sale el mástil y hacia dónde apunta (plaza / calle)
-    var wallFlags = [[-58, -22, 1, 0], [-58, -36, 1, 0], [20, 52, 0, -1], [42, 52, 0, -1], [-20, 52, 0, -1], [-40, 52, 0, -1], [58, -22, -1, 0], [58, -42, -1, 0], [58, 22, -1, 0], [58, 33, -1, 0], [9, 70, -1, 0], [-9, 96, 1, 0]];
+    var wallFlags = [];   // sin banderas fijas en los edificios (pedido de relevamiento)
     var flags = [];
     wallFlags.forEach(function (w, i) {
       var nx = w[2], nz = w[3], y = 7.5 + (i % 3) * 0.6, W0 = [w[0] + nx * 0.1, y, w[1] + nz * 0.1], W1 = [W0[0] + nx * 2.7, y + 0.9, W0[2] + nz * 2.7];

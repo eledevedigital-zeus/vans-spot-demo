@@ -680,7 +680,7 @@ window.VS_World = (() => {
     const M = makeMaterials(), bs = {};
     return {
       T, W, level: lv, root, M, rnd: rng(hash(lv.id || 'level')),
-      b(key) { if (!bs[key]) bs[key] = new Builder(); return bs[key]; },
+      b(key) { if (key === 'farSolid') key = 'solid'; if (!bs[key]) bs[key] = new Builder(); return bs[key]; },
       add(obj) { root.add(obj); return obj; },
       track(x) { disposables.push(x); return x; },
       onUpdate(fn) { updaters.push(fn); },
@@ -704,7 +704,7 @@ window.VS_World = (() => {
       root.traverse(o => { if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose(); if (o.dispose && o.isInstancedMesh) o.dispose(); });
     }
     disposables.forEach(d => { try { d.dispose(); } catch (e) { /* ya liberado */ } });
-    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; heroSpots = []; heroMeshes = {}; storeTex = null; flagSpots = []; life = null; buses = []; jacarandas = [];
+    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; heroSpots = []; heroMeshes = {}; storeTex = null; screenTex = null; flagSpots = []; life = null; buses = []; jacarandas = [];
     redrawOnFonts.length = 0;
   }
 
@@ -717,7 +717,7 @@ window.VS_World = (() => {
     SITE = siteFor(lv);
     ctx = makeContext(lv);
     const steps = [buildGround, buildGrassTufts, buildMarkings, buildBlocks, buildFiller, buildSkyline, buildFeatures, buildAO, buildHints,
-      buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife, buildShopShoes, buildNomenclatura, buildScuffs, buildPlaza];
+      buildColliders, buildTrees, buildLamps, buildBillboards, buildLandmarks, buildPickups, buildTraffic, buildExtras, buildShoeAds, buildCheckers, buildPromos, buildEdges, buildCityLife, buildShopShoes, buildNomenclatura, buildScuffs, buildPlaza, buildScreens];
     for (const step of steps) { try { step(ctx, lv); } catch (err) { console.error('[VS_World] error en', step.name, err); } }
     ctx.flush();
     root.updateMatrixWorld(true);
@@ -736,6 +736,20 @@ window.VS_World = (() => {
     crosswalk: { tex: 'crosswalk', tile: 1, color: '#ffffff' },
     base: { tex: 'asphalt', tile: 9, color: '#77716b' },
   };
+  // Ajustes de color/material por ciudad (relevamiento-ciudades.md). Clave = level.id.
+  W.cityLook = {
+    'buenos-aires': {
+      surfaces: { sidewalk: '#cfccc5', asphalt: '#55524f', base: '#5d5a56' },
+      palette: { classic: ['#d9d2c3', '#e4dccb', '#cfc6b4', '#a85a3c', '#b5684a', '#9c5538', '#e8dfcf', '#d2c7b2', '#c9bfae'], theater: ['#d9d2c3', '#a85a3c', '#e6c9a0', '#c9b3a0', '#b5684a', '#e8dfcf'] },
+      maxFloors: { classic: 12, theater: 12, modern: 15 },
+      taxi: { body: '#111111', roof: '#F2C200', share: 0.45 },
+      kiosco: { body: '#1D3557', roof: '#14233a', awning: '#E63946' },
+      obelisco: ['#efebe1', '#ece7da'],
+      // pantallas LED en las fachadas que rodean la plaza (en altura, no sólidas)
+      screens: [{ x: 47.9, z: 14, rot: -Math.PI / 2, y: 18, w: 9, h: 5.4 }, { x: -47.9, z: -18, rot: Math.PI / 2, y: 18, w: 9, h: 5.4 }, { x: 47.9, z: -18, rot: -Math.PI / 2, y: 19, w: 8, h: 4.8 }],
+    },
+  };
+  const look = (lv) => (lv && W.cityLook[lv.id]) || {};
   function levelBounds(lv) {
     const bb = { x1: Infinity, z1: Infinity, x2: -Infinity, z2: -Infinity };
     const eat = (r) => { bb.x1 = Math.min(bb.x1, r.x1); bb.z1 = Math.min(bb.z1, r.z1); bb.x2 = Math.max(bb.x2, r.x2); bb.z2 = Math.max(bb.z2, r.z2); };
@@ -788,7 +802,7 @@ window.VS_World = (() => {
       const st = W.surfaceStyles[type] || W.surfaceStyles.plaza;
       if (!matCache[type]) {
         if (!texCache[st.tex]) texCache[st.tex] = c.track((TEX[st.tex] || TEX.plaza)());
-        matCache[type] = c.track(new T.MeshLambertMaterial({ map: texCache[st.tex], bumpMap: texCache[st.tex], bumpScale: type === 'grass' ? 2 : 1, color: st.color, depthWrite: false }));
+        matCache[type] = c.track(new T.MeshLambertMaterial({ map: texCache[st.tex], bumpMap: texCache[st.tex], bumpScale: type === 'grass' ? 2 : 1, color: ((look(lv).surfaces || {})[type]) || st.color, depthWrite: false }));
       }
       return matCache[type];
     };
@@ -957,6 +971,7 @@ window.VS_World = (() => {
         lot.onPlay = insidePlay(lv, fr.x + fr.n[0] * 4, fr.z + fr.n[1] * 4);
         // la fachada principal (sobre la avenida o Corrientes) es la más alta
         lot.h = floorsHeight(bl.h, style === 'modern' ? 3.6 : 3.4, lot.rnd, lot.onPlay ? 0.75 : 0.55, lot.onPlay ? 1.2 : 0.95);
+        { const mf = (look(lv).maxFloors || {})[style]; if (mf) lot.h = Math.min(lot.h, mf * (style === 'modern' ? 3.6 : 3.4) + 1); }
         (W.facades[style] || W.facades.classic)(c, lot, fr);
       }
       // corazón de manzana (no se ve casi nunca, tapa los huecos desde arriba)
@@ -1193,8 +1208,46 @@ window.VS_World = (() => {
     return tex;
   }
   function redrawStore() {
+    if (screenTex && screenTex.image) { screenDraw(screenTex.image.getContext('2d')); screenTex.needsUpdate = true; }
     if (storeTex && storeTex.image) { const g = storeTex.image.getContext('2d'); storeDraw(g); storeTex.needsUpdate = true; }
     if (nameTex && nameTex.image) { const g = nameTex.image.getContext('2d'); g.clearRect(0, 0, 1024, 256); nameDraw(g); nameTex.needsUpdate = true; }
+  }
+  // Pantallas LED de las fachadas de la plaza: 4 placas en una textura; todas pasan de placa juntas cada 5 s.
+  let screenTex = null, screenT = 0, screenSlide = 0;
+  function screenDraw(g) {
+    const t = storeMsgs();
+    g.clearRect(0, 0, 1024, 2048); g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 0: logo
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, 1024, 512); drawVansLogo(g, 212, 90, 600);
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#0b0b0b' : '#f5f5f0'; g.fillRect(i * 32, 448 + j * 32, 32, 32); }
+    // 1: silueta del jugador con foto
+    g.fillStyle = '#f4f1ea'; g.fillRect(0, 512, 1024, 512); const img = photoCache[t.model];
+    if (img && img.width) fitImage(g, img, 420, 560, 580, 420);
+    g.fillStyle = '#111'; g.font = `90px ${FONT}`; g.textAlign = 'left'; g.fillText(t.poster, 40, 700, 520); g.font = 'bold 40px Arial, sans-serif'; g.fillText(SITE, 44, 830, 400);
+    // 2: mensaje personalizado
+    g.textAlign = 'center'; g.fillStyle = '#D3202F'; g.fillRect(0, 1024, 1024, 512); g.fillStyle = '#fff'; g.font = `92px ${FONT}`; g.fillText(t.main, 512, 1230, 960); drawVansLogo(g, 397, 1340, 230);
+    // 3: OFF THE WALL en la ciudad
+    g.fillStyle = '#121212'; g.fillRect(0, 1536, 1024, 512); g.fillStyle = '#fff'; g.font = `120px ${FONT}`; g.fillText('OFF THE WALL', 512, 1740, 940);
+    g.font = `52px ${FONT}`; g.fillStyle = '#f2c230'; g.fillText((level && level.name && (level.name.es || level.name.en) || '').toUpperCase().split('·')[0].trim() || 'SKATE · BMX', 512, 1870, 900);
+  }
+  function buildScreens(c, lv) {
+    const list = look(lv).screens || []; if (!list.length) return;
+    screenTex = c.canvasTex(1024, 2048, screenDraw, { text: true }); screenTex.repeat.set(1, 0.25); screenTex.offset.set(0, 0.75);
+    const mat = c.track(new T.MeshBasicMaterial({ map: screenTex, toneMapped: false })), b = new Builder(), mb = c.b('metal'), gb = c.b('glow');
+    for (const sc of list) {
+      const F = frameAt(sc.x, sc.z, sc.rot);
+      box(mb, F, 0, sc.y, 0.12, sc.w + 0.5, sc.h + 0.5, 0.25, '#0d0d0f');
+      fquad(b, F, -sc.w / 2, sc.y - sc.h / 2, sc.w / 2, sc.y + sc.h / 2, 0.26, '#fff');
+      for (const sy of [-1, 1]) box(gb, F, 0, sc.y + sy * (sc.h / 2 + 0.22), 0.26, sc.w + 0.5, 0.05, 0.04, '#5ad7ff');
+      const p = lp(F, 0, sc.y, 1.2); c.halo(p[0], p[1], p[2], '#9fe8ff');
+    }
+    const m = b.build(mat, { cast: false, receive: false }); c.track(m.geometry); c.add(m);
+    screenT = 0; screenSlide = 0;
+  }
+  function stepScreens(dt) {
+    if (!screenTex) return;
+    screenT += dt; if (screenT < 5) return; screenT = 0;
+    screenSlide = (screenSlide + 1) % 4; screenTex.offset.y = 0.75 - screenSlide * 0.25;
   }
   function vansStore(c, lot, fr, rnd, flagship) {
     lot.vansStore = true;
@@ -1480,7 +1533,7 @@ window.VS_World = (() => {
   const HAZE = new T.Color('#b4b4c2');
   function haze(color, lot) { const d = Math.hypot((lot.x1 + lot.x2) / 2, (lot.z1 + lot.z2) / 2); color.lerp(HAZE, clamp((d - 110) / 380, 0, 0.6)); }
   W.facades.classic = function (c, lot, fr, opts = {}) {
-    const rnd = lot.rnd, H = lot.h, pal = opts.palette || PALETTE.classic;
+    const rnd = lot.rnd, H = lot.h, lp0 = (look(c.level).palette || {}), pal = (opts.palette === PALETTE.theater ? lp0.theater : null) || opts.palette || lp0.classic || PALETTE.classic;
     const color = jitter(pick(rnd, pal), rnd, 0.02, 0.08, 0.05), base = new T.Color(color).multiplyScalar(0.78);
     if (opts.far) haze(color, lot);
     const fb = c.b(opts.far ? 'farC' : 'facadeC'), sb = c.b(opts.far ? 'farSolid' : 'solid');
@@ -1559,7 +1612,7 @@ window.VS_World = (() => {
     // cartel vertical luminoso, salvo que choque con un billboard
     const bx = (rnd() < 0.5 ? -1 : 1) * (L / 2 - 1.6);
     _v.set(bx, 10, 1).applyMatrix4(F);
-    const clash = (((c.level.decor || {}).billboards || []).concat(shoeAdsFor(c.level))).some(bb => Math.hypot(bb.x - _v.x, bb.z - _v.z) < bb.w / 2 + 2.5 && Math.abs(bb.y - 10) < bb.h / 2 + 5);
+    const clash = (((c.level.decor || {}).billboards || []).concat(shoeAdsFor(c.level), look(c.level).screens || [])).some(bb => Math.hypot(bb.x - _v.x, bb.z - _v.z) < bb.w / 2 + 2.5 && Math.abs(bb.y - 10) < bb.h / 2 + 5);
     if (!clash && lot.h > 16) {
       const hue = pick(rnd, ['#ff5a4e', '#ffd166', '#7ee0ff', '#ff8fd8', '#9dff8a']);
       box(sb, F, bx, 10, 1.05, 0.45, 9, 1.7, '#2b1b1c');
@@ -1820,11 +1873,12 @@ window.VS_World = (() => {
   // Kiosco de diarios: chapa verde, revistas colgadas y toldo
   W.models.kiosco = function (c, k) {
     const F = frameAt(k.x, k.z, k.rot || 0), sb = c.b('solid'), w = k.w || 2.4, d = k.d || 2.2, rnd = rng(hash(`k${k.x}:${k.z}`));
-    bevelBox(sb, F, 0, 1.15, 0, w, 2.3, d, 0.07, '#2f5d3a');
-    bevelBox(sb, F, 0, 2.42, 0, w + 0.7, 0.14, d + 0.7, 0.05, '#1f3d27');
+    const kl = look(c.level).kiosco || {};
+    bevelBox(sb, F, 0, 1.15, 0, w, 2.3, d, 0.07, kl.body || '#2f5d3a');
+    bevelBox(sb, F, 0, 2.42, 0, w + 0.7, 0.14, d + 0.7, 0.05, kl.roof || '#1f3d27');
     box(sb, F, 0, 2.75, d / 2 + 0.05, w + 0.2, 0.45, 0.1, '#f1e6c8');
     fquad(c.b('signs'), F, -(w + 0.2) / 2, 2.53, (w + 0.2) / 2, 2.97, d / 2 + 0.105, '#fff', signUV(0));   // cartel fileteado
-    box(sb, F, 0, 2.2, d / 2 + 0.55, w + 0.5, 0.06, 1.0, '#c0392b', 0, 0.3);
+    box(sb, F, 0, 2.2, d / 2 + 0.55, w + 0.5, 0.06, 1.0, kl.awning || '#c0392b', 0, 0.3);
     const mags = ['#e74c3c', '#f1c40f', '#3498db', '#ecf0f1', '#9b59b6', '#1abc9c', '#e67e22', '#2c3e50'];
     for (const face of [0, Math.PI / 2, -Math.PI / 2]) {
       const Fm = new T.Matrix4().multiplyMatrices(F, new T.Matrix4().makeRotationY(face)), half = face === 0 ? d / 2 : w / 2, span = face === 0 ? w : d;
@@ -1931,7 +1985,7 @@ window.VS_World = (() => {
       const F = new T.Matrix4().multiplyMatrices(F0, new T.Matrix4().makeRotationY(k * Math.PI / 2));
       for (let i = 0; i < N; i++) {
         const ya = lerp(y0, yTop, i / N), yb = lerp(y0, yTop, (i + 1) / N), ha = half(ya), hb = half(yb);
-        const ta = 0.82 + 0.18 * Math.min(1, ya / 25), tb = 0.82 + 0.18 * Math.min(1, yb / 25), tone = i % 2 ? '#f0eadf' : '#ece5d8';
+        const ta = 0.82 + 0.18 * Math.min(1, ya / 25), tb = 0.82 + 0.18 * Math.min(1, yb / 25), tone = i % 2 ? ((look(c.level).obelisco || [])[0] || '#f0eadf') : ((look(c.level).obelisco || [])[1] || '#ece5d8');
         const ca = new T.Color(tone).multiplyScalar(ta), cb = new T.Color(tone).multiplyScalar(tb);
         b.quad(lp(F, -ha, ya, ha), lp(F, ha, ya, ha), lp(F, hb, yb, hb), lp(F, -hb, yb, hb), null, [[-ha / 3.4, ya / 4.8], [ha / 3.4, ya / 4.8], [hb / 3.4, yb / 4.8], [-hb / 3.4, yb / 4.8]], [ca, ca, cb, cb]);
       }
@@ -2153,7 +2207,7 @@ window.VS_World = (() => {
     const cars = [];
     for (const ln of lanes) {
       const len = ln.a1 - ln.a0, n = clamp(Math.floor(len / 45), 1, 8);
-      for (let i = 0; i < n; i++) cars.push({ ln, s: ln.a0 + (i + rnd()) * len / n, v: lerp(8, 15, rnd()), taxi: rnd() < 0.35 });
+      for (let i = 0; i < n; i++) cars.push({ ln, s: ln.a0 + (i + rnd()) * len / n, v: lerp(8, 15, rnd()), taxi: rnd() < ((look(lv).taxi || {}).share || 0.35) });
     }
     cars.length = Math.min(cars.length, 100);
     parked.sort(() => rnd() - 0.5); cars.push(...parked.slice(0, 80));
@@ -2172,8 +2226,8 @@ window.VS_World = (() => {
     const paints = ['#c0392b', '#ecf0f1', '#7f8c8d', '#2c3e50', '#2471a3', '#d4ac0d', '#1e8449', '#bdc3c7', '#922b21'];
     const tc = new T.Color();
     cars.forEach((cr, i) => {
-      const paint = cr.taxi ? '#161616' : pick(rnd, paints);
-      body.setColorAt(i, tc.set(paint)); cab.setColorAt(i, tc.set('#27323a')); roof.setColorAt(i, tc.set(cr.taxi ? '#f4c20d' : paint));
+      const tx = look(lv).taxi || {}, paint = cr.taxi ? (tx.body || '#161616') : pick(rnd, paints);
+      body.setColorAt(i, tc.set(paint)); cab.setColorAt(i, tc.set('#27323a')); roof.setColorAt(i, tc.set(cr.taxi ? (tx.roof || '#f4c20d') : paint));
     });
     [body, cab, roof].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(m); });
     traffic = { cars, body, cab, roof };
@@ -2238,6 +2292,7 @@ window.VS_World = (() => {
     stepCrowd(dt);
     stepCityLife(dt, s);
     stepShoes(dt);
+    stepScreens(dt);
     if (neon) neon.material.opacity = (Math.sin(time * 37) > 0.97 || (time % 7.3) < 0.08) ? 0.35 : 1;
     if (beacon) beacon.material.opacity = (time * 0.75) % 1 > 0.72 ? 1 : 0.08;
     for (const fn of updaters) fn(dt, time, s);
@@ -2341,7 +2396,8 @@ window.VS_World = (() => {
       gb.phase = LIGHT.steady;
       box(mb, F, 0, 3.92, s * 0.36, 0.3, 0.05, 0.14, '#151719');
     }
-    gb.phase = LIGHT.green; box(gb, F, 0.14, 2.3, 0, 0.04, 0.22, 0.16, '#2dff7a'); gb.phase = LIGHT.steady;   // peatonal
+    gb.phase = LIGHT.green; box(gb, F, 0.14, 2.3, 0, 0.04, 0.22, 0.16, '#2dff7a'); gb.phase = LIGHT.steady;
+    box(c.b('metal'), F, 0.12, 2.62, 0, 0.06, 0.26, 0.3, '#151719'); gb.phase = LIGHT.red; box(gb, F, 0.155, 2.62, -0.06, 0.01, 0.16, 0.07, '#ff9a2e'); box(gb, F, 0.155, 2.62, 0.06, 0.01, 0.16, 0.07, '#ff9a2e'); gb.phase = LIGHT.steady;   // cuenta regresiva   // peatonal
   };
   // Neón "VANS · OFF THE WALL" sobre el techo de la parada NO del Metrobus, de frente al spawn.
   function neonSpot(lv) {

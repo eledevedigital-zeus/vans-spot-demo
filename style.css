@@ -541,3 +541,5 @@ kbd.wide { min-width: 130px; }
 .shoe-cv { display: block; width: 100%; height: auto; }
 
 .cheer { margin: 4px 0 10px; text-align: center; font: 700 15px var(--head); letter-spacing: .02em; color: #fff; }
+.foot .foot-site { display: block; }
+.foot .foot-author { display: block; margin-top: 2px; font: 600 9.5px var(--body); letter-spacing: .04em; color: rgba(255, 255, 255, .7); }

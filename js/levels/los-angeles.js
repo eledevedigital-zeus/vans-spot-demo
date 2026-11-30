@@ -28,10 +28,10 @@ window.VS_LEVELS = window.VS_LEVELS || {};
     name: { es: 'Los Ángeles · Venice Beach', en: 'Los Angeles · Venice Beach' },
     site: 'www.vans.com',
     cheer: { es: '¡Vamos, {nombre}!', en: "Let's go, {nombre}!" },
-    // atardecer dorado sobre el Pacífico: el sol queda al oeste, bajo, sobre el mar
+    // sol fuerte de la tarde sobre el Pacífico, cielo claro (relevamiento: arena clara, mar azul-verde)
     theme: {
-      sky: ['#ffb36e', '#5f7fc4'], fog: '#f0b98a', sun: '#ffc27d', time: 'sunset', fogDensity: 0.0023,
-      sunDir: [-0.86, 0.27, 0.08], sunWarm: 0.5, hemiSky: '#a7b4e6', hemiGround: '#d89a6a', streetTree: 'ficus',
+      sky: ['#cfe6f2', '#7fb6d9'], fog: '#e8dcc4', sun: '#fff0d0', time: 'day', fogDensity: 0.0018,
+      sunDir: [-0.62, 0.6, 0.2], sunWarm: 0.12, hemiSky: '#bcd8ee', hemiGround: '#d9c3a0', streetTree: 'ficus',
       // bandera de EE.UU. dibujada en canvas (13 franjas + cantón con estrellas)
       flag: { draw: function (g, w, h) {
         var sh = h / 13; for (var i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#b22234'; g.fillRect(0, i * sh, w, sh + 0.5); }

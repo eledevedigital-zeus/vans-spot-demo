@@ -25,12 +25,13 @@ window.VS_LEVELS['cdmx'] = (function () {
     // El Ángel: plataforma de 10 x 10 con el pedestal y la columna encima
     { kind: 'box', x: 0, z: 0, w: 10, d: 10, h: 45, rot: 0, model: 'angel-base' },
     // Metrobús rojo detenido junto a la isla (carril de buses) y peseros en los laterales
-    { kind: 'box', x: 17, z: 80, w: 2.6, d: 18, h: 3.2, rot: 0, model: 'metrobus-bus' },
-    { kind: 'box', x: -17, z: -76, w: 2.6, d: 18, h: 3.2, rot: PI, model: 'metrobus-bus' },
+    { kind: 'box', x: 17, z: 80, w: 2.6, d: 12, h: 4.4, rot: 0, model: 'metrobus-bus' },
+    { kind: 'box', x: -17, z: -76, w: 2.6, d: 12, h: 4.4, rot: PI, model: 'metrobus-bus' },
     { kind: 'box', x: -33, z: -70, w: 2.2, d: 7, h: 2.8, rot: PI, model: 'pesero' },
     { kind: 'box', x: -33, z: 74, w: 2.2, d: 7, h: 2.8, rot: 0, model: 'pesero' },
     // puesto de tacos, carrito de elotes y ecobici sobre las veredas de Reforma
     { kind: 'box', x: -42.6, z: -44, w: 2.6, d: 2.0, h: 2.6, rot: PI / 2, model: 'puesto-tacos' },
+    { kind: 'box', x: 43.2, z: 52, w: 2.6, d: 2.0, h: 2.6, rot: -PI / 2, model: 'puesto-tacos' },
     { kind: 'box', x: 42.8, z: 32, w: 1.9, d: 1.5, h: 2.4, rot: -PI / 2, model: 'carrito-elote' },
     { kind: 'box', x: -43, z: 22, w: 6, d: 2.5, h: 1.1, rot: PI / 2, model: 'ecobici' },
     { kind: 'box', x: 43, z: -22, w: 6, d: 2.5, h: 1.1, rot: -PI / 2, model: 'ecobici' },
@@ -145,7 +146,7 @@ window.VS_LEVELS['cdmx'] = (function () {
     site: 'www.vans.com.mx',
     cheer: { es: '¡Vamos, {nombre}!', en: 'Go {nombre}!' },
     // tarde soleada de altura: cielo celeste profundo, sol casi blanco y poca bruma
-    theme: { sky: ['#cfe7f5', '#2d86d8'], fog: '#dbe8ee', sun: '#fff1d0', sunWarm: 0.1, fogDensity: 0.0015, hemiSky: '#a8cdf3', hemiGround: '#c8b48f', sunDir: [-0.5, 0.78, -0.4], streetTree: 'jacaranda', flag: null, time: 'afternoon' },
+    theme: { sky: ['#cfe7f5', '#8fb8d9'], fog: '#dbe8ee', sun: '#fff1d0', sunWarm: 0.1, fogDensity: 0.0015, hemiSky: '#a8cdf3', hemiGround: '#c8b48f', sunDir: [-0.5, 0.78, -0.4], streetTree: 'jacaranda', flag: null, time: 'afternoon' },
     spawn: { x: 0, z: -60, heading: 0 },
     session: { seconds: 90 },
 

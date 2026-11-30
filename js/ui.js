@@ -1527,7 +1527,7 @@
 
       ui.innerHTML = MENUS.map(function (n) {
         return '<section class="screen" data-screen="' + n + '" hidden></section>';
-      }).join('') + buildHud() + '<button type="button" id="mutetog" class="langtog mutetog" data-act="mute" aria-pressed="false" hidden></button><button type="button" id="langtog" class="langtog" data-act="toggleLang" hidden></button><div id="foot" class="foot" hidden>' + h(C.countries[0].site) + '</div>';
+      }).join('') + buildHud() + '<button type="button" id="mutetog" class="langtog mutetog" data-act="mute" aria-pressed="false" hidden></button><button type="button" id="langtog" class="langtog" data-act="toggleLang" hidden></button><div id="foot" class="foot" hidden><span class="foot-site">' + h(C.countries[0].site) + '</span><span class="foot-author">Autor: Luciano De Vita · Gerente de Negocios Digitales ARG/UY</span></div>';
       MENUS.forEach(function (n) { secs[n] = ui.querySelector('[data-screen="' + n + '"]'); });
       cacheHud();
       applyStaticText();

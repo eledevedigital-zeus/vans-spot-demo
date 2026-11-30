@@ -20,7 +20,14 @@ window.VS_LEVELS = window.VS_LEVELS || {};
     theme: {
       sky: ['#fbdcae', '#3f8fe0'], fog: '#ecdcc2', sun: '#ffe0ae', sunWarm: 0.22,
       hemiSky: '#a8c8ee', hemiGround: '#cfa77a', streetTree: 'platano', bus: 'omnibus',
-      flag: { stripes: ['#f7f7f2', '#2b5fb0', '#f7f7f2'], sun: '#f6c01e' },   // bandera de Uruguay (versión de 3 franjas)
+      // bandera de Uruguay dibujada (9 franjas y Sol de Mayo en el cantón) en mástiles de la plaza (decor.flags)
+      flag: { draw: function (g, w, h) {
+        var sh = h / 9; for (var i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#0038a8' : '#ffffff'; g.fillRect(0, i * sh, w, sh + 0.5); }
+        var cw = w * 0.36, ch = sh * 5; g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+        var cx = cw / 2, cy = ch / 2, r = ch * 0.22; g.fillStyle = '#fcd116'; g.strokeStyle = '#7b3f00'; g.lineWidth = 1.2;
+        for (var k = 0; k < 16; k++) { var a = k / 16 * Math.PI * 2, a2 = a + Math.PI / 16; g.beginPath(); g.moveTo(cx + Math.cos(a - 0.12) * r, cy + Math.sin(a - 0.12) * r); g.lineTo(cx + Math.cos(a) * r * 1.75, cy + Math.sin(a) * r * 1.75); g.lineTo(cx + Math.cos(a + 0.12) * r, cy + Math.sin(a + 0.12) * r); g.fill(); }
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+      } },
       time: 'afternoon',
     },
     spawn: { x: 4, z: -70, heading: 0 },
@@ -68,11 +75,14 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { x1: -120, z1: 6, x2: -58, z2: 120, h: 36, style: 'mvd-eclectic' },   // Sarandí norte
       { x1: -120, z1: -108, x2: -58, z2: -6, h: 36, style: 'mvd-deco' },     // Sarandí sur
       { x1: -58, z1: -108, x2: -34, z2: -93, h: 30, style: 'mvd-eclectic' }, // flanco de la Torre
-      { x1: -58, z1: -79, x2: -34, z2: -52, h: 32, style: 'mvd-eclectic' },
+      { x1: -58, z1: -79, x2: -34, z2: -52, h: 26, style: 'mvd-estevez' },
       { x1: -72, z1: -138, x2: 72, z2: -130, h: 1.2, style: 'mvd-rambla' },  // muro de la Rambla (ya es río del otro lado)
     ],
 
     colliders: [
+      // mástiles de bandera (los dibuja world.js desde decor.flags)
+      { kind: 'circle', x: 46, z: 44, r: 0.15, h: 4.3, model: 'none' }, { kind: 'circle', x: -46, z: 44, r: 0.15, h: 4.3, model: 'none' },
+      { kind: 'circle', x: 46, z: -44, r: 0.15, h: 4.3, model: 'none' }, { kind: 'circle', x: -46, z: -44, r: 0.15, h: 4.3, model: 'none' },
       // hitos dibujados por los landmarks (model 'none')
       { kind: 'box', x: 0, z: 0, w: 9.5, d: 9.5, h: 16, rot: 0, model: 'none' },            // pedestal de Artigas
       { kind: 'box', x: 71, z: 26, w: 26.6, d: 26.6, h: 100, rot: 0, model: 'none' },           // Palacio Salvo
@@ -82,13 +92,12 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { kind: 'box', x: -54, z: -8.8, w: 3.4, d: 6.2, h: 4.6, rot: 0, model: 'none' },
       { kind: 'box', x: -46, z: -86, w: 22.8, d: 15, h: 72, rot: 0, model: 'none' },          // Torre Ejecutiva
       // palmeras de la plaza (las dibuja el modelo 'palma')
-      palm(26, 26), palm(-26, 26), palm(26, -26), palm(-26, -26),
-      palm(50, 24), palm(50, -24), palm(-48, 24), palm(-48, -24),
-      palm(24, -46), palm(-38, -46), palm(22, 46), palm(-22, 46),
-      // puesto de mate y termo, ómnibus estacionados
-      { kind: 'box', x: 40, z: -13, w: 2.2, d: 1.4, h: 2.4, rot: 0, model: 'mate' },
-      { kind: 'box', x: 53, z: -40, w: 2.6, d: 12, h: 3.2, rot: 0, model: 'omnibus' },
-      { kind: 'box', x: -53, z: 34, w: 2.6, d: 12, h: 3.2, rot: PI, model: 'omnibus' },
+      // 33 palmeras (por los Treinta y Tres Orientales); fuera de la órbita de la cámara del menú
+      palm(22, 22), palm(-22, 22), palm(22, -22), palm(-22, -22), palm(50, 24), palm(50, -24), palm(-48, 24), palm(-48, -24), palm(-50, 49.5), palm(-38, 49.5), palm(-26, 49.5), palm(26, 49.5), palm(38, 49.5), palm(50, 49.5), palm(-50, -49.5), palm(-38, -49.5), palm(-26, -49.5), palm(26, -49.5), palm(38, -49.5), palm(50, -49.5), palm(55.5, 16), palm(55.5, -16), palm(55.5, 30), palm(55.5, -30), palm(-55.5, 16), palm(-55.5, -16), palm(-55.5, 30), palm(-55.5, -30), palm(14, 44), palm(-14, 44), palm(14, -44), palm(-14, -44), palm(-44, -34),
+      // ómnibus urbanos estacionados (uno en 18 de Julio)
+      { kind: 'box', x: 53, z: -46, w: 2.6, d: 12, h: 3.2, rot: 0, model: 'omnibus' },
+      { kind: 'box', x: 92, z: 6, w: 2.6, d: 12, h: 3.2, rot: PI / 2, model: 'omnibus' },
+      { kind: 'box', x: -53, z: 46, w: 2.6, d: 12, h: 3.2, rot: PI, model: 'omnibus' },
       // postes de los carteles de calle (los dibuja el landmark mvd-extras)
       pole(60, 12.3), pole(-57.4, -6.6), pole(8.4, 52.8), pole(-28, -52.8), pole(0, -111.5), pole(14.5, 20),
     ],
@@ -218,6 +227,8 @@ window.VS_LEVELS = window.VS_LEVELS || {};
     ],
 
     decor: {
+      // mástiles con la bandera de Uruguay en las esquinas de la plaza
+      flags: [{ x: 46, z: 44, rot: PI }, { x: -46, z: 44, rot: PI }, { x: 46, z: -44, rot: 0 }, { x: -46, z: -44, rot: 0 }],
       // plátanos en las veredas de 18 de Julio, Florida y la avenida sur (florecen los lapachos en la plaza)
       trees: []
         .concat(range(64, 116, 13).flatMap(function (x) { return [{ x: x, z: 12.3, kind: 'platano' }, { x: x, z: -12.3, kind: 'platano' }]; }))

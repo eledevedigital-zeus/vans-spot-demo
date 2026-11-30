@@ -203,7 +203,7 @@
     _c = c;
     var F0 = c.frameAt(lm.x, lm.z, lm.rot || 0), st = c.b('landmark'), mt = c.b('metal');
     var box = c.box, rod = c.rod, cyl = c.cyl, place = c.place, G = c.G;
-    var STONE = '#ebe2cd', STONE2 = '#d8cdb3', STONE3 = '#c7bba0', BRONZE = '#7a5c28', BRONZE2 = '#b48a38', GOLD = '#dcb034', GOLD2 = '#b98a1c', GOLD3 = '#f3d363', GREEN = '#6c7a5a';
+    var STONE = '#d8c9a7', STONE2 = '#cdbd99', STONE3 = '#c7bba0', BRONZE = '#7a5c28', BRONZE2 = '#b48a38', GOLD = '#c9a24a', GOLD2 = '#b98a1c', GOLD3 = '#f3d363', GREEN = '#6c7a5a';
     // plataforma escalonada (10 x 10) y pedestal
     box(st, F0, 0, 0.09, 0, 10, 0.18, 10, STONE3);
     box(st, F0, 0, 0.27, 0, 9.4, 0.18, 9.4, STONE2);
@@ -272,34 +272,28 @@
 
   // Metrobús rojo articulado (mira a +Z)
   W.models['metrobus-bus'] = function (c, k) {
+    // Metrobús de dos pisos (tipo Enviro500), rojo, piso bajo (mira a +Z)
     _c = c;
     var F = c.frameAt(k.x, k.z, k.rot || 0), sb = c.b('solid'), gb = c.b('glow'), mb = c.b('metal'), A = S(c).ab, box = c.box;
-    var w = k.w || 2.6, d = k.d || 18, RED = '#d71920', WH = '#f2f2ee', DK = '#1f2a31';
-    var secs = [[-d / 2, -0.9], [0.9, d / 2]];
-    secs.forEach(function (s, si) {
-      var len = s[1] - s[0], zc = (s[0] + s[1]) / 2;
-      box(sb, F, 0, 0.95, zc, w, 1.2, len, RED);
-      box(sb, F, 0, 1.6, zc, w + 0.02, 0.1, len, WH);
-      box(sb, F, 0, 2.15, zc, w - 0.04, 1.0, len - 0.2, DK);
-      box(sb, F, 0, 2.85, zc, w, 0.4, len, WH);
-      box(sb, F, 0, 3.1, zc, w - 0.3, 0.12, len - 0.5, '#d9dcdd');
-      for (var z = s[0] + 0.9; z < s[1] - 0.4; z += 1.5) box(sb, F, 0, 2.15, z, w + 0.01, 1.0, 0.1, WH);
-      [-1, 1].forEach(function (sd) {
-        for (var dd = 0; dd < 3; dd++) { var zd = s[0] + len * (0.2 + dd * 0.3); box(sb, F, sd * (w / 2 + 0.005), 1.55, zd, 0.04, 2.3, 1.25, '#26343d'); }
-        var Fs = new T.Matrix4().multiplyMatrices(F, c.frameAt(sd * (w / 2 + 0.012), zc, sd * PI / 2));
-        fq(A, Fs, -2.0, 0.55, 2.0, 1.05, 0, 'metrobus');
-      });
+    var w = k.w || 2.6, d = k.d || 12, RED = '#d71920', WH = '#f2f2ee', DK = '#1f2a31';
+    box(sb, F, 0, 0.95, 0, w, 1.2, d, RED);
+    box(sb, F, 0, 1.6, 0, w + 0.02, 0.1, d, WH);
+    box(sb, F, 0, 2.1, 0, w - 0.04, 0.9, d - 0.2, DK);          // ventanas piso bajo
+    box(sb, F, 0, 2.65, 0, w, 0.3, d, RED);
+    box(sb, F, 0, 3.3, 0, w - 0.04, 0.9, d - 0.2, DK);          // ventanas piso alto
+    box(sb, F, 0, 3.85, 0, w, 0.22, d, WH);
+    box(sb, F, 0, 4.0, 0, w - 0.4, 0.1, d - 0.6, '#d9dcdd');
+    for (var z = -d / 2 + 0.9; z < d / 2 - 0.4; z += 1.5) { box(sb, F, 0, 2.1, z, w + 0.01, 0.9, 0.1, WH); box(sb, F, 0, 3.3, z, w + 0.01, 0.9, 0.1, WH); }
+    [-1, 1].forEach(function (sd) {
+      for (var dd = 0; dd < 2; dd++) box(sb, F, sd * (w / 2 + 0.005), 1.55, -d / 2 + d * (0.3 + dd * 0.4), 0.04, 2.3, 1.25, '#26343d');
+      var Fs = new T.Matrix4().multiplyMatrices(F, c.frameAt(sd * (w / 2 + 0.012), 0, sd * PI / 2));
+      fq(A, Fs, -2.0, 0.55, 2.0, 1.05, 0, 'metrobus');
+      box(gb, F, sd * (w / 2 - 0.35), 0.85, d / 2 + 0.02, 0.32, 0.2, 0.04, '#fff3cf');
+      box(gb, F, sd * (w / 2 - 0.3), 0.95, -d / 2 - 0.02, 0.25, 0.3, 0.04, '#ff3b30');
     });
-    box(sb, F, 0, 1.9, 0, w - 0.25, 2.4, 1.8, '#1f2326');
-    for (var rb = -0.8; rb <= 0.8; rb += 0.2) box(sb, F, 0, 1.9, rb, w - 0.2, 2.45, 0.04, '#0e1012');
-    [-5.4, 0, 5.4].forEach(function (z) { wheel(mb, F, 0, z, 0.5, w - 0.1); c2rod(mb, F, [-w / 2, 0.5, z], [w / 2, 0.5, z], 0.24, '#b9bec1'); });
-    box(sb, F, 0, 2.2, d / 2 + 0.01, w - 0.2, 1.25, 0.05, DK);                                // parabrisas
-    fq(A, F, -0.9, 2.82, 0.9, 3.02, d / 2 + 0.02, 'metro');
-    [-1, 1].forEach(function (s) {
-      box(gb, F, s * (w / 2 - 0.35), 0.85, d / 2 + 0.02, 0.32, 0.2, 0.04, '#fff3cf');
-      box(gb, F, s * (w / 2 - 0.3), 0.95, -d / 2 - 0.02, 0.25, 0.3, 0.04, '#ff3b30');
-      c.rod(mb, F, [s * (w / 2), 2.4, d / 2 - 0.1], [s * (w / 2 + 0.3), 2.2, d / 2 + 0.2], 0.025, '#333');
-    });
+    [-3.6, 3.6].forEach(function (z) { wheel(mb, F, 0, z, 0.5, w - 0.1); c2rod(mb, F, [-w / 2, 0.5, z], [w / 2, 0.5, z], 0.24, '#b9bec1'); });
+    box(sb, F, 0, 2.5, d / 2 + 0.01, w - 0.2, 2.6, 0.05, DK);
+    fq(A, F, -0.9, 3.7, 0.9, 3.9, d / 2 + 0.02, 'metro');
     box(sb, F, 0, 0.55, d / 2 + 0.06, w, 0.3, 0.14, '#3b3d3f'); box(sb, F, 0, 0.55, -d / 2 - 0.06, w, 0.3, 0.14, '#3b3d3f');
   };
 

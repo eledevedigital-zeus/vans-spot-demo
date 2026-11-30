@@ -13,14 +13,14 @@
   const W = window.VS_World, T = window.THREE;
   if (!W || !T || !W.landmarks) return;
   const PI = Math.PI;
-  const FOG_DEFAULT = '#f0b98a';
+  const FOG_DEFAULT = '#e8dcc4';
 
   // ------------------------------------------------------------------ registros simples
   Object.assign(W.surfaceStyles, {
-    sand: { tex: 'grass', tile: 6, color: '#ecd9a8' },
-    concrete: { tex: 'plaza', tile: 4.2, color: '#cdc8c0' },
+    sand: { tex: 'grass', tile: 6, color: '#f2dfb8' },
+    concrete: { tex: 'plaza', tile: 4.2, color: '#a4a4a4' },
     bikepath: { tex: 'plaza', tile: 5, color: '#a9a49b' },
-    boardwalk: { tex: 'plaza', tile: 2.8, color: '#dcd5c8' },
+    boardwalk: { tex: 'plaza', tile: 2.8, color: '#c4beb2' },
   });
   W.trees.ficus = { trunk: '#7a6a58', canopy: ['#2f6b34', '#3d7d3c', '#2a5e30', '#4a8a41'], height: 3.8, spread: 3.1 };
   W.trees['palm-fan'] = { trunk: '#8a7660', canopy: ['#3f7f35', '#4d8f3a', '#356f2f'], height: 6.4, spread: 1.5 };
@@ -181,9 +181,11 @@
     const F = fr.F, L = fr.L;
     // cornisa y zócalo
     c.box(sb, F, 0, H - 0.15, 0.2, L, 0.3, 0.4, trim);
+    const mural = lot.onPlay && H >= 9.5 && rnd() < 0.3 && L > 7;
+    if (mural) { fq(A.art, F, -L / 2 + 0.4, 4.7, L / 2 - 0.4, H - 0.7, 0.06, '#ffffff', rowUV(Math.floor(rnd() * 4), 4)); c.box(sb, F, 0, H - 0.6, 0.08, L - 0.6, 0.1, 0.1, trim); }
     // ventanas de los pisos altos (balcón en algunas)
     const n = Math.max(1, Math.floor((L - 1.2) / 3.0)), step = (L - 1.2) / n;
-    for (let y = 4.9; y + 1.9 < H - 0.5; y += 3.2) {
+    for (let y = 4.9; !mural && y + 1.9 < H - 0.5; y += 3.2) {
       for (let k = 0; k < n; k++) {
         const x = -L / 2 + 0.6 + step * (k + 0.5), lit = rnd() < 0.3;
         c.box(sb, F, x, y + 0.9, 0.05, 1.3, 1.9, 0.1, trim);
@@ -289,12 +291,11 @@
     }
     c.box(mb, null, x, y0 - 0.15, zc, 0.5, 0.3, zN - zS, '#2a2f33'); c.box(mb, null, x, y0 + Bh + 0.15, zc, 0.5, 0.3, zN - zS, '#2a2f33');
     const tex = c.canvasTex(2048, 640, (g, w, h) => {
-      g.fillStyle = '#10223c'; g.fillRect(0, 0, w, h);
-      const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ff6ec7'); gr.addColorStop(0.5, '#ffd23f'); gr.addColorStop(1, '#35d0ff'); g.strokeStyle = gr; g.lineWidth = 14; g.strokeRect(18, 18, w - 36, h - 36);
+      g.fillStyle = '#0c0c0c'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 12; g.strokeRect(22, 22, w - 44, h - 44);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.font = '420px ' + c.FONT; g.shadowColor = '#ff3cac'; g.shadowBlur = 50; g.fillStyle = '#ffffff'; g.fillText('VENICE', w / 2, h * 0.46, 1760);
-      g.shadowColor = '#35d0ff'; g.shadowBlur = 24; g.lineWidth = 8; g.strokeStyle = '#7ee0ff'; g.strokeText('VENICE', w / 2, h * 0.46, 1760); g.shadowBlur = 0;
-      g.font = '86px ' + c.FONT; g.fillStyle = '#ffd23f'; g.fillText('CALIFORNIA  ·  OFF THE WALL', w / 2, h * 0.86, 1500);
+      g.font = '420px ' + c.FONT; g.shadowColor = '#ffffff'; g.shadowBlur = 18; g.fillStyle = '#ffffff'; g.fillText('VENICE', w / 2, h * 0.46, 1760); g.shadowBlur = 0;
+      g.font = '80px ' + c.FONT; g.fillStyle = '#ffffff'; g.fillText('WINDWARD AVE  ·  CALIFORNIA', w / 2, h * 0.86, 1500);
     }, { text: true, aniso: 4 });
     const mat = c.track(new T.MeshBasicMaterial({ map: tex, toneMapped: false })), geo = c.track(new T.PlaneGeometry(Bw, Bh));
     for (const s of [-1, 1]) { const m = new T.Mesh(geo, mat); m.position.set(x + s * 0.3, y0 + Bh / 2, zc); m.rotation.y = s < 0 ? -PI / 2 : PI / 2; c.add(m); }
@@ -304,7 +305,7 @@
     for (const s of [-1, 1]) for (let zz = -Bw / 2; zz <= Bw / 2; zz += 0.6, k++) for (const yy of [y0 + 0.05, y0 + Bh - 0.05]) { gb.phase = k * 0.25; c.box(gb, null, x + s * 0.34, yy, zc + zz, 0.14, 0.14, 0.14, '#ffe6a3'); }
     for (const s of [-1, 1]) for (let yy = y0 + 0.5; yy < y0 + Bh - 0.3; yy += 0.6, k++) for (const zz of [-Bw / 2 + 0.05, Bw / 2 - 0.05]) { gb.phase = k * 0.25; c.box(gb, null, x + s * 0.34, yy, zc + zz, 0.14, 0.14, 0.14, '#ffe6a3'); }
     gb.phase = c.LIGHT.steady;
-    for (const s of [-1, 1]) { c.halo(x + s * 0.5, y0 + Bh / 2, zc - 4, '#ff8fd8'); c.halo(x + s * 0.5, y0 + Bh / 2, zc + 4, '#7ee0ff'); }
+    for (const s of [-1, 1]) { c.halo(x + s * 0.5, y0 + Bh / 2, zc - 4, '#fff0cc'); c.halo(x + s * 0.5, y0 + Bh / 2, zc + 4, '#fff0cc'); }
   });
 
   // ------------------------------------------------------------------ landmark: Venice Skatepark (pintura del piso, cartel)
@@ -319,6 +320,10 @@
       P.quad([cx + Math.cos(a0) * r0, y, cz + Math.sin(a0) * r0], [cx + Math.cos(a1) * r0, y, cz + Math.sin(a1) * r0], [cx + Math.cos(a1) * r1, y, cz + Math.sin(a1) * r1], [cx + Math.cos(a0) * r1, y, cz + Math.sin(a0) * r1], color);
     }
     for (let s = 0; s < 40; s++) { const a0 = s / 40 * PI * 2, a1 = (s + 1) / 40 * PI * 2, r0 = 4.7, r1 = 5.2; P.quad([cx + Math.cos(a0) * r0, y, cz + Math.sin(a0) * r0], [cx + Math.cos(a1) * r0, y, cz + Math.sin(a1) * r0], [cx + Math.cos(a1) * r1, y, cz + Math.sin(a1) * r1], [cx + Math.cos(a0) * r1, y, cz + Math.sin(a0) * r1], '#d3202f'); }
+    for (const [bx, bz, rx, rz] of [[-64.5, -82, 2.4, 7], [-89, -80, 2.4, 6], [-80, -92.5, 5, 1.8]]) {   // cuencos (bowls) pintados: borde claro + fondo oscuro
+      for (const [k, col2] of [[1, '#d8d8d8'], [0.86, '#6a6a6a']]) for (let s2 = 0; s2 < 24; s2++) { const a0 = s2 / 24 * PI * 2, a1 = (s2 + 1) / 24 * PI * 2; P.tri([bx, y + k * 0.002, bz], [bx + Math.cos(a1) * rx * k, y + k * 0.002, bz + Math.sin(a1) * rz * k], [bx + Math.cos(a0) * rx * k, y + k * 0.002, bz + Math.sin(a0) * rz * k], col2); }
+    }
+    { const rr = c.rng(61), gcols = ['#e0452f', '#2b8c7b', '#f2c230', '#1d6fb8', '#e86fa8', '#111']; for (let k = 0; k < 26; k++) { const gx = lm.x - 14 + rr() * 28, gz = lm.z - 22 + rr() * 44, s3 = 0.5 + rr() * 1.6; P.floor(gx, gz, gx + s3, gz + s3 * (0.5 + rr()), 0.031, gcols[k % gcols.length]); } }
     // línea de la "snake run": trazo serpenteante y discontinuo
     for (let t = 0; t < 60; t += 1) {
       const u0 = t / 60, u1 = (t + 0.55) / 60, X = (u) => lm.x - 13 + u * 26, Z = (u) => lm.z + 2 + Math.sin(u * PI * 3) * 6 - 2;
@@ -338,7 +343,7 @@
     // agua: gradiente costa -> mar adentro
     const gradTex = c.canvasTex(256, 4, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, 0);
-      gr.addColorStop(0, '#6fd0c0'); gr.addColorStop(0.04, '#3fb0b4'); gr.addColorStop(0.2, '#2a86a6'); gr.addColorStop(0.6, '#1f5f8e'); gr.addColorStop(1, '#2b5a8a');
+      gr.addColorStop(0, '#7fd6c4'); gr.addColorStop(0.04, '#4cb8b8'); gr.addColorStop(0.2, '#2e7fa6'); gr.addColorStop(0.6, '#2a6f9c'); gr.addColorStop(1, '#4a86ae');
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
     }, { aniso: 1 });
     gradTex.wrapS = gradTex.wrapT = T.ClampToEdgeWrapping;
@@ -445,7 +450,7 @@
       const a = k / FR * PI * 2 + rnd() * 0.3, len = 3.1 + rnd() * 1.1, S = 6, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, up = 0.7 + rnd() * 0.5;
       const st = (t) => { const hw = 0.62 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * (1 - 0.35 * t), r = len * t, y = up * t * 2.0 - 2.1 * t * t; return { x: dx * r, y, z: dz * r, hw }; };
       for (let i = 0; i < S; i++) {
-        const A0 = st(i / S), A1 = st((i + 1) / S), c0 = new T.Color('#2d6a31').lerp(new T.Color('#86bb4d'), i / S), c1 = new T.Color('#2d6a31').lerp(new T.Color('#86bb4d'), (i + 1) / S);
+        const A0 = st(i / S), A1 = st((i + 1) / S), c0 = new T.Color('#3a6a2c').lerp(new T.Color('#7ea24f'), i / S), c1 = new T.Color('#3a6a2c').lerp(new T.Color('#7ea24f'), (i + 1) / S);
         cb.quad([A0.x - px * A0.hw, A0.y, A0.z - pz * A0.hw], [A0.x + px * A0.hw, A0.y, A0.z + pz * A0.hw], [A1.x + px * A1.hw, A1.y, A1.z + pz * A1.hw], [A1.x - px * A1.hw, A1.y, A1.z - pz * A1.hw], '#fff', null, [c0, c0, c1, c1]);
       }
     }
