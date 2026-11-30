@@ -323,10 +323,158 @@
   };
 
   /* ---------- miniaturas 3D de las zapatillas (render en vivo con VS_Riders.buildShoe) ---------- */
+  /* ---------- zapatilla moldeada en 3D con la foto del producto proyectada ---------- */
+  var MOLD = { r: null, items: [], cache: {}, raf: 0, last: 0, failed: false };
+  var SOLE_FRAC = { 'old-skool': 0.27, 'slip-on-checker': 0.3, 'sk8-hi': 0.17, 'knu-skool': 0.29 };
+  function moldMarkup(o, plat) {
+    return '<canvas class="shoe-cv" width="400" height="250" data-oid="' + h(o.id) + '" data-plat="' + (plat ? 1 : 0) + '" role="img" aria-label="' + h(o.id) + '"></canvas>';
+  }
+  function moldRenderer() {
+    if (MOLD.r) return MOLD.r;
+    var T = window.THREE;
+    var r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(1); r.setSize(400, 250, false); r.setClearColor(0x000000, 0);
+    if ('outputColorSpace' in r && T.SRGBColorSpace) r.outputColorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) r.outputEncoding = T.sRGBEncoding;
+    MOLD.r = r;
+    return r;
+  }
+  function buildMold(o, plat) {
+    var T = window.THREE, R3 = window.VS_Riders, cvp = photoCv[o.id];
+    if (!T || !R3 || !R3.buildShoe || !cvp) throw new Error('sin datos');
+    var g = R3.buildShoe(o.shoe, { detail: 'high', platform: !!plat, color: o.shoeColors.upper, accent: o.shoeColors.accent });
+    g.updateMatrixWorld(true);
+    var P = [], N = [], i, j;
+    g.traverse(function (m) {
+      if (!m.isMesh) return;
+      var geo = m.geometry.clone();
+      geo.applyMatrix4(m.matrixWorld);
+      if (geo.index) geo = geo.toNonIndexed();
+      var p = geo.attributes.position.array, n = geo.attributes.normal ? geo.attributes.normal.array : null;
+      for (i = 0; i < p.length; i++) { P.push(p[i]); N.push(n ? n[i] : 0); }
+      geo.dispose();
+    });
+    var cnt = P.length / 3, mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9, mnz = 1e9, mxz = -1e9;
+    for (i = 0; i < cnt; i++) {
+      var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; if (z < mnz) mnz = z; if (z > mxz) mxz = z;
+    }
+    var cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2, lenZ = mxz - mnz, hgt = mxy - mny;
+    var W = cvp.width, H = cvp.height, pu = 6 / W, pv = 6 / H;
+    var pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3), uv = new Float32Array(cnt * 2), side = new Float32Array(cnt), fy = new Float32Array(cnt);
+    for (i = 0; i < cnt; i++) {
+      var px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], fz = (pz - mnz) / lenZ, ffy = (py - mny) / hgt;
+      pos[i * 3] = px - cx; pos[i * 3 + 1] = py - mny; pos[i * 3 + 2] = pz - cz;
+      nor[i * 3] = N[i * 3]; nor[i * 3 + 1] = N[i * 3 + 1]; nor[i * 3 + 2] = N[i * 3 + 2];
+      uv[i * 2] = pu + fz * (1 - 2 * pu); uv[i * 2 + 1] = pv + ffy * (1 - 2 * pv);
+      side[i] = Math.abs(N[i * 3]); fy[i] = ffy;
+    }
+    var geoM = new T.BufferGeometry();
+    geoM.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geoM.setAttribute('normal', new T.BufferAttribute(nor, 3));
+    geoM.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    geoM.setAttribute('tuv', new T.BufferAttribute(uv, 2));
+    geoM.setAttribute('side', new T.BufferAttribute(side, 1));
+    geoM.setAttribute('fy', new T.BufferAttribute(fy, 1));
+    var tex = new T.CanvasTexture(cvp);
+    if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; else if (T.sRGBEncoding) tex.encoding = T.sRGBEncoding;
+    tex.anisotropy = 4;
+    var soleF = (SOLE_FRAC[o.id] || 0.27) * (plat ? 0.85 : 1);
+    var mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0 });
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.soleF = { value: soleF };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 tuv;\nattribute float side;\nattribute float fy;\nvarying vec2 vTuv;\nvarying float vSide;\nvarying float vFy;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTuv = tuv; vSide = side; vFy = fy;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vTuv;\nvarying float vSide;\nvarying float vFy;\nuniform float soleF;')
+        .replace('#include <map_fragment>', 'vec4 ph = texture2D(map, vTuv);\n' +
+          'float soleK = 1.0 - smoothstep(soleF - 0.04, soleF + 0.04, vFy);\n' +
+          'vec3 baseC = mix(vec3(0.05), vec3(0.8), soleK);\n' +
+          'float wP = smoothstep(0.22, 0.5, vSide) * ph.a;\n' +
+          'diffuseColor.rgb *= mix(baseC, ph.rgb, wP);');
+    };
+    var mesh = new T.Mesh(geoM, mat);
+    var pivot = new T.Group(); pivot.add(mesh);
+    var scene = new T.Scene();
+    scene.add(pivot);
+    // sombra de contacto
+    var sc = document.createElement('canvas'); sc.width = sc.height = 128;
+    var sg = sc.getContext('2d'), gr = sg.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 128, 128);
+    var stex = new T.CanvasTexture(sc);
+    var shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: stex, transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.002; shadow.scale.set(lenZ * 1.45, lenZ * 0.8, 1);
+    scene.add(shadow);
+    // luces: hemisférica suave + principal + contraluz
+    scene.add(new T.HemisphereLight(0xffffff, 0x8c8f99, 1.15));
+    var key = new T.DirectionalLight(0xfff3e0, 2.1); key.position.set(-0.6, 1.4, 1.2); scene.add(key);
+    var rim = new T.DirectionalLight(0xb8ccff, 1.3); rim.position.set(1.2, 0.8, -1.4); scene.add(rim);
+    var fill = new T.DirectionalLight(0xffffff, 0.6); fill.position.set(0.8, 0.3, 1.2); scene.add(fill);
+    var cam = new T.PerspectiveCamera(24, 400 / 250, 0.01, 10);
+    var d = Math.max(lenZ, hgt * 1.7) * 1.32 / 0.683;
+    cam.position.set(0, hgt * 0.5 + d * 0.2, d);
+    cam.lookAt(0, hgt * 0.42, 0);
+    return { scene: scene, cam: cam, pivot: pivot, geo: geoM, mat: mat, tex: tex, stex: stex, shadow: shadow, ang: Math.PI / 2 - 0.55 };
+  }
+  function moldDispose(m) {
+    safe(function () { m.geo.dispose(); m.mat.dispose(); m.tex.dispose(); m.stex.dispose(); m.shadow.geometry.dispose(); m.shadow.material.dispose(); });
+  }
+  function moldFallback() {
+    MOLD.failed = true;
+    ui.querySelectorAll('canvas.shoe-cv').forEach(function (cv) {
+      var w = cv.parentNode, id = cv.getAttribute('data-oid');
+      if (photos[id]) w.innerHTML = spinHtml(photos[id]);
+    });
+    moldStop(true);
+  }
+  function moldStop(full) {
+    if (MOLD.raf) { cancelAnimationFrame(MOLD.raf); MOLD.raf = 0; }
+    if (!full) return;
+    Object.keys(MOLD.cache).forEach(function (k) { moldDispose(MOLD.cache[k]); });
+    MOLD.cache = {}; MOLD.items = [];
+    if (MOLD.r) { safe(function () { MOLD.r.dispose(); if (MOLD.r.forceContextLoss) MOLD.r.forceContextLoss(); }); MOLD.r = null; }
+  }
+  function moldLoop(ts) {
+    if (cur !== 'rider' || !MOLD.items.length) { MOLD.raf = 0; return; }
+    MOLD.raf = requestAnimationFrame(moldLoop);
+    if (ts - MOLD.last < 33) return;
+    var dt = MOLD.last ? Math.min(0.06, (ts - MOLD.last) / 1000) : 0.033;
+    MOLD.last = ts;
+    var reduce = safe(function () { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; });
+    try {
+      MOLD.items.forEach(function (it) {
+        if (!it.cv.isConnected) return;
+        var sel = it.cv.closest('.card') && it.cv.closest('.card').classList.contains('sel');
+        if (!reduce) it.m.ang += dt * (Math.PI * 2 / (sel ? 5.5 : 9));
+        it.m.pivot.rotation.y = it.m.ang;
+        MOLD.r.render(it.m.scene, it.m.cam);
+        it.ctx.clearRect(0, 0, 400, 250);
+        it.ctx.drawImage(MOLD.r.domElement, 0, 0);
+      });
+    } catch (e) { moldFallback(); }
+  }
+  function moldAttach() {
+    if (MOLD.failed || !ui) return;
+    var cvs = ui.querySelectorAll('canvas.shoe-cv');
+    if (!cvs.length) return;
+    try {
+      moldRenderer();
+      MOLD.items = [];
+      cvs.forEach(function (cv) {
+        var id = cv.getAttribute('data-oid'), plat = cv.getAttribute('data-plat') === '1', o = C.findOutfit(id);
+        var k = id + (plat ? ':p' : '');
+        if (!MOLD.cache[k]) MOLD.cache[k] = buildMold(o, plat);
+        MOLD.items.push({ cv: cv, ctx: cv.getContext('2d'), m: MOLD.cache[k] });
+      });
+      if (!MOLD.raf) { MOLD.last = 0; MOLD.raf = requestAnimationFrame(moldLoop); }
+    } catch (e) { moldFallback(); }
+  }
+
   var thumbs = {}, thumbPending = [], thumbTimer = null, thumbsFailed = false;
   function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
   /* ---------- fotos reales del producto (se les quita el fondo beige en el navegador) ---------- */
-  var photos = {}, photoFail = {}, photoBusy = {};
+  var photos = {}, photoCv = {}, photoFail = {}, photoBusy = {};
   // plato giratorio CSS 3D: cara frontal = foto, cara trasera = la misma foto espejada
   function spinHtml(url) {
     return '<span class="spin"><img class="face front" alt="" src="' + url + '"><img class="face back" alt="" src="' + url + '"></span>';
@@ -385,7 +533,7 @@
           var octx = out.getContext('2d');
           if (flip) { octx.translate(out.width, 0); octx.scale(-1, 1); }
           octx.drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-          resolve(out.toDataURL('image/png'));
+          resolve({ url: out.toDataURL('image/png'), cv: out });
         } catch (e) { reject(e); }
       };
       im.src = src;
@@ -394,9 +542,14 @@
   function queuePhoto(o) {
     if (photoBusy[o.id] || photos[o.id] || photoFail[o.id] || !o.photo) return;
     photoBusy[o.id] = true;
-    processPhoto(o.photo, o.photoFlip).then(function (url) {
-      photos[o.id] = url; photoBusy[o.id] = false;
-      ui.querySelectorAll('[data-shoeid="' + o.id + '"]').forEach(function (el) { el.innerHTML = el.classList.contains('mini') ? '<img class="shoe3d photo" alt="" src="' + url + '">' : spinHtml(url); });
+    processPhoto(o.photo, o.photoFlip).then(function (res) {
+      var url = res.url;
+      photos[o.id] = url; photoCv[o.id] = res.cv; photoBusy[o.id] = false;
+      ui.querySelectorAll('[data-shoeid="' + o.id + '"]').forEach(function (el) {
+        if (el.classList.contains('mini')) el.innerHTML = '<img class="shoe3d photo" alt="" src="' + url + '">';
+        else el.innerHTML = MOLD.failed ? spinHtml(url) : moldMarkup(o, el.getAttribute('data-plat') === '1');
+      });
+      if (cur === 'rider') moldAttach();
     }, function () {
       photoFail[o.id] = true; photoBusy[o.id] = false;
       if (cur === 'rider') render('rider');
@@ -411,8 +564,8 @@
   function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
   function shoeBlock(o, plat) {
     var k = thumbKey(o, plat);
-    if (photos[o.id]) return '<span class="shoewrap" data-shoeid="' + h(o.id) + '">' + spinHtml(photos[o.id]) + '</span>';
-    if (o.photo && !photoFail[o.id]) { queuePhoto(o); return '<span class="shoewrap" data-shoeid="' + h(o.id) + '">' + shoeSvg(o, plat) + '</span>'; }
+    if (photos[o.id]) return '<span class="shoewrap" data-plat="' + (plat ? 1 : 0) + '" data-shoeid="' + h(o.id) + '">' + (MOLD.failed ? spinHtml(photos[o.id]) : moldMarkup(o, plat)) + '</span>';
+    if (o.photo && !photoFail[o.id]) { queuePhoto(o); return '<span class="shoewrap" data-plat="' + (plat ? 1 : 0) + '" data-shoeid="' + h(o.id) + '">' + shoeSvg(o, plat) + '</span>'; }
     if (thumbs[k]) return '<span class="shoewrap" data-shoek="' + h(k) + '"><img class="shoe3d" alt="" src="' + thumbs[k] + '"></span>';
     if (!thumbsFailed) {
       if (!thumbPending.some(function (p) { return p.k === k; })) thumbPending.push({ k: k, o: o, plat: plat });
@@ -780,7 +933,7 @@
     if (!R[name] || !secs[name]) return;
     secs[name].innerHTML = R[name]();
     secs[name].scrollTop = 0;
-    if (name === 'rider') ttAttach();
+    if (name === 'rider') { ttAttach(); moldAttach(); }
     if (name === 'brief') armStart();
     if (keepFocusSel) {
       var el = $(keepFocusSel, secs[name]);
@@ -1330,7 +1483,7 @@
       if (!initialized) return;
       var prev = cur;
       cur = name;
-      if (name !== 'rider') ttStop(true);
+      if (name !== 'rider') { ttStop(true); moldStop(true); }
       var menu = MENUS.indexOf(name) >= 0;
       MENUS.forEach(function (n) { secs[n].hidden = n !== name; });
       if (menu) render(name);

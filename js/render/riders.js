@@ -281,7 +281,7 @@
   /* ───────────────────────── material único ───────────────────────── */
   // aPbr = (rugosidad, metal) por vértice. El atlas se compone por alfa sobre el color del vértice
   // (alfa 0 = color liso; alfa 1 = textura), así un mismo material sirve para tela, piel, goma, metal y logos.
-  var FAB = [0.92, 0], SKIN = [0.5, -1], RUB = [0.74, 0], HAIR = [0.46, 0], GLOSS = [0.26, 0.06], METAL = [0.3, 0.42], PAINT = [0.3, 0.2], SUEDE = [0.98, 0], EYE = [0.08, 0];
+  var FAB = [0.92, 0], SKIN = [0.6, -1], RUB = [0.74, 0], HAIR = [0.46, 0], GLOSS = [0.26, 0.06], METAL = [0.3, 0.42], PAINT = [0.3, 0.2], SUEDE = [0.98, 0], EYE = [0.08, 0];
   var MAT = null, RIM = { value: new T.Color('#ffe2b8') }, RIMK = { value: 0.55 };
   function material() {
     if (MAT) return MAT;
@@ -645,7 +645,7 @@
 
   // pelo: cáscara sobre el cráneo con línea de nacimiento suave + volumen según estilo
   function hairShell(ch, fem, hat) {
-    var hs = ch.hairStyle, g = sph(1, 60, 44), M = [];
+    var hs = ch.hairStyle, g = sph(1, 100, 72), M = [];
     var thick = { buzz: 0.006, short: 0.02, curly: 0.036, afro: 0.07, long: 0.022, bob: 0.024, ponytail: 0.016, braids: 0.015, bun: 0.016 }[hs] || 0.018;
     var covered = hat && hat !== 'none';
     if (covered) thick = Math.min(thick, hs === 'afro' || hs === 'curly' ? 0.03 : 0.013);
@@ -657,7 +657,7 @@
       // umbral de la línea de nacimiento: nuca → patillas → frente
       var yT = nz < 0 ? lerp(lowBack, lowSide, sstep(-0.75, 0.05, nz)) : lerp(lowSide, frontY, sstep(0.0, 0.5, nz));
       if (nz > 0.25) yT += 0.10 * gauss((ax - 0.62) * (ax - 0.62) / 0.03) - 0.05 * gauss(ax * ax / 0.05);   // entradas y pico
-      var m = sstep(yT - 0.035, yT + 0.045, ny);
+      var m = sstep(yT - 0.03, yT + 0.04, ny);
       var t = thick;
       if (!covered) {
         if (hs === 'short') t += 0.024 * gauss(((nz - 0.45) * (nz - 0.45) + (ny - 0.8) * (ny - 0.8) + (nx - 0.15) * (nx - 0.15)) / 0.12) + 0.0045 * Math.sin(nx * 34 + 2.5 * Math.sin(nz * 4)) * sstep(0.0, 0.5, ny);
@@ -744,7 +744,7 @@
       b.add(ell(eyeR * 0.56, eyeR * 0.56, eyeR * 0.12, 16, 4), { c: shade(eyeC, 0.5), pbr: EYE, p: [ix, iy, fz - eyeR * 0.085] });                    // aro del iris
       b.add(ell(eyeR * 0.49, eyeR * 0.49, eyeR * 0.12, 16, 4), { c: function (v, c) { c.copy(eyeC).multiplyScalar(0.8 + 0.55 * sstep(iy + eyeR * 0.3, iy - eyeR * 0.45, v.y)); }, pbr: EYE, p: [ix, iy, fz - eyeR * 0.066] });
       b.add(ell(eyeR * 0.23, eyeR * 0.23, eyeR * 0.09, 10, 4), { c: '#090706', pbr: EYE, p: [ix, iy, fz - eyeR * 0.012] });
-      b.add(sph(eyeR * 0.1, 6, 4), { c: '#ffffff', pbr: [1, 0], p: [ix + 0.0034, iy + 0.0038, fz + eyeR * 0.04] });
+      b.add(sph(eyeR * 0.125, 8, 6), { c: '#ffffff', pbr: [1, 0], p: [ix + 0.0034, iy + 0.0038, fz + eyeR * 0.04] });
       b.add(sph(eyeR * 0.05, 5, 3), { c: '#ffffff', pbr: [1, 0], p: [ix - 0.0036, iy - 0.003, fz + eyeR * 0.03] });
     }
     // nariz: puente, punta, aletas y fosas
@@ -1213,7 +1213,7 @@
   function dims(ch, isB) {
     var f = ch.gender === 'female', k = ch.build || 1;
     return f ? { leg: 0.41, armU: 0.256, armF: 0.238, hipX: 0.1, hipY: -0.05, shX: 0.156, shY: 0.33, neckY: 0.428, neck: 0.041, hand: 0.98, fem: true }
-      : { leg: 0.445, armU: 0.29, armF: 0.268, hipX: 0.093, hipY: -0.05, shX: 0.2 * k, shY: 0.368, neckY: 0.47, neck: 0.059 * k, hand: 1.14, fem: false };
+      : { leg: 0.445, armU: 0.29, armF: 0.268, hipX: 0.093, hipY: -0.05, shX: 0.206 * k, shY: 0.368, neckY: 0.47, neck: 0.059 * k, hand: 1.14, fem: false };
   }
   // miembro a lo largo de +Y (0 = articulación de arriba, len = la de abajo). pts: [[t, r], ...]
   function limb(len, pts, radial, fn, capEnd, cap0) {
@@ -1349,7 +1349,7 @@
     for (i = 0; i < hd.sway.length; i++) H.sway.push(hd.sway[i]);
 
     // ── piernas ──
-    var L = D.leg, rH = wide ? 0.104 : (baggy ? 0.094 : (shorts ? 0.09 : (jogger ? 0.088 : 0.08))), rK = wide ? 0.098 : (baggy ? 0.078 : (shorts ? 0.1 : (jogger ? 0.07 : 0.062))), rA = jeans ? 0.1 : (wide ? 0.094 : (baggy ? 0.072 : (jogger ? 0.056 : 0.05)));
+    var L = D.leg, rH = wide ? 0.106 : (baggy ? 0.096 : (shorts ? 0.09 : (jogger ? 0.088 : 0.08))), rK = wide ? 0.1 : (baggy ? 0.083 : (shorts ? 0.1 : (jogger ? 0.07 : 0.062))), rA = jeans ? 0.1 : (wide ? 0.101 : (baggy ? 0.077 : (jogger ? 0.056 : 0.05)));
     if (ch.legW) { rK *= ch.legW; rA *= ch.legW; rH *= 0.5 + 0.5 * ch.legW; }
     var seamC = jeans ? mixc(pants, '#d9b46a', 0.55) : pantsD;
     if (fem) { rH *= 0.97; if (!wide) rK *= 0.96; }
@@ -1822,7 +1822,7 @@
       d.bail = st.bail || 0;
       d.speed = st.speed || 0; d.speedAbs = Math.abs(d.speed); d.speedN = clamp(d.speedAbs / 12, 0, 1);
       var tr = st.trick;
-      d.kind = tr ? (tr.kind || '') : ''; d.name = tr && tr.name ? String(tr.name) : ''; d.t = tr ? clamp(tr.t || 0, 0, 1) : 0;
+      d.kind = tr ? (tr.kind || '') : ''; d.gtype = tr && tr.grindType ? String(tr.grindType) : ''; d.name = tr && tr.name ? String(tr.name) : ''; d.t = tr ? clamp(tr.t || 0, 0, 1) : 0;
       d.manual = !!st.manual && !!st.grounded && !st.grinding;
       d.lean = clamp(st.lean || 0, -1, 1); d.vy = st.vy || 0;
       d.crouch = clamp(st.crouch || st.jumpCharge || 0, 0, 1);
@@ -1908,7 +1908,8 @@
       var spinning = d.air && Math.abs(d.omega) > 2.2;
       var pushing = false;
       if (d.grind) {
-        var slide = /board|lip|slide|nose|tail/i.test(d.name) && !/50/.test(d.name);
+        var slide = d.gtype ? d.gtype === 'boardslide' : (/board|lip|slide|nose|tail/i.test(d.name) && !/50/.test(d.name));
+        var five0 = d.gtype === '50';
         var amp = 1 + 1.8 * d.lock, w = wob(tm * 1.7, S.seedA) * amp, w2 = wob(tm * 1.3, S.seedB) * amp;
         t.by = slide ? 0.014 : 0.072;
         bt.yaw = slide ? d.dir * PI / 2 : 0; bt.follow = slide ? 1 : 0;
@@ -1919,7 +1920,13 @@
         t.twist = slide ? 0.1 + 0.1 * w2 : 0.5 + 0.1 * w2;
         t.headP = 0.2; t.curlL = t.curlR = 0.08;
         t.drop += 0.15 * d.lock; t.pitch += 0.12 * d.lock; t.lx += 0.08 * d.lock; t.rx += 0.08 * d.lock;
-        if (slide) { t.hz = 0; t.hipYaw = 0; }
+        if (slide) { t.hz = 0; t.hipYaw = 0; t.lx = 0.46; t.rx = 0.46; t.pitch = 0.14; t.drop += 0.03; }
+        if (five0) {      // 5-0: solo el truck de atrás en el caño, nose arriba, peso atrás
+          var np5 = 0.3 + 0.05 * w2;
+          t.bpitch = -np5; t.by = 0.072 + 0.19 * Math.sin(np5); t.bz = 0.19 * (1 - Math.cos(np5));
+          t.hz = -0.12 + 0.03 * w2; t.drop = 0.26; t.pitch = 0.08 - 0.08 * w2; t.twist = 0.5;
+          t.lx = 0.42; t.ly = 0.02 + 0.2 * w; t.lz = 0.22; t.rx = 0.44; t.ry = -0.08 - 0.2 * w; t.rz = -0.08;
+        }
       } else if (d.air) {
         // postura de aire según la fase: recogido arriba, piernas buscan el piso al caer
         var land = sstep(0.3, 0.07, d.tLand) * (d.vy < 0 ? 1 : 0), rise = clamp(d.vy / 7, 0, 1);
@@ -2068,6 +2075,14 @@
         t.bx = -0.16; t.by = -0.215; bt.roll = 0.12 + 0.03 * w; bt.yaw = 0.16 * d.dir;
         t.hy = 0.78; t.hx = -0.1 - 0.02 * w; t.pitch = 0.62; t.hz = -0.24; t.roll = -0.08 * w; t.steer = 0.12 * w;
         t.headP = 0.15; t.hy -= 0.1 * d.lock; t.pitch += 0.1 * d.lock;
+        if (d.gtype === 'feeble') {          // peg de atrás en el caño, la rueda de adelante cruza y baja del otro lado
+          bt.yaw = 0.34 * d.dir; t.bpitch = -0.2 + 0.03 * w; t.by = -0.215 - 0.01; t.bz = -0.03; bt.roll = 0.08 + 0.03 * w;
+          t.hy = 0.8; t.hz = -0.3; t.pitch = 0.56; t.steer = -0.25 * d.dir + 0.1 * w; t.twist = -0.12 * d.dir;
+        } else if (d.gtype === 'icepick') {  // solo el peg de atrás: rueda delantera bien arriba, cuerpo colgado atrás
+          var ip = 0.62 + 0.05 * w;
+          t.bpitch = ip; t.by = -0.215 + 0.254 * (1 - Math.cos(ip)); t.bz = 0.254 * Math.sin(ip); bt.yaw = 0.1 * d.dir; bt.roll = 0.1 + 0.03 * w;
+          t.hy = 0.86 - 0.03 * w; t.hz = -0.66 + 0.04 * w; t.pitch = -0.05 - 0.06 * w; t.headP = 0.25; t.steer = 0.1 * w;
+        }
       } else if (d.air) {
         var land = sstep(0.3, 0.07, d.tLand) * (d.vy < 0 ? 1 : 0);
         t.hy = lerp(0.9, 0.99, land); t.hz = -0.26; t.pitch = 0.52;
