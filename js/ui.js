@@ -468,7 +468,7 @@
   function buildMold(o, plat, tiles) {
     var T = window.THREE, R3 = window.VS_Riders, cvp = photoCv[o.id];
     if (!T || !R3 || !R3.buildShoe || !cvp) throw new Error('sin datos');
-    var g = R3.buildShoe(o.shoe, { detail: 'high', platform: !!plat, color: o.shoeColors.upper, accent: o.shoeColors.accent });
+    var g = R3.buildShoe(o.shoe, { detail: window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'mid' : 'high', platform: !!plat, color: o.shoeColors.upper, accent: o.shoeColors.accent });
     g.updateMatrixWorld(true);
     var P = [], N = [], i;
     g.traverse(function (m) {
@@ -553,7 +553,9 @@
           'diffuseColor.rgb *= col;');
     };
     var mesh = new T.Mesh(geoM, mat);
-    var pivot = new T.Group(); pivot.add(mesh);
+    var pivot = new T.Group();
+    // con los modelos aprobados (js/render/shoe-*.js) se ve el modelo mismo, sin proyectarle la foto
+    if (window.VS_Shoe) { g.position.x -= cx; g.position.y -= mny; g.position.z -= cz; pivot.add(g); } else pivot.add(mesh);
     var scene = new T.Scene();
     scene.add(pivot);
     // sombra de contacto

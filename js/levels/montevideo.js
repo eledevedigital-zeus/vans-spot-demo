@@ -215,7 +215,7 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { x: 4, y: 1.0, z: -56, letter: 'V' },     // justo antes del kicker K-sur
       { x: 80, y: 1.9, z: 11, letter: 'A' },     // sobre la baranda de 18 de Julio (se junta haciendo grind)
       { x: 5, y: 1.9, z: 78, letter: 'N' },      // sobre la baranda de Florida
-      { x: -98, y: 4.6, z: 0, letter: 'S' },     // alto, pasando el bank de Sarandí (se salta hacia el centro)
+      { x: -90, y: 2.2, z: 0, letter: 'S' },      // en la peatonal, antes del bank
     ],
 
     landmarks: [

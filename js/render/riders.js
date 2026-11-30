@@ -669,7 +669,7 @@
 
   // pelo: cáscara sobre el cráneo con línea de nacimiento suave + volumen según estilo
   function hairShell(ch, fem, hat) {
-    var hs = ch.hairStyle, g = sph(1, 100, 72), M = [];
+    var hs = ch.hairStyle, g = hat && hat !== 'none' ? sph(1, 72, 52) : sph(1, 92, 66), M = [];
     var thick = { buzz: 0.006, short: 0.02, curly: 0.036, afro: 0.07, long: 0.022, bob: 0.024, ponytail: 0.016, braids: 0.015, bun: 0.016 }[hs] || 0.018;
     var covered = hat && hat !== 'none';
     if (covered) thick = Math.min(thick, hs === 'afro' || hs === 'curly' ? 0.03 : 0.013);
@@ -748,7 +748,7 @@
       }
     });
     // cuello: se ensancha hacia los hombros y se oscurece bajo la mandíbula
-    b.add(lathe([[-0.085, dim.neck * 1.3], [-0.04, dim.neck * 1.08], [0.01, dim.neck], [0.06, dim.neck * 1.02], [0.1, dim.neck * 0.92]], 18, 8), { c: function (v, c) { c.copy(skin).lerp(aoC, 0.4 * sstep(0.02, 0.09, v.y) * sstep(-0.03, 0.04, v.z)); }, pbr: SKIN, p: [0, 0, -0.006], s: [1, 1, 0.94] });
+    b.add(lathe([[-0.035, dim.neck * 0.96], [-0.015, dim.neck * 0.99], [0.01, dim.neck], [0.06, dim.neck * 1.02], [0.1, dim.neck * 0.92]], 18, 8), { c: function (v, c) { c.copy(skin).lerp(aoC, 0.4 * sstep(0.02, 0.09, v.y) * sstep(-0.03, 0.04, v.z)); }, pbr: SKIN, p: [0, 0, -0.006], s: [1, 1, 0.94] });
     // orejas con hélix y concha
     for (i = 0; i < 2; i++) {
       sx = i ? -1 : 1;
@@ -1025,8 +1025,8 @@
     var t2 = curl ? V(tx * 0.012, 0.066, 0.046) : V(tx * 0.068, 0.076, 0.022);
     var t3 = curl ? V(-tx * 0.008, 0.07, 0.05) : V(tx * 0.074, 0.098, 0.025);
     b.add(chainGeo([t0, t1, t2, t3], [0.0155, 0.0135, 0.012, 0.0105], V(0, -0.6, 0.8), 7), o);
-    b.add(ell(0.02, 0.026, 0.014, 10, 8), { c: color, pbr: SKIN, p: [tx * 0.026, 0.036, 0.006], r: [0, 0, tx * -0.5] });   // base del pulgar
-    b.add(ell(0.03, 0.018, 0.023, 12, 8), { c: color, pbr: SKIN, p: [0, 0.004, 0] });                                    // muñeca
+    b.add(ell(0.02, 0.026, 0.014, 8, 6), { c: color, pbr: SKIN, p: [tx * 0.026, 0.036, 0.006], r: [0, 0, tx * -0.5] });   // base del pulgar
+    b.add(ell(0.03, 0.018, 0.023, 10, 6), { c: color, pbr: SKIN, p: [0, 0.004, 0] });                                    // muñeca
     return b;
   }
   function buildHand(side, color, scale) {
@@ -1097,8 +1097,57 @@
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I);
     return outward(g, 0, (rings[0].y + rings[rings.length - 1].y) / 2, 0.04);
   }
+  // Old Skool negra/blanca aprobada (js/render/shoe-oldskool.js). En el personaje y en las vidrieras va horneada en una sola malla
+  // con el material común (color por vértice): una llamada por pie y geometría compartida que no se libera nunca.
+  var OSK = {}, OSK_C = { canvas: '#252526', suede: '#1a1a1b', collar: '#222223', lining: '#121213', cream: '#3a3833', stripe: '#ecece9', tongue: '#222223', insole: '#c9bf9c', foxing: '#efeff0', bumper: '#e6e8ea', band: '#2a2a2b', gum: '#b07d4b', tab: '#ffffff', lace: '#f0f0ee', hole: '#050505', stitch: '#8f8d86', perf: '#c9c9c4' };
+  function newOldSkool(model, platform, o) {
+    var S0 = global.VS_Shoe; if (model !== 'old-skool' || !S0 || typeof S0.parts !== 'function') return null;
+    if (lum(o.color || '#151515') > 0.03 || lum(o.accent || '#f4f1ea') < 0.6) return null;
+    var foot = o.foot === 'L' ? 'L' : 'R', grp = new T.Group(), sp = SHOE_SPEC['old-skool'], g;
+    grp.name = 'shoe-old-skool';
+    try {
+      if (o.detail === 'high') {
+        g = S0.oldSkool({ detail: 'high', foot: foot });
+        g.traverse(function (m) { m.userData.shared = true; if (platform && m.isMesh) m.geometry = platformGeo('os' + foot + m.name, m.geometry); });
+      }
+      else {
+        if (!OSK[foot + (platform ? 'P' : '')]) {
+          var b = new Builder();
+          S0.parts('mid', foot).parts.forEach(function (m) {
+            var n = m.name, c = OSK_C[n] || '#222223', ge = (platform ? platformGeo('osm' + foot + n, m.geo) : m.geo).clone(), opt = { c: c, pbr: n === 'suede' || n === 'canvas' || n === 'tongue' || n === 'collar' ? SUEDE : (n === 'stripe' ? [0.5, 0] : (n === 'lace' ? FAB : RUB)) };
+            if (n === 'gum') { opt.uv = R_WAFFLE; opt.uvFn = function (v) { return [clamp(v.x / 0.12 + 0.5, 0.02, 0.98), clamp((v.z + 0.15) / 0.3, 0.02, 0.98)]; }; }
+            if (n === 'tab') opt.uv = R_HEEL;
+            if (n === 'suede' || n === 'canvas') { opt.uv = R_FABRIC; opt.uvFn = function (v) { return [clamp((v.z + 0.15) / 0.36, 0.02, 0.84), clamp(v.y / 0.14, 0.2, 0.98)]; }; }
+            b.add(ge, opt);
+          });
+          OSK[foot + (platform ? 'P' : '')] = b.build();
+        }
+        g = new T.Mesh(OSK[foot + (platform ? 'P' : '')], material()); g.castShadow = true; g.name = 'shoeMesh'; g.userData.shared = true;
+      }
+    } catch (e) { return null; }
+    g.position.set(0, SOLE_Y - sp.ts - (platform ? 0.03 : 0), 0.04); grp.add(g);
+    return grp;
+  }
+  // plataforma: todo lo que está por encima de la suela sube 3 cm y la pared se estira
+  var PLG = {};
+  function platformGeo(k, g) {
+    if (!PLG[k]) { var n = g.clone(), p = n.attributes.position, i; for (i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.03 * sstep(0.02, 0.031, p.getY(i))); p.needsUpdate = true; n.computeBoundingSphere(); PLG[k] = n; }
+    return PLG[k];
+  }
+  // Sk8-Hi, Slip-On y Knu Skool aprobadas (js/render/shoe-*.js): geometría y materiales compartidos, no se liberan.
+  var TOUCH = typeof global.matchMedia === 'function' && global.matchMedia('(pointer: coarse)').matches;
+  var NEWSH = { 'sk8-hi': 'sk8Hi', 'slip-on': 'slipOn', 'knu': 'knuSkool' };
+  function newShoe(model, platform, o) {
+    var S0 = global.VS_Shoe, fn = NEWSH[model]; if (!S0 || !fn || o.legacy || typeof S0[fn] !== 'function' || lum(o.color || '#151515') > 0.03) return null;
+    try {
+      var g = S0[fn]({ detail: o.detail === 'high' ? 'high' : TOUCH ? 'low' : 'mid', foot: o.foot === 'L' ? 'L' : 'R', platform: !!platform, accent: model === 'sk8-hi' ? o.accent : undefined }), grp = new T.Group(), sp = SHOE_SPEC[model];
+      g.traverse(function (m) { m.userData.shared = true; });
+      g.position.set(0, SOLE_Y - sp.ts - (platform ? 0.03 : 0), 0.04); grp.name = 'shoe-' + model; grp.add(g); return grp;
+    } catch (e) { return null; }
+  }
   function buildShoeRaw(model, platform, opts) {
     opts = opts || {};
+    var os0 = newOldSkool(model, platform, opts) || newShoe(model, platform, opts); if (os0) return os0;
     var HI = opts.detail === 'high';
     var sp = SHOE_SPEC[model] || SHOE_SPEC['old-skool'];
     _WS = (sp.ball || 0.0585) / 0.0565;
@@ -1255,8 +1304,8 @@
   /* ───────────────────────── cuerpo articulado ───────────────────────── */
   function dims(ch, isB) {
     var f = ch.gender === 'female', k = ch.build || 1;
-    return f ? { leg: 0.41, armU: 0.256, armF: 0.238, hipX: 0.1, hipY: -0.05, shX: 0.156, shY: 0.33, neckY: 0.428, neck: 0.041, hand: 0.98, fem: true }
-      : { leg: 0.445, armU: 0.29, armF: 0.268, hipX: 0.093, hipY: -0.05, shX: 0.206 * k, shY: 0.368, neckY: 0.47, neck: 0.059 * k, hand: 1.14, fem: false };
+    return f ? { leg: 0.41, armU: 0.256, armF: 0.238, hipX: 0.1, hipY: -0.05, shX: 0.146, shY: 0.336, neckY: 0.428, neck: 0.041, hand: 0.98, fem: true }
+      : { leg: 0.445, armU: 0.29, armF: 0.268, hipX: 0.093, hipY: -0.05, shX: 0.178 * (0.5 + 0.5 * k), shY: 0.378, neckY: 0.47, neck: 0.059 * k, hand: 1.14, fem: false };
   }
   // miembro a lo largo de +Y (0 = articulación de arriba, len = la de abajo). pts: [[t, r], ...]
   function limb(len, pts, radial, fn, capEnd, cap0) {
@@ -1291,23 +1340,257 @@
     for (j = 0; j < 2; j++) hy = hy.map(function (y, i) { return (hy[(i + N - 1) % N] + 2 * y + hy[(i + 1) % N]) / 4; });
     return { N: N, cz: cz, ez: ez, he: hy, at: function (a) { var u = (((a % TAU) + TAU) % TAU) / TAU * this.N, i = Math.floor(u) % this.N, f = u - Math.floor(u); return this.he[i] * (1 - f) + this.he[(i + 1) % this.N] * f; } };
   }
-  // pliegues que se profundizan al doblar (rodilla / codo): solo se tocan los vértices cercanos a la articulación
-  function kneeSet(mesh, len, side, w0) {
-    var g = mesh.geometry, p = g.attributes.position, c = g.attributes.color, idx = [], rs = [], k;
-    for (k = 0; k < p.count; k++) { var y = p.getY(k), d = side > 0 ? y : len - y; if (d < w0 && d > -0.06) { idx.push(k); rs.push(p.getX(k), y, p.getZ(k), c.getX(k), c.getY(k), c.getZ(k), d); } }
-    return { m: mesh, idx: idx, rs: rs, last: -9 };
+  /* ───────────────────────── prendas con piel (skinning por GPU) ─────────────────────────
+     La remera (torso + mangas) y el pantalón (cadera + muslos) son mallas únicas con vértices compartidos en la sisa y en la ingle.
+     Cada vértice lleva un nivel de rotación de su articulación: los giros se interpolan como cuaterniones (no pierden volumen). */
+  function curveY(tab) {          // interpolación cúbica monótona de [[y, valor], ...]
+    var n = tab.length, d = [], m = [], i;
+    for (i = 0; i < n - 1; i++) d.push((tab[i + 1][1] - tab[i][1]) / (tab[i + 1][0] - tab[i][0]));
+    for (i = 0; i < n; i++) m.push(i === 0 ? d[0] : (i === n - 1 ? d[n - 2] : (d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]))));
+    return function (y) {
+      if (y <= tab[0][0]) return tab[0][1]; if (y >= tab[n - 1][0]) return tab[n - 1][1];
+      var j = 0; while (y > tab[j + 1][0]) j++;
+      var h = tab[j + 1][0] - tab[j][0], t = (y - tab[j][0]) / h, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * tab[j][1] + (t3 - 2 * t2 + t) * h * m[j] + (3 * t2 - 2 * t3) * tab[j + 1][1] + (t3 - t2) * h * m[j + 1];
+    };
   }
-  function kneeApply(ks, bn, amp) {
-    if (!ks || Math.abs(ks.last - bn) < 0.015) return; ks.last = bn;
-    var g = ks.m.geometry, p = g.attributes.position, c = g.attributes.color, r = ks.rs, n = ks.idx.length, k, o, x, z, d, ca, bk, fr, kk, sh, cr, g0;
-    for (k = 0; k < n; k++) {
-      o = k * 7; x = r[o]; z = r[o + 2]; d = r[o + 6]; ca = z / (Math.sqrt(x * x + z * z) + 1e-5);
-      bk = sstep(0.15, -0.9, ca); fr = sstep(-0.2, 0.8, ca); cr = gauss((d - 0.06) * (d - 0.06) / 0.0007); g0 = gauss(d * d / 0.003);
-      kk = 1 + bn * amp * (1.15 * bk * g0) - bn * amp * 0.45 * fr * cr;
-      sh = 1 - bn * (0.26 * fr * cr + 0.1 * bk * g0);
-      p.setXYZ(ks.idx[k], x * kk, r[o + 1], z * kk); c.setXYZ(ks.idx[k], r[o + 3] * sh, r[o + 4] * sh, r[o + 5] * sh);
+  function spow(v, e) { return v < 0 ? -Math.pow(-v, e) : Math.pow(v, e); }
+  var LVL = 9;
+  // matrices 3×4 de los niveles 0..LVL-1: giro slerp(identidad, q, f) alrededor de J más un corrimiento (clavícula)
+  function levelMats(out, q, J, tx, ty, tz) {
+    var sg = q.w < 0 ? -1 : 1, h = Math.acos(Math.min(1, q.w * sg)), s = Math.sin(h), l, f, k, o = 0;
+    for (l = 0; l < LVL; l++, o += 12) {
+      f = l / (LVL - 1); k = s > 1e-5 ? sg * Math.sin(h * f) / s : 0;
+      var x = q.x * k, y = q.y * k, z = q.z * k, c = Math.cos(h * f), g = Math.min(1, f * 2);
+      var a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - c * z), d = 2 * (x * z + c * y), e = 2 * (x * y + c * z), i = 1 - 2 * (x * x + z * z), j = 2 * (y * z - c * x), m = 2 * (x * z - c * y), n = 2 * (y * z + c * x), p = 1 - 2 * (x * x + y * y);
+      out[o] = a; out[o + 1] = b; out[o + 2] = d; out[o + 3] = J.x + tx * g - (a * J.x + b * J.y + d * J.z);
+      out[o + 4] = e; out[o + 5] = i; out[o + 6] = j; out[o + 7] = J.y + ty * g - (e * J.x + i * J.y + j * J.z);
+      out[o + 8] = m; out[o + 9] = n; out[o + 10] = p; out[o + 11] = J.z + tz * g - (m * J.x + n * J.y + p * J.z);
     }
-    p.needsUpdate = true; c.needsUpdate = true;
+  }
+  // malla con piel sin objetos Bone: las matrices de los niveles se escriben directo en la textura de huesos (hueso 0 = identidad)
+  var MATSK = null, I4 = new T.Matrix4();
+  function skinMesh(geo, nB, name) {
+    if (!MATSK) { var m0 = material(); MATSK = m0.clone(); MATSK.onBeforeCompile = m0.onBeforeCompile; MATSK.customProgramCacheKey = function () { return 'vs-rider-v2-sk'; }; }
+    var n = geo.attributes.position.count, bones = [], i; for (i = 0; i < nB; i++) bones.push(I4);
+    geo.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(n * 4), 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(new Float32Array(n * 4), 4));
+    var sk = new T.Skeleton([], []); sk.boneMatrices = new Float32Array(nB * 16); for (i = 0; i < nB * 16; i += 5) if (i % 16 === 0) sk.boneMatrices[i] = 1;
+    sk.bones = bones; for (i = 0; i < nB; i++) I4.toArray(sk.boneMatrices, i * 16);
+    sk.computeBoneTexture();          // de entrada: al crearla three reemplaza el arreglo de matrices
+    sk.update = function () { if (this.boneTexture) this.boneTexture.needsUpdate = true; };
+    var m = new T.SkinnedMesh(geo, MATSK); m.bindMode = 'detached'; m.bind(sk, I4); m.boundingSphere = new T.Sphere(new T.Vector3(), 1.6); m.boundingBox = new T.Box3(new T.Vector3(-0.6, -0.6, -0.5), new T.Vector3(0.6, 0.6, 0.5)); m.computeBoundingSphere = m.computeBoundingBox = function () {}; m.name = name; m.castShadow = true; m.frustumCulled = false; m.userData.sk = sk; return m;
+  }
+  function putBones(B, at, M) {          // niveles 3×4 -> columnas 4×4
+    var l, o, q; for (l = 0; l < LVL; l++) { o = l * 12; q = (at + l) * 16; B[q] = M[o]; B[q + 4] = M[o + 1]; B[q + 8] = M[o + 2]; B[q + 12] = M[o + 3]; B[q + 1] = M[o + 4]; B[q + 5] = M[o + 5]; B[q + 9] = M[o + 6]; B[q + 13] = M[o + 7]; B[q + 2] = M[o + 8]; B[q + 6] = M[o + 9]; B[q + 10] = M[o + 10]; B[q + 14] = M[o + 11]; }
+  }
+  function chainLevels(out, M, E) {          // out = M(último nivel) · E(nivel)
+    var l, r, c, a = (LVL - 1) * 12; for (l = 0; l < LVL; l++) for (r = 0; r < 3; r++) for (c = 0; c < 4; c++) out[l * 12 + r * 4 + c] = M[a + r * 4] * E[l * 12 + c] + M[a + r * 4 + 1] * E[l * 12 + 4 + c] + M[a + r * 4 + 2] * E[l * 12 + 8 + c] + (c === 3 ? M[a + r * 4 + 3] : 0);
+  }
+  function setW(mesh, k, slot, at, w, k1) {          // peso continuo: interpola entre dos niveles vecinos
+    var f = clamp(w, 0, 1) * (LVL - 1), l = Math.min(LVL - 2, Math.floor(f)), si = mesh.geometry.attributes.skinIndex.array, sw = mesh.geometry.attributes.skinWeight.array, o = k * 4 + slot * 2;
+    si[o] = at + l; si[o + 1] = at + l + 1; sw[o] = (1 - f + l) * k1; sw[o + 1] = (f - l) * k1;
+  }
+  function Surf() { this.P = []; this.U = []; this.I = []; this.n = 0; }
+  Surf.prototype.v = function (x, y, z, u, v) { this.P.push(x, y, z); this.U.push(u, v); return this.n++; };
+  Surf.prototype.q = function (a, b, c, d, flip) { if (flip) this.I.push(a, c, b, b, c, d); else this.I.push(a, b, c, b, d, c); };      // a b / c d
+  Surf.prototype.relax = function (list, it, lam) {
+    var nb = {}, i, k, s = {}, I = this.I, P = this.P; list.forEach(function (i) { s[i] = 1; nb[i] = []; });
+    for (k = 0; k < I.length; k += 3) for (i = 0; i < 3; i++) { var a = I[k + i], b = I[k + (i + 1) % 3]; if (s[a] && nb[a].indexOf(b) < 0) nb[a].push(b); if (s[b] && nb[b].indexOf(a) < 0) nb[b].push(a); }
+    while (it--) {
+      var Q = P.slice();
+      list.forEach(function (i) { var m = nb[i], c; for (c = 0; c < 3; c++) { var t = 0; m.forEach(function (j) { t += Q[j * 3 + c]; }); P[i * 3 + c] = lerp(Q[i * 3 + c], t / m.length, lam); } });
+    }
+  };
+  // vuelca la malla en un Builder vacío: la prenda queda primero (vértices 0..n-1, normales recalculadas en vivo)
+  Surf.prototype.into = function (b, pbr, uvr, color) {
+    var i, c = new T.Color(); for (i = 0; i < this.n; i++) {
+      var x = this.P[i * 3], y = this.P[i * 3 + 1], z = this.P[i * 3 + 2], sk = color(x, y, z, i, c), p = sk || pbr;
+      b.P.push(x, y, z); b.N.push(0, 1, 0); b.C.push(c.r, c.g, c.b); b.B.push(p[0], p[1]);
+      b.U.push(uvr[0] + (uvr[2] - uvr[0]) * (0.02 + 0.82 * clamp(this.U[i * 2], 0, 1)), uvr[1] + (uvr[3] - uvr[1]) * clamp(this.U[i * 2 + 1], 0.02, 0.98));
+    }
+    for (i = 0; i < this.I.length; i++) b.I.push(this.I[i]);
+    b.n = this.n;
+  };
+  // normales suaves de los primeros nv vértices / ni índices; twin = pares [copia, original] (cortes de color)
+  function liveNormals(p, n, ix, nv, ni, twin) {
+    var k, a, b, c, m = nv * 3, x, y, z; for (k = 0; k < m; k++) n[k] = 0;
+    for (k = 0; k < ni; k += 3) {
+      a = ix[k] * 3; b = ix[k + 1] * 3; c = ix[k + 2] * 3;
+      var ax = p[a], ay = p[a + 1], az = p[a + 2], ux = p[b] - ax, uy = p[b + 1] - ay, uz = p[b + 2] - az, vx = p[c] - ax, vy = p[c + 1] - ay, vz = p[c + 2] - az;
+      x = uy * vz - uz * vy; y = uz * vx - ux * vz; z = ux * vy - uy * vx;
+      n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z;
+    }
+    for (k = 0; k < twin.length; k += 2) { a = twin[k] * 3; b = twin[k + 1] * 3; n[a] = n[b] = n[a] + n[b]; n[a + 1] = n[b + 1] = n[a + 1] + n[b + 1]; n[a + 2] = n[b + 2] = n[a + 2] + n[b + 2]; }
+    for (k = 0; k < m; k += 3) { x = n[k]; y = n[k + 1]; z = n[k + 2]; var l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); n[k] = x * l; n[k + 1] = y * l; n[k + 2] = z * l; }
+  }
+  var BIND = 0.8;          // apertura del brazo en reposo respecto de la vertical: a mitad de camino entre colgado y en cruz
+
+  /* remera / buzo: grilla del torso con la sisa abierta y la manga cosida a los mismos vértices */
+  function buildTop(D, o) {
+    var s = D.shY, q = D.neckY - s, hem = o.hem, N = 32, HC = 3, HR = 3, i, j, k, sd, r;
+    var nW = o.neckW, cut = function (t) { return [[hem, t[0][1]]].concat(t.filter(function (p, k) { return k > 0 && p[0] > hem + 0.035; })); };
+    var fW = curveY(cut([[hem, o.hip], [0.17 * s, lerp(o.hip, o.waist, 0.6)], [0.36 * s, o.waist], [0.6 * s, lerp(o.waist, o.chest, 0.74)], [0.79 * s, o.chest], [0.93 * s, lerp(o.chest, o.sh, 0.35)], [s + 0.12 * q, o.sh], [s + 0.42 * q, o.sh * 0.9], [s + 0.66 * q, lerp(nW, o.sh * 0.9, 0.5)], [s + 0.85 * q, nW * 1.16], [s + q, nW]]));
+    var dp = o.depth, fF = curveY(cut([[hem, dp * 0.95], [0.17 * s, dp * 0.9], [0.36 * s, dp * 0.87], [0.6 * s, dp * 0.98], [0.75 * s, dp * 1.06], [0.9 * s, dp * 0.94], [s + 0.1 * q, dp * 0.79], [s + 0.45 * q, dp * 0.66], [s + 0.75 * q, nW], [s + q, nW * 0.93]]));
+    var fB = curveY(cut([[hem, dp], [0.17 * s, dp * 0.9], [0.36 * s, dp * 0.83], [0.6 * s, dp * 0.94], [0.82 * s, dp * 1.01], [0.98 * s, dp * 0.93], [s + 0.35 * q, dp * 0.78], [s + 0.7 * q, nW * 1.1], [s + q, nW * 0.95]]));
+    var fold = function (phi, y) {          // caída de la tela: pliegues hacia el ruedo y tirones suaves desde la axila
+      var m = sstep(0.62 * s, hem + 0.02, y), ax = gauss((y - 0.66 * s) * (y - 0.66 * s) / 0.004), sp = Math.abs(Math.sin(phi));
+      return o.fold * (0.8 * Math.sin(phi * 5 + y * 24) * m * (0.5 + 0.5 * sp) + 0.5 * Math.sin(phi * 9 - y * 31 + 1.1) * m * m + 0.55 * ax * sp * sp * Math.sin(y * 95 + Math.cos(phi) * 5));
+    };
+    var Sf = function (phi, y, off, out) {
+      var e = lerp(0.8, 0.94, sstep(s - 0.02, D.neckY, y)), sn = Math.sin(phi), cs = Math.cos(phi), f = fold(phi, y) + (off || 0);
+      var x = spow(sn, e) * (fW(y) + f), z = spow(cs, e) * ((cs > 0 ? fF(y) : fB(y)) + f);
+      if (D.fem && cs > 0) z += o.bust * gauss((y - 0.75 * s) * (y - 0.75 * s) / 0.0022) * cs * cs;
+      return out.set(x, y, z - 0.01 * sstep(0.75 * s, D.neckY, y));
+    };
+    var G = new Surf(), tv = new T.Vector3(), ts = new T.Vector3(), yb = o.armB, yt = o.armT, yc = (yb + yt) / 2, hh = (yt - yb) / 2;
+    var rows = [[hem + 0.1, -0.013], [hem + 0.005, -0.007], [hem - 0.001, -0.002], [hem + 0.006, 0]];          // dobladillo: adentro, canto, afuera
+    if (o.rib) rows.push([hem + 0.03, -0.001], [hem + 0.048, 0.007]); else rows.push([hem + 0.02, 0]);
+    var y0 = rows[rows.length - 1][0], nb = Math.max(3, Math.round((yb - y0) / 0.036));
+    for (i = 1; i < nb; i++) rows.push([lerp(y0, yb, i / nb), 0]);
+    var r0 = rows.length; for (i = 0; i <= 2 * HR; i++) rows.push([lerp(yb, yt, i / (2 * HR)), 0]);
+    var r1 = rows.length - 1; [0.3, 0.55, 0.8, 1].forEach(function (f) { rows.push([lerp(yt, D.neckY, f), 0]); });
+    var dPhi = TAU / N, dA = HC * dPhi, g = [], soft = [];
+    for (r = 0; r < rows.length; r++) {
+      g.push([]);
+      for (i = 0; i < N; i++) {
+        var phi = i * dPhi, y = rows[r][0];
+        if (r > r0 && r < r1 && (Math.abs(i - N / 4) < HC || Math.abs(i - 3 * N / 4) < HC)) { g[r].push(-1); continue; }
+        var ph0 = phi < PI ? PI / 2 : 3 * PI / 2, a = (phi - ph0) / dA, bb = (y - yc) / hh, m = Math.max(Math.abs(a), Math.abs(bb));
+        if (m >= 0.999 && m < 2.2) {          // la sisa es ovalada: se redondea la grilla alrededor
+          var a1 = a / m, b1 = bb / m, e2 = 1 - sstep(1, 2.2, m);
+          phi = ph0 + dA * lerp(a, a1 * Math.sqrt(1 - b1 * b1 / 2) * 1.14 * m, e2); y = yc + hh * lerp(bb, b1 * Math.sqrt(1 - a1 * a1 / 2) * m, e2);
+        }
+        Sf(phi, y, rows[r][1], tv);
+        if (o.rib && r >= 2 && r <= 4) { var rk = 1 + 0.006 * (i & 1 ? 1 : -1); tv.x *= rk; tv.z *= rk; }
+        g[r].push(G.v(tv.x, tv.y, tv.z, Math.abs(phi - PI) / PI, (y - hem) / (D.neckY - hem)));
+        if (m < 1.75) soft.push(G.n - 1);
+      }
+    }
+    var hole = function (i) { return (i >= N / 4 - HC && i < N / 4 + HC) || (i >= 3 * N / 4 - HC && i < 3 * N / 4 + HC); };
+    for (r = 0; r < rows.length - 1; r++) for (i = 0; i < N; i++) { if (r >= r0 && r < r1 && hole(i)) continue; var i2 = (i + 1) % N; G.q(g[r][i], g[r][i2], g[r + 1][i], g[r + 1][i2]); }
+    var nTor = G.n, loops = [[], []], th = [], sA = [], sB = [];
+    for (i = 0; i <= HC; i++) { sA.push(i); sB.push(HR); }
+    for (i = HR - 1; i >= -HR; i--) { sA.push(HC); sB.push(i); }
+    for (i = HC - 1; i >= -HC; i--) { sA.push(i); sB.push(-HR); }
+    for (i = -HR + 1; i <= HR; i++) { sA.push(-HC); sB.push(i); }
+    for (i = -HC + 1; i < 0; i++) { sA.push(i); sB.push(HR); }
+    var M = sA.length, twin = [], meta = {}, dir = [], J = [], up = [];
+    for (j = 0; j < M; j++) th.push(Math.atan2(sA[j] / HC, sB[j] / HR));
+    for (sd = 0; sd < 2; sd++) {
+      var sx = sd ? -1 : 1; J.push(new T.Vector3(sx * D.shX, D.shY, 0)); dir.push(new T.Vector3(sx * Math.sin(BIND), -Math.cos(BIND), 0)); up.push(new T.Vector3(sx * Math.cos(BIND), Math.sin(BIND), 0));
+      for (j = 0; j < M; j++) loops[sd].push(g[r0 + HR + sB[j]][sd ? 3 * N / 4 - sA[j] : N / 4 + sA[j]]);
+    }
+    var w0 = th.map(function (t) { return 0.4 + 0.1 * Math.cos(t); }), St = o.st, d1 = St[0][0], nl = 5;
+    var ring = function (sd, dd, rr, t, out, sag) {
+      var cs = Math.cos(t), sn = Math.sin(t), f = 1 + o.slFold * Math.sin(t * 3 + dd * 40 + sd) * sstep(0.05, 0.14, dd), low = cs < 0 ? -cs : 0;
+      out.copy(J[sd]).addScaledVector(dir[sd], dd).addScaledVector(up[sd], rr * f * cs - (sag || 0) * low * low); out.z -= rr * f * sn; return out;
+    };
+    var p0 = new T.Vector3(), p3 = new T.Vector3(), t0 = new T.Vector3(), pt = new T.Vector3(), cur, j2, id;
+    for (sd = 0; sd < 2; sd++) {
+      var prev = loops[sd].slice(), sx3 = sd ? -1 : 1;
+      if (o.skinSl) prev = prev.map(function (a) { var c = G.v(G.P[a * 3], G.P[a * 3 + 1], G.P[a * 3 + 2], 0.5, 0.5); twin.push(c, a); return c; });
+      for (k = 1; k <= nl; k++) {
+        cur = [];
+        for (j = 0; j < M; j++) {
+          var e1 = k / nl, u = 1 - e1, c2 = Math.cos(th[j]), a0 = loops[sd][j] * 3, len;
+          p0.set(G.P[a0], G.P[a0 + 1], G.P[a0 + 2]); ring(sd, d1, St[0][1], th[j], p3, St[0][2]); len = p0.distanceTo(p3);
+          t0.set(sx3 * lerp(0.6, 0.95, 0.5 + 0.5 * c2), lerp(-0.1, -0.26, 0.5 + 0.5 * c2), -0.12 * Math.sin(th[j])).normalize().multiplyScalar(len * 0.46).add(p0);
+          ts.copy(p3).addScaledVector(dir[sd], -len * 0.4);
+          pt.set(0, 0, 0).addScaledVector(p0, u * u * u).addScaledVector(t0, 3 * u * u * e1).addScaledVector(ts, 3 * u * e1 * e1).addScaledVector(p3, e1 * e1 * e1);
+          ts.copy(pt).sub(J[sd]); var ad = ts.dot(dir[sd]); ts.addScaledVector(dir[sd], -ad); var rl = ts.length(), rm = o.delt * sstep(-0.06, 0.02, ad);
+          if (c2 > -0.3 && rl < rm) pt.addScaledVector(ts, rm / rl - 1);          // el deltoides nunca queda más chico que el brazo
+          id = G.v(pt.x, pt.y, pt.z, Math.abs(th[j]) / PI, 0.15 + 0.12 * k); cur.push(id); meta[id] = [sd, j, e1, ad];
+          if (k < nl) soft.push(id);
+        }
+        for (j = 0; j < M; j++) { j2 = (j + 1) % M; G.q(prev[j], cur[j], prev[j2], cur[j2], sd === 1); }
+        prev = cur;
+      }
+      for (k = 1; k < St.length; k++) {
+        cur = [];
+        for (j = 0; j < M; j++) { ring(sd, St[k][0], St[k][1], th[j], pt, St[k][2]); id = G.v(pt.x, pt.y, pt.z, Math.abs(th[j]) / PI, clamp(0.75 + (St[k][0] - d1) * 0.6, 0, 1)); cur.push(id); meta[id] = [sd, j, 2, St[k][0], k]; }
+        for (j = 0; j < M; j++) { j2 = (j + 1) % M; G.q(prev[j], cur[j], prev[j2], cur[j2], sd === 1); }
+        prev = cur;
+      }
+    }
+    G.relax(soft, 3, 0.45);
+    for (k = 0; k < twin.length; k += 2) for (i = 0; i < 3; i++) G.P[twin[k] * 3 + i] = G.P[twin[k + 1] * 3 + i];
+    var lp = loops.map(function (L) { return L.map(function (a) { return [G.P[a * 3], G.P[a * 3 + 1], G.P[a * 3 + 2]]; }); });
+    // peso del hombro para un punto del torso: cae con la distancia a la sisa, ancho y suave
+    var wTor = function (x, y, z) {
+      var P = lp[x >= 0 ? 0 : 1], b = 9, bj = 0, j, d;
+      for (j = 0; j < M; j++) { d = (P[j][0] - x) * (P[j][0] - x) + (P[j][1] - y) * (P[j][1] - y) + (P[j][2] - z) * (P[j][2] - z); if (d < b) { b = d; bj = j; } }
+      d = 1 - Math.sqrt(b) / 0.115; return d > 0 ? w0[bj] * d * d * sstep(0.015, 0.07, Math.abs(x)) : 0;
+    };
+    var arcTab = function (y, c0, sg) { var t = [0], i, a = new T.Vector3(), b = new T.Vector3(); Sf(c0, y, 0, a); for (i = 1; i <= 40; i++) { Sf(c0 + sg * i / 40 * PI, y, 0, b); t.push(t[i - 1] + a.distanceTo(b)); a.copy(b); } return t; };
+    var print = function (b, rc, cy, h, back, xo, nx, ny, off, opt, w) {       // estampa medida por largo de arco: sin estirar
+      w = w || h * ((rc[2] - rc[0]) * AW) / ((rc[3] - rc[1]) * AH);
+      var tabs = [], c0 = back ? PI : 0;
+      b.add(gridSurf(nx, ny, function (u, v, out) {
+        var iy = Math.round(v * ny), yy = cy + h * (v - 0.5), T2 = tabs[iy] || (tabs[iy] = [arcTab(yy, c0, 1), arcTab(yy, c0, -1)]);
+        var s2 = xo + (u - 0.5) * w, tb = T2[s2 >= 0 ? 0 : 1], i = 0, ab = Math.abs(s2); while (i < 39 && tb[i + 1] < ab) i++;
+        var f = (i + (ab - tb[i]) / (tb[i + 1] - tb[i])) / 40 * PI;
+        Sf(c0 + (s2 >= 0 ? f : -f), yy, off, out);
+      }, [0, 0, back ? -1 : 1]), Object.assign({ pbr: FAB, uv: rc }, opt));
+    };
+    return { G: G, S: Sf, print: print, wTor: wTor, w0: w0, meta: meta, twin: twin, nTor: nTor, J: J, dir: dir, d1: d1, th: function (j) { return th[j]; } };
+  }
+
+  /* pantalón: anillo de la cadera que se abre en dos piernas con la costura de la entrepierna compartida */
+  function buildPants(D, o) {
+    var G = new Surf(), N = 24, H2 = N / 2, MC = 4, i, j, k, sd, v = new T.Vector3(), L = D.leg, rows = o.rows, g = [], r, yE = rows[rows.length - 1], legs = [[], []];
+    for (r = 0; r < rows.length; r++) { g.push([]); for (i = 0; i < N; i++) { var phi = i / N * TAU; o.S(phi, rows[r], v); g[r].push(G.v(v.x, v.y, v.z, Math.abs(phi - PI) / PI, 0.95 - 0.25 * r / rows.length)); } }
+    for (r = 0; r < rows.length - 1; r++) for (i = 0; i < N; i++) { var i2 = (i + 1) % N; G.q(g[r + 1][i], g[r + 1][i2], g[r][i], g[r][i2]); }
+    var top = G.v(0, rows[0] + 0.004, 0, 0.5, 0.95); for (i = 0; i < N; i++) G.I.push(g[0][i], g[0][(i + 1) % N], top);
+    // costura de la entrepierna (de adelante hacia atrás)
+    var zf = G.P[g[rows.length - 1][0] * 3 + 2], zb = G.P[g[rows.length - 1][H2] * 3 + 2], cro = [];
+    for (k = 1; k <= MC; k++) { var ps = k / (MC + 1) * PI; cro.push(G.v(0, yE - 0.056 * Math.sin(ps), lerp(zf, zb, 0.5 - 0.5 * Math.cos(ps)), 0.5, 0.6)); }
+    var M = H2 + 1 + MC, meta = {}, soft = [], cap = [];
+    for (i = 0; i < N; i++) soft.push(g[rows.length - 1][i], g[rows.length - 2][i]);
+    cro.forEach(function (c) { soft.push(c); });
+    for (sd = 0; sd < 2; sd++) {
+      var sx = sd ? -1 : 1, loop = [], al = [];
+      for (j = 0; j <= H2; j++) { loop.push(g[rows.length - 1][sd ? (N - j) % N : j]); al.push(-0.85 + (PI + 1.7) * j / H2); }          // ángulo: 0 adelante, 90° afuera, 180° atrás
+      for (k = MC - 1; k >= 0; k--) { loop.push(cro[k]); al.push(PI + 0.85 + (PI - 1.7) * (MC - k) / (MC + 1)); }
+      var ringAt = function (t, a, out, kr) { var rr = o.r(t) * (kr || 1), lx = Math.sin(a), lz = Math.cos(a); out.set(lx * rr, t * L, lz * rr); o.local(out, t, a * 1); out.set(sx * (D.hipX + out.x), D.hipY - out.y, out.z); if (sx * out.x < 0.002 && t < 0.6) out.x = sx * 0.002; return out; };
+      var prev = loop, cur, p0 = new T.Vector3(), p3 = new T.Vector3(), t0 = new T.Vector3(), t1 = o.ts[0][0], nl = 4;
+      for (k = 1; k <= nl; k++) {
+        cur = [];
+        for (j = 0; j < M; j++) {
+          var a0 = loop[j] * 3, e = k / nl, u = 1 - e, len, cj = j > H2;
+          p0.set(G.P[a0], G.P[a0 + 1], G.P[a0 + 2]); ringAt(t1, al[j], p3); len = p0.distanceTo(p3);
+          t0.copy(p0); t0.y -= len * (cj ? 0.2 : 0.36); t0.x += sx * (cj ? len * 0.2 : 0);
+          v.set(0, 0, 0).addScaledVector(p0, u * u * u).addScaledVector(t0, 3 * u * u * e).addScaledVector(p3, e * e * e); p3.y += len * 0.36; v.addScaledVector(p3, 3 * u * e * e);
+          var id = G.v(v.x, v.y, v.z, Math.abs(((al[j] + PI) % TAU) - PI) / PI, 0.7 - 0.06 * k); cur.push(id); meta[id] = sd; if (k < nl) soft.push(id);
+        }
+        for (j = 0; j < M; j++) { var j2 = (j + 1) % M; G.q(cur[j], cur[j2], prev[j], prev[j2], sd === 1); }
+        prev = cur;
+      }
+      for (k = 1; k < o.ts.length; k++) {
+        cur = [];
+        for (j = 0; j < M; j++) { ringAt(o.ts[k][0], al[j], v, o.ts[k][1]); var id2 = G.v(v.x, v.y, v.z, Math.abs(((al[j] + PI) % TAU) - PI) / PI, clamp(0.62 - 0.3 * o.ts[k][0], 0, 1)); cur.push(id2); meta[id2] = sd; }
+        for (j = 0; j < M; j++) { j2 = (j + 1) % M; G.q(cur[j], cur[j2], prev[j], prev[j2], sd === 1); }
+        prev = cur;
+      }
+    }
+    G.relax(soft, 2, 0.4);
+    return { G: G, meta: meta };
+  }
+  function pantW(x, y) { var ax = Math.abs(x); return sstep(0.06, -0.19, y) * lerp(lerp(0.3, 1, sstep(-0.12, -0.24, y)), 1, sstep(0, 0.085, ax)); }
+  // deformador del pantalón: cada pierna gira con su hueso; en la entrepierna se promedian las dos
+  function pantsSkin(mesh, D, nG, nI, meta, kn) {
+    var pa = mesh.geometry.attributes.position, n = pa.count, k, L = D.leg, KJ = [new T.Vector3(D.hipX, D.hipY - L, 0), new T.Vector3(-D.hipX, D.hipY - L, 0)], Js = [new T.Vector3(D.hipX, D.hipY, 0), new T.Vector3(-D.hipX, D.hipY, 0)];
+    for (k = 0; k < n; k++) {          // huesos: 1 + pierna·2·LVL (muslo, rodilla)
+      var x = pa.getX(k), y = pa.getY(k), lg = k < nG ? meta[k] : null, s = lg != null ? lg : (x >= 0 ? 0 : 1), w = pantW(x, y), b = lerp(0.5 + 0.5 * sstep(0, 0.045, Math.abs(x)), 1, lg != null ? sstep(-0.125, -0.19, y) : 0);
+      if (kn && D.hipY - L - y > -0.085) setW(mesh, k, 0, 1 + s * 2 * LVL + LVL, sstep(-0.085, 0.085, D.hipY - L - y), 1);
+      else { setW(mesh, k, 0, 1 + s * 2 * LVL, w, b); if (b < 0.999) setW(mesh, k, 1, 1 + (1 - s) * 2 * LVL, w, 1 - b); }
+    }
+    var M = new Float32Array(LVL * 12), K = new Float32Array(LVL * 12), C = new Float32Array(LVL * 12), qb = new T.Quaternion(0, 0, 1, 0), q = new T.Quaternion(), q2 = new T.Quaternion(), B = mesh.userData.sk.boneMatrices;
+    return function (th, sh) {
+      for (var s = 0; s < 2; s++) {
+        q.copy(th[s].quaternion).multiply(qb); levelMats(M, q, Js[s], 0, 0, 0); putBones(B, 1 + s * 2 * LVL, M);
+        if (kn) { q2.copy(sh[s].quaternion).multiply(qb); q.invert().multiply(q2); levelMats(K, q, KJ[s], 0, 0, 0); chainLevels(C, M, K); putBones(B, 1 + s * 2 * LVL + LVL, C); }
+      }
+    };
   }
 
   function buildHuman(ch, isB) {
@@ -1328,159 +1611,199 @@
     var pelP = prof([[-0.15, 0], [-0.142, 0.06], [-0.1, 0.132], [-0.05, 0.156], [0.0, 0.146], [0.04, 0.132], [0.09, 0.122], [0.135, 0.118], [0.15, 0.117], [0.156, 0.1]], 10);
     var pelF = function (v) { v.x *= pw; v.z *= zk; if (v.z < 0) v.z -= 0.008 * gauss((v.y + 0.06) * (v.y + 0.06) / 0.006) * sstep(0.0, -0.08, v.z); };
     var psf = function (y, phi, off) { var r = profR(pelP, y) + (off || 0); return [r * pw * Math.sin(phi), y, r * zk * Math.cos(phi)]; };
-    var pelB = new Builder(), ps, pu;
+    var crop = fem && !!ch.cropped, pelB = new Builder(), ps, pu;
     b = pelB;
-    b.add(sculpt(new T.LatheGeometry(pelP, 18), pelF), { c: function (v, c) {
-      c.copy(v.y > 0.118 ? pantsD : pants);
-      var a = Math.atan2(v.x, v.z), k = 1 - 0.16 * sstep(-0.05, -0.15, v.y) * (0.5 + 0.5 * Math.abs(Math.sin(a)));      // la entrepierna cae en sombra
-      k *= 1 + 0.05 * Math.sin(a * 6 + v.y * 40) * sstep(0.12, -0.06, v.y);
-      c.r *= k; c.g *= k; c.b *= k;
-    }, pbr: PBR, uv: PUV });
-    b.add(patch(bandOf(pelP, 0.104, 0.152, 2), 0, 18, 0, TAU, pelF, 0.0035), { c: pantsD, pbr: PBR, uv: PUV });          // pretina
-    [0.44, -0.44, 1.5, -1.5, PI].forEach(function (ph) { b.add(rbox(0.013, 0.036, 0.006, 0.0015, 1), { c: pantsD, pbr: PBR, p: psf(0.128, ph, 0.007), r: [0, ph, 0] }); });   // pasadores del cinturón
+    // pantalón: una sola malla para la cadera y los dos muslos
+    var L = D.leg, rH = wide ? 0.104 : (baggy ? 0.094 : (shorts ? 0.09 : (jogger ? 0.087 : 0.08))), rK = wide ? 0.1 : (baggy ? 0.083 : (shorts ? 0.1 : (jogger ? 0.07 : 0.062))), rA = jeans ? 0.1 : (wide ? 0.101 : (baggy ? 0.077 : (jogger ? 0.056 : 0.05)));
+    if (ch.legW) { rK *= ch.legW; rA *= ch.legW; rH *= 0.5 + 0.5 * ch.legW; }
+    if (fem) { rH *= 0.97; if (!wide) rK *= 0.96; }
+    var skK = fem ? 0.052 : 0.056, cotP = jeans ? DEN : COT, light = new T.Color(0.82, 0.86, 0.9), lightK = jeans ? 0.42 : 0;
+    var legMask = function (t) { return sstep(0.5, 0.95, t) * sstep(1.27, 1.05, t) + sstep(0.35, 0.15, t) * 0.5; };
+    var wearThigh = function (z, t) { return sstep(0.08, 0.42, t) * (z > 0 ? 1 : 0.35) * (0.3 * gauss((t - 0.5) * (t - 0.5) / 0.05) + 0.34 * gauss((t - 0.97) * (t - 0.97) / 0.01)); };
+    H.thP = shorts ? [[0, rH], [0.5, rH * 1.01], [0.8, rK], [1, rK]] : [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]];
+    var pelW = curveY([[-0.085, 0.163], [-0.05, 0.157], [0, 0.146], [0.04, 0.133], [0.09, 0.122], [0.135, 0.118], [0.15, 0.117]]);
+    var pelS = function (phi, y, out) { var r = pelW(y) * (crop ? 1 : 1 - 0.1 * sstep(0.03, 0.1, y)), z = r * zk * Math.cos(phi) * (y < 0 ? 1 + 1.2 * -y : 1), bt = gauss((y + 0.075) * (y + 0.075) / 0.005); if (z < 0) z -= 0.012 * bt * -Math.cos(phi) * (0.6 + 0.4 * Math.abs(Math.sin(2 * phi))); return out.set(r * pw * Math.sin(phi), y, z); };
+    var rT = curveY(shorts ? [[0, rH], [0.5, rH * 1.0], [0.8, rK * 0.99], [0.87, rK * 1.01]] : [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK], [1.3, lerp(rK, rA, jogger ? 0.4 : 0.3) * 1.012]]);
+    var foldAmp = baggy || wide || jogger ? 0.038 : 0.018, legFq = shorts ? 26 : 30;
+    var pt = buildPants(D, { rows: [0.15, 0.104, 0.06, 0.015, -0.03, -0.072], S: pelS, r: rT, rEnd: rK, open: shorts,
+      ts: shorts ? [[0.46, 1], [0.6, 1], [0.74, 1], [0.84, 1], [0.866, 1], [0.872, 0.985], [0.862, 0.95], [0.8, 0.93]] : [[0.46, 1], [0.6, 1], [0.72, 1], [0.82, 1], [0.91, 1], [0.97, 1], [1.03, 1], [1.1, 1], [1.18, 1], [1.28, 1]],
+      local: function (v, t, a) { var k = 1 + foldAmp * legMask(t) * foldS(t, a, legFq); v.x *= k; v.z *= k; if (v.z > 0 && !shorts) v.z += 0.006 * gauss((t - 0.96) * (t - 0.96) / 0.012); } });
+    pt.G.into(b, cotP, PUV, function (x, y, z, id, c) {
+      c.copy(y > 0.118 ? pantsD : pants); var lg = pt.meta[id], t = clamp((D.hipY - y) / L, 0, 1.3), jx = (x >= 0 ? 1 : -1) * D.hipX, a = lg == null ? Math.atan2(x, z) : Math.atan2(Math.abs(x) - D.hipX, z), k = 1;
+      if (lg == null) k += 0.05 * Math.sin(a * 6 + y * 40) * sstep(0.12, -0.06, y);
+      else k += 0.14 * foldS(t, a, legFq) * legMask(t);
+      k *= 1 - 0.16 * sstep(0.06, 0.0, Math.abs(x)) * sstep(-0.06, -0.12, y) * sstep(-0.3, -0.2, y);          // la entrepierna cae en sombra
+      var sa = Math.abs(a) - 1.57; k *= 1 - 0.06 * gauss(sa * sa / 0.03);
+      if (jeans) c.lerp(light, clamp(t > 1 ? lerp(wearThigh(z, t), (z > 0 ? 1 : 0.4) * 0.24 * gauss((t - 1) * (t - 1) / 0.012), sstep(1, 1.2, t)) : wearThigh(z, t), 0, lightK)); if (shorts && t > 0.845) c.copy(pantsD);
+      c.multiplyScalar(k);
+    });
+    var pG = b.n, pI = b.I.length;
+    psf = function (y, phi, off) { var v = pelS(phi, y, new T.Vector3()), o2 = (off || 0) / Math.hypot(v.x, v.z); return [v.x * (1 + o2), y, v.z * (1 + o2)]; };
+    if (crop) b.add(patch(bandOf(pelP, 0.104, 0.152, 1), 0, 24, 0, TAU, pelF, 0.0035), { c: pantsD, pbr: PBR, uv: PUV });          // pretina
+    if (crop) [0.44, -0.44, 1.5, -1.5, PI].forEach(function (ph) { b.add(new T.BoxGeometry(0.013, 0.036, 0.006), { c: pantsD, pbr: PBR, p: psf(0.128, ph, 0.007), r: [0, ph, 0] }); });   // pasadores del cinturón
     for (i = 0; i < 2; i++) {
       sx = i ? -1 : 1;
       var pk = [];
-      for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk.push(psf(0.03 - 0.125 * pu, sx * (1.04 - 0.6 * Math.pow(pu, 0.85)), 0.0036)); }                // bolsillo oblicuo del frente
+      for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk.push(psf(0.03 - 0.055 * pu, sx * (1.04 - 0.6 * Math.pow(pu, 0.85)), 0.0036)); }                // bolsillo oblicuo del frente
       tube(b, pk, 0.0024, { c: shade(pants, 0.78), pbr: PBR }, 4, 8, false);
       if (jeans) {
-        var pk2 = []; for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk2.push(psf(0.016 - 0.12 * pu, sx * (1.0 - 0.6 * Math.pow(pu, 0.85)), 0.0033)); }
+        var pk2 = []; for (ps = 0; ps <= 6; ps++) { pu = ps / 6; pk2.push(psf(0.016 - 0.05 * pu, sx * (1.0 - 0.6 * Math.pow(pu, 0.85)), 0.0033)); }
         tube(b, pk2, 0.0014, { c: thread, pbr: PBR }, 3, 8, false);
         b.add(ell(0.0042, 0.0042, 0.0018, 6, 4), { c: '#b8b2a4', pbr: METAL, p: pk[0] });
         b.add(ell(0.0042, 0.0042, 0.0018, 6, 4), { c: '#b8b2a4', pbr: METAL, p: pk[6] });
       }
-      b.add(patch(bandOf(pelP, -0.085, 0.02, 4), 0, 5, PI + sx * 0.5 - 0.3, 0.6, pelF, 0.0035), { c: pantsD, pbr: PBR });   // bolsillos traseros
+      b.add(gridSurf(4, 4, function (u, v, o) { var p = psf(lerp(0.02, -0.05, v), PI + sx * 0.5 + (u - 0.5) * 0.62, 0.0035); o.set(p[0], p[1], p[2]); }, [0, 0, -1]), { c: pantsD, pbr: PBR });   // bolsillos traseros
     }
-    b.add(rbox(0.012, 0.02, 0.003, 0.001, 1), { c: RED, pbr: FAB, p: [-0.118 * pw * Math.sin(0.32), 0.005, -0.112 * Math.cos(0.32) - 0.018], r: [0, PI + 0.3, 0] });
-    var fl = []; for (ps = 0; ps <= 4; ps++) fl.push(psf(0.012 - 0.11 * ps / 4, 0, 0.0042));                                     // bragueta
+    b.add(new T.BoxGeometry(0.012, 0.02, 0.003), { c: RED, pbr: FAB, p: psf(0.005, PI + 0.3, 0.005), r: [0, PI + 0.3, 0] });
+    var fl = []; for (ps = 0; ps <= 4; ps++) fl.push(psf(0.012 - 0.05 * ps / 4, 0, 0.0012));                                     // bragueta
     tube(b, fl, 0.0018, { c: shade(pants, 0.8), pbr: PBR }, 4, 6, false);
-    var jc = []; for (ps = 0; ps <= 6; ps++) { pu = ps / 6; jc.push(psf(-0.01 - 0.088 * pu - 0.012 * pu * pu, 0.075 * Math.cos(pu * PI * 0.62), 0.0036)); }   // costura en J
-    tube(b, jc, 0.0013, { c: thread, pbr: PBR }, 3, 8, false);
     if (jeans) b.add(ell(0.0055, 0.0055, 0.002, 8, 4), { c: '#b8b2a4', pbr: METAL, p: psf(0.006, 0, 0.0075) });
+
+    var pantM = skinMesh(pelB.build(), 1 + 4 * LVL, 'pants'); hips.add(pantM);
+    liveNormals(pantM.geometry.attributes.position.array, pantM.geometry.attributes.normal.array, pantM.geometry.index.array, pG, pI, []);
+    H.pants = pantsSkin(pantM, D, pG, pI, pt.meta, !shorts); H.pantsMesh = pantM; H.pG = pG; H.pI = pI;
 
     // ── torso ──
     var torso = new T.Group(); torso.name = 'torso'; torso.position.set(0, 0.06, 0); hips.add(torso); H.torso = torso;
-    var ws = fem ? 0.9 : (ch.build || 1), loose = (hoodie ? 0.012 : 0) + (over ? 0.016 : 0);
-    var hem = crop ? 0.085 : (over ? -0.078 : -0.058), waist = (fem ? 0.126 : 0.158) * ws + loose + (over ? 0.012 : 0);
-    var chest = (fem ? 0.163 : 0.184) * ws + loose, shR = ((D.shX - 0.002) + loose * 0.5) * (tank ? 0.9 : 1);
-    var hemR = crop && !hoodie ? Math.max(waist * 1.16, 0.14) : Math.max(waist * 1.1, 0.163 * (fem ? 1.06 : 1));
-    var tpts = [[hem - 0.012, hemR * 0.9], [hem - 0.004, hemR * 0.99], [hem + 0.012, hemR], [hem + 0.06, lerp(hemR, waist, 0.4)], [Math.max(0.13, hem + 0.1), waist], [0.25, chest], [D.shY - 0.03, shR * 0.99], [D.shY + 0.012, shR * 0.95], [D.shY + 0.05, shR * 0.72], [D.neckY - 0.014, 0.098], [D.neckY + 0.004, 0.068], [D.neckY + 0.008, 0.058]];
-    if (hoodie) tpts.splice(0, 3, [hem - 0.0, hemR * 0.9], [hem + 0.006, hemR * 0.985], [hem + 0.03, hemR * 0.99], [hem + 0.045, hemR * 1.06]);
-    var tprof = prof(tpts, 20);
-    var tF = function (v) {
-      var a = Math.atan2(v.x, v.z), y = v.y, front = v.z > 0 ? 1 : 0, zs = lerp(0.74, 0.6, sstep(-0.05, D.shY, y));
-      v.z *= zs;
-      if (front) v.z += (fem ? 0.014 : 0.012) * gauss((y - (fem ? 0.265 : 0.28)) * (y - (fem ? 0.265 : 0.28)) / 0.008) * Math.cos(a) * (over || hoodie ? 0.6 : 1);
-      else v.z -= 0.012 * gauss((y - 0.3) * (y - 0.3) / 0.012) * -Math.cos(a);
-      v.z -= 0.008 * sstep(0.3, D.neckY, y);                                                // hombros levemente hacia atrás
-      if (y < 0.2) { var k = 1 + (hoodie ? 0.012 : 0.02) * Math.sin(a * 5 + y * 26) * sstep(0.2, hem + 0.02, y) * (1 - 0.5 * front); v.x *= k; v.z *= k; }   // caída de la tela
-      if (hoodie && y < hem + 0.036) { var rb = 1 + 0.008 * Math.sin(a * 44); v.x *= rb; v.z *= rb; }
-    };
-    var pelGeo = pelB.build(); pelGeo.translate(0, -0.06, 0);       // el pantalón vive en la misma malla que la remera: una llamada menos y sin cortes entre ambos
-    b = new Builder(); b.add(pelGeo, { raw: true }); var nPel = b.n;
-    b.add(sculpt(new T.LatheGeometry(tprof, 22), tF), { c: function (v, c) {
-      c.copy(shirt);
-      if (jersey) { var a0 = Math.abs(Math.atan2(v.x, v.z)); if (a0 > 1.2 && a0 < 1.94 && v.y < D.shY - 0.05) c.copy(accent); if (v.y < hem + 0.02) c.copy(accent); }
-      if (hoodie && v.y < hem + 0.04) c.copy(shirtD);
-      // luz horneada en el color: pliegues suaves, axila, cintura y costura del ruedo (algodón mate, sin brillo)
-      var a = Math.atan2(v.x, v.z), y = v.y, ax = Math.abs(v.x), kf = 1 + 0.1 * Math.sin(a * 5 + y * 26) * sstep(0.2, hem + 0.02, y);
-      kf *= 1 - 0.12 * sstep(chest * 0.7, chest * 0.96, ax) * gauss((y - 0.28) * (y - 0.28) / 0.002);
-      kf *= 1 - 0.08 * gauss((y - 0.13) * (y - 0.13) / 0.003) * (0.6 + 0.4 * Math.sin(a * 3 + 0.6));
-      kf *= 1 - 0.1 * gauss((y - (hem + 0.014)) * (y - (hem + 0.014)) / 0.00004) - 0.04 * sstep(hem + 0.05, hem, y);
-      c.r *= kf; c.g *= kf; c.b *= kf;
-    }, pbr: COT, uv: R_FABRIC });
-    var band = function (y0, y1) { return bandOf(tprof, y0, y1, 6); };
+    var ws = fem ? 0.92 : (ch.build || 1), loose = (hoodie ? 0.013 : 0) + (over ? 0.012 : 0), nk = D.neck, kY = D.shY / 0.378;
+    var hem = crop ? 0.085 : (over ? -0.078 : -0.058), AU = D.armU, AF = D.armF, sR = (fem ? 0.041 : 0.051) * (ch.build || 1), eR = sR * 0.88, wR = fem ? 0.027 : 0.037;
+    var slR = sR + (hoodie ? 0.015 : (over ? 0.014 : 0.009)), sl = over ? 0.74 : 0.6, st = [], k;
+    var waistW = (fem ? 0.122 : 0.151) * ws + loose, hipW = crop ? waistW * (hoodie ? 1.04 : 1.07) : Math.max(waistW * 1.06, fem ? 0.172 : 0.166), chestW = (fem ? 0.146 : 0.172) * ws + loose;
+    if (tank) { st = [[AU * 0.44, sR * 0.98], [AU * 0.62, sR], [AU * 0.82, sR * 0.95], [AU, eR], [AU + eR * 0.5, eR * 0.86], [AU + eR * 0.85, eR * 0.45]]; }
+    else if (longS) {
+      var cuff = wR + 0.013, fr = slR * 0.84; st = [[AU * 0.44, slR * 1.03, 0.004], [AU * 0.62, slR * 0.98, 0.003], [AU * 0.78, slR * 0.97], [AU - 0.034, slR * 0.97], [AU - 0.014, slR * 0.93], [AU + 0.006, slR * 0.91], [AU + 0.026, slR * 0.93], [AU + 0.05, slR * 0.93], [AU + AF * 0.35, fr * 1.03], [AU + AF * 0.55, fr * 0.97, 0.003], [AU + AF - 0.07, fr * 0.92, 0.004], [AU + AF - 0.052, fr * 0.95, 0.003], [AU + AF - 0.04, cuff], [AU + AF - 0.02, cuff], [AU + AF - 0.004, cuff], [AU + AF, cuff * 0.9], [AU + AF - 0.012, cuff * 0.74]];
+    } else st = [[AU * 0.42, slR * 1.04, 0.003], [AU * sl * 0.82, slR * 1.03, 0.003], [AU * sl - 0.012, slR * 1.04, 0.003], [AU * sl - 0.001, slR * 1.045, 0.003], [AU * sl + 0.003, slR * 1.01, 0.003], [AU * sl - 0.003, slR * 0.95, 0.003], [AU * sl - 0.03, slR * 0.93, 0.002]];
+    var top = buildTop(D, { hem: hem, hip: hipW, waist: waistW, chest: chestW, sh: D.shX - (fem ? 0.01 : 0.014) + loose * 0.4 - (tank ? 0.012 : 0), depth: (fem ? 0.111 : 0.123) * (0.5 + 0.5 * ws) + loose * 0.8, bust: fem ? 0.016 * (over || hoodie ? 0.6 : 1) : 0, neckW: nk + (hoodie ? 0.02 : 0.016),
+      armB: D.shY - (fem ? 0.072 : 0.086) - loose * 0.8, armT: D.shY + (fem ? 0.044 : 0.047) + loose * 0.3, fold: hoodie ? 0.005 : 0.0045, rib: hoodie, skinSl: tank, st: st, slFold: tank ? 0 : (hoodie ? 0.035 : 0.03), delt: tank ? sR * 1.04 : slR * (longS ? 1.05 : 1.06) });
+    b = new Builder(); var G = top.G, nST = st.length, hemS = longS || tank ? 99 : 3;
+    G.into(b, COT, R_FABRIC, function (x, y, z, id, c) {
+      c.copy(shirt); var m = top.meta[id], kf = 1, a = Math.atan2(x, z);
+      if (tank && id >= top.nTor) { c.copy(skin); return SKIN; }
+      if (!m || m[2] < 0.5) {
+        if (jersey) { var a0 = Math.abs(a); if (a0 > 1.2 && a0 < 1.94 && y < D.shY - 0.1) c.copy(accent); if (y < hem + 0.02) c.copy(accent); }
+        if (hoodie && y < hem + 0.04) c.copy(shirtD);
+        // luz horneada: pliegues, cintura y costura del ruedo (algodón mate)
+        var sp = Math.abs(Math.sin(a));
+        kf += 0.1 * Math.sin(a * 5 + y * 24) * sstep(0.62 * D.shY, hem + 0.02, y) * (0.5 + 0.5 * sp) + 0.05 * gauss((y - 0.66 * D.shY) * (y - 0.66 * D.shY) / 0.004) * sp * sp * Math.sin(y * 95 + Math.cos(a) * 5);
+        kf *= 1 - 0.1 * gauss((y - (hem + 0.02)) * (y - (hem + 0.02)) / 0.00005);
+      }
+      if (m) {
+        var t = top.th(m[1]), low = 0.5 - 0.5 * Math.cos(t);
+        kf *= 1 - 0.1 * low * low * (m[2] < 1.5 ? 1 - Math.abs(m[2] - 0.35) : 0.5);
+        kf *= 1 + 0.08 * Math.sin(t * 3 + m[3] * 40 + m[0]) * sstep(0.05, 0.14, m[3]);
+        if (jersey && m[2] > 0.9) c.copy(accent);
+        if (longS && m[4] >= nST - 5) c.copy(shirtD);
+        if (m[4] >= hemS) c.copy(shirtD).multiplyScalar(m[4] > hemS + 1 ? 0.7 : 1);
+        if (longS && m[3] > AU - 0.05 && m[3] < AU + 0.06) kf *= 1 + 0.07 * Math.sin(m[3] * 150 + t * 2);
+      }
+      c.multiplyScalar(kf);
+    });
+    var nG = b.n, nI = b.I.length;
+    var P = function (rc, cy, h, back, xo, nx, ny, off, w, c) { top.print(b, rc, cy, h, back, xo || 0, nx, ny, off || 0.003, { c: c || shirt }, w); };
+    var ink = redShirt || !lightShirt ? R_VANSW : R_VANSK;
     var backPrint = function () {
       var dsg = ch.design || 'logo';
-      if (dsg === 'rose') b.add(patch(band(0.12, 0.355), 0, 8, PI - 0.42, 0.84, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_ROSEK : R_ROSEW });
-      else if (dsg === 'badge') b.add(patch(band(0.14, 0.355), 0, 8, PI - 0.52, 1.04, tF, 0.003), { c: shirt, pbr: FAB, uv: R_BADGE });
-      else b.add(patch(band(0.215, 0.345), 0, 10, PI - 0.66, 1.32, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_VANSK : R_VANSW });
+      if (dsg === 'rose') P(lightShirt ? R_ROSEK : R_ROSEW, 0.25 * kY, crop ? 0.17 : 0.2, 1, 0, 6, 6);
+      else if (dsg === 'badge') P(R_BADGE, 0.255 * kY, crop ? 0.17 : 0.19, 1, 0, 6, 6);
+      else P(lightShirt ? R_VANSK : R_VANSW, 0.285 * kY, (fem ? 0.086 : 0.1), 1, 0, 8, 4);
       if (dsg === 'checker') {         // guarda de damero en el ruedo
-        var cr2 = [R_CHECK[0], R_CHECK[1], R_CHECK[2], R_CHECK[1] + (R_CHECK[3] - R_CHECK[1]) * 0.25], hb = band(hem + (hoodie ? 0.046 : 0.004), hem + (hoodie ? 0.086 : 0.044)), k9;
-        for (k9 = 0; k9 < 4; k9++) b.add(patch(hb, 0, 7, k9 * PI / 2, PI / 2, tF, 0.0026), { c: '#8c8b88', pbr: FAB, uv: cr2 });
+        var cr2 = [R_CHECK[0], R_CHECK[1], R_CHECK[2], R_CHECK[1] + (R_CHECK[3] - R_CHECK[1]) * 0.25], k9, y9 = hem + (hoodie ? 0.07 : 0.026), v9 = new T.Vector3(), w9 = new T.Vector3(), per = 0;
+        for (k9 = 0; k9 <= 48; k9++) { top.S(k9 / 48 * TAU, y9, 0, v9); if (k9) per += v9.distanceTo(w9); w9.copy(v9); }
+        var nT = Math.round(per / 0.16);
+        for (k9 = 0; k9 < nT; k9++) (function (q) { b.add(gridSurf(6, 2, function (u, v, o) { top.S((q + u) / nT * TAU, y9 + 0.04 * (v - 0.5), 0.0028, o); }), { c: '#8c8b88', pbr: FAB, uv: cr2 }); })(k9);
       }
     };
     // cuello
-    var nk = D.neck;
     if (hoodie) {
-      // capucha con espesor, apoyada en la espalda
-      b.add(sculpt(sph(1, 20, 14), function (v) {
-        var y = v.y, z = v.z; v.x *= 0.118 * (1 - 0.25 * (y < 0 ? -y : 0)); v.y = y * 0.078; v.z = z * 0.072;
+      b.add(sculpt(sph(1, 18, 12), function (v) {          // capucha con espesor, apoyada en la espalda
+        var y = v.y, z = v.z; v.x *= 0.122 * (1 - 0.25 * (y < 0 ? -y : 0)); v.y = y * 0.078; v.z = z * 0.07;
         v.y -= 0.03 * z * z; if (z > 0.2) v.y -= 0.022 * sstep(0.2, 1, z);
-      }), { c: shirt, pbr: FAB, uv: R_FABRIC, p: [0, D.neckY - 0.03, -0.088], r: [-0.42, 0, 0] });
-      b.add(sculpt(tor(1, 0.3, 8, 22), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * 0.079; v.z = y * 0.07 - 0.008; v.y = z * 0.075 - 0.022 * sstep(0.2, 1, y); }), { c: shirtD, pbr: FAB, p: [0, D.neckY - 0.012, 0] });
-    } else if (jersey) {
-      b.add(sculpt(tor(1, 0.16, 7, 22), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * 0.072; v.z = y * 0.066 - 0.006; v.y = z * 0.07 - 0.02 * sstep(0.2, 1, y); }), { c: accent, pbr: FAB, p: [0, D.neckY - 0.004, 0] });
+      }), { c: shirt, pbr: FAB, uv: R_FABRIC, p: [0, D.neckY - 0.03, -0.092], r: [-0.42, 0, 0] });
+      b.add(sculpt(tor(1, 0.3, 7, 20), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * (nk + 0.022); v.z = y * (nk + 0.015) - 0.01; v.y = z * 0.075 - 0.022 * sstep(0.2, 1, y); }), { c: shirtD, pbr: FAB, p: [0, D.neckY - 0.008, 0] });
     } else {
-      b.add(sculpt(tor(1, 0.15, 7, 22), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * (nk + 0.018); v.z = y * (nk + 0.014) - 0.003; v.y = z * 0.07 - 0.012 * sstep(0.2, 1, y); }), { c: shirtD, pbr: FAB, p: [0, D.neckY + 0.002, 0] });
+      b.add(sculpt(tor(1, 0.15, 6, 22), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * (nk + 0.017); v.z = y * (nk + 0.012) - 0.01; v.y = z * 0.07 - 0.012 * sstep(0.2, 1, y); }), { c: jersey ? accent : shirtD, pbr: FAB, p: [0, D.neckY + 0.002, 0] });
     }
+    b.add(lathe([[D.neckY - 0.02, nk + 0.015], [D.neckY + 0.004, nk + 0.004], [D.neckY + 0.02, nk * 0.96], [D.neckY + 0.032, nk * 0.7]], 14, 4), { c: skin, pbr: SKIN, p: [0, 0, -0.01] });          // base del cuello, fija al pecho
+    var prA = b.n;
     // estampas
-    if (jersey) {
-      b.add(patch(band(0.2, 0.33), 0, 10, -0.62, 1.24, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
-      b.add(patch(band(0.24, 0.39), 0, 10, PI - 0.72, 1.44, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
-      b.add(patch(band(0.07, 0.225), 0, 6, PI - 0.36, 0.72, tF, 0.003), { c: shirt, pbr: FAB, uv: R_NUM });
-    } else if (hoodie) {
-      b.add(patch(band(crop ? 0.2 : 0.21, crop ? 0.31 : 0.33), 0, 8, -0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: redShirt || !lightShirt ? R_VANSW : R_VANSK });
-      if (!crop) {
-        b.add(patch(band(-0.02, 0.115), 0, 10, -0.66, 1.32, function (v) { tF(v); }, 0.007), { c: shirtD, pbr: FAB, uv: R_FABRIC });      // bolsillo canguro
-      }
+    if (jersey) { P(R_MAL, 0.265, 0.06, 0, 0, 8, 4); P(R_MAL, 0.315, 0.065, 1, 0, 8, 4); P(R_NUM, 0.15, 0.14, 1, 0, 6, 6); }
+    else if (hoodie) {
+      P(ink, 0.275 * kY, fem ? 0.08 : 0.095, 0, 0, 8, 5);
+      if (!crop) P(R_FABRIC, 0.06, 0.12, 0, 0, 8, 4, 0.007, 0.22, shirtD);      // bolsillo canguro
       backPrint();
-    } else if (ch.logo === 'M') {
-      b.add(patch(band(0.215, 0.335), 0, 8, -0.25, 0.5, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                                // M con cuernos al centro del pecho
-      b.add(patch(band(0.095, 0.37), 0, 12, PI - 0.58, 1.16, tF, 0.003), { c: shirt, pbr: FAB, uv: R_BMXBACK });                          // espalda: rueda de rayos + FIRST IN BMX
-      b.add(patch(band(0.05, 0.086), 0, 6, PI - 0.29, 0.58, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
-    } else if (ch.logo === 'VANS') {
-      b.add(patch(band(0.215, 0.335), 0, 8, -0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_VANSK : R_VANSW });
-      b.add(patch(band(0.1, 0.355), 0, 10, PI - 0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });
-    } else {
-      b.add(patch(band(0.275, 0.335), 0, 5, 0.12, 0.42, tF, 0.0028), { c: shirt, pbr: FAB, uv: redShirt || !lightShirt ? R_VANSW : R_VANSK });   // logo chico al pecho
-      if (ch.backPrint !== false) backPrint();
-    }
-    // costuras de los hombros
-    if (!hoodie) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[sx * 0.07, D.neckY - 0.006, -0.012], [sx * D.shX * 0.72, D.shY + 0.052, -0.012], [sx * (D.shX + 0.005), D.shY + 0.03, -0.01]], 0.0022, { c: shirtD, pbr: FAB }, 4, 6, false); }
-    var teeMesh = b.mesh('torso'); torso.add(teeMesh);
-    // la parte baja de la remera acompaña a la cadera y la de arriba al pecho; además se aparta de la cadera y de los muslos al flexionar (sin atravesar el pantalón)
+    } else if (ch.logo === 'M') { P(R_MLOGO, 0.272, 0.115, 0, 0, 4, 5); P(R_BMXBACK, 0.245, 0.25, 1, 0, 8, 8); P(R_MAL, 0.078, 0.034, 1, 0, 6, 2); }
+    else if (ch.logo === 'VANS') { P(lightShirt ? R_VANSK : R_VANSW, 0.275, 0.085, 0, 0, 8, 4); P(R_MLOGO, 0.235, 0.24, 1, 0, 6, 8); }
+    else { P(ink, 0.3 * kY, 0.042, 0, 0.068, 4, 2, 0.0028); if (ch.backPrint !== false) backPrint(); }
+    var pN0 = b.n, teeMesh = skinMesh(b.build(), 1 + 4 * LVL, 'torso'); torso.add(teeMesh);
+    // deformación en vivo: mangas con el brazo, ruedo con la cadera y apartado de los muslos
     (function () {
-      var ga = teeMesh.geometry, pa = ga.attributes.position, na = ga.attributes.normal, n = pa.count, k, L = 12;
-      var rest = pa.array.slice(), restN = na.array.slice(), pz = pa.array.slice(), idx = [], lv = [], cl = [];
-      for (k = 0; k < n; k++) { var yy = rest[k * 3 + 1], uu = k < nPel ? 0 : sstep(-0.03, 0.18, yy); if (uu < 0.999) { idx.push(k); lv.push(Math.round(uu * (L - 1))); if (k >= nPel) cl.push(k); } }
-      var mats = [], eu = new T.Euler(), dm = new T.Object3D(), im = new T.Matrix4(), sg = new T.Vector3(), q = new T.Vector3(), w = new T.Vector3();
-      for (k = 0; k < L; k++) mats.push(new T.Matrix4());
-      var thr = function (t) { var P = H.thP, j = 0; while (j < P.length - 2 && t > P[j + 1][0]) j++; return lerp(P[j][1], P[j + 1][1], clamp((t - P[j][0]) / (P[j + 1][0] - P[j][0]), 0, 1)); };
-      H.tee = { sway: dm, nPel: nPel, last: [9, 9, 9, 9, 9], apply: function (pi, tw, tr, sx, sz) {
-        var l = this.last;
-        if (Math.abs(l[0] - pi) + Math.abs(l[1] - tw) + Math.abs(l[2] - tr) + Math.abs(l[3] - sx) + Math.abs(l[4] - sz) < 0.002) return;
-        l[0] = pi; l[1] = tw; l[2] = tr; l[3] = sx; l[4] = sz;
-        var j, v = new T.Vector3(), nv = new T.Vector3(), wr = 0.014 * clamp(Math.abs(pi) / 0.7, 0, 1);
-        for (j = 0; j < L; j++) { var f = 1 - j / (L - 1); eu.set(-pi * f + sx * f, -tw * f, -tr * f + sz * f, 'ZXY'); mats[j].makeRotationFromEuler(eu); }
-        var nr = na.array;
-        for (j = 0; j < idx.length; j++) {
-          var i3 = idx[j] * 3, M = mats[lv[j]];
-          v.set(rest[i3], rest[i3 + 1], rest[i3 + 2]);
-          if (wr > 0.001 && idx[j] >= nPel) { var ry = rest[i3 + 1], kk = 1 + wr * Math.sin(ry * 74 + Math.atan2(rest[i3], rest[i3 + 2]) * 2) * gauss((ry - 0.1) * (ry - 0.1) / 0.0025); v.x *= kk; v.z *= kk; }      // arruga de la cintura al inclinarse
-          v.applyMatrix4(M); pz[i3] = v.x; pz[i3 + 1] = v.y; pz[i3 + 2] = v.z;
-          nv.set(restN[i3], restN[i3 + 1], restN[i3 + 2]).transformDirection(M); nr[i3] = nv.x; nr[i3 + 1] = nv.y; nr[i3 + 2] = nv.z;
+      var ga = teeMesh.geometry, pa = ga.attributes.position, na = ga.attributes.normal, n = pa.count, ix = ga.index.array, k;
+      liveNormals(pa.array, na.array, ix, nG, nI, top.twin);
+      for (k = prA; k < pN0; k++) {          // la estampa toma la normal de la tela de abajo: no se nota el recorte
+        var b0 = [9, 9, 9], bi = [0, 0, 0], kk, px = pa.array, nn = na.array, k3 = k * 3, q3, d0, w3, N3 = [0, 0, 0], a3;
+        for (kk = 0; kk < nG; kk++) {
+          q3 = kk * 3; if (Math.abs(px[q3 + 1] - px[k3 + 1]) > 0.06 || nn[q3] * nn[k3] + nn[q3 + 1] * nn[k3 + 1] + nn[q3 + 2] * nn[k3 + 2] < 0.2) continue;
+          d0 = (px[q3] - px[k3]) * (px[q3] - px[k3]) + (px[q3 + 1] - px[k3 + 1]) * (px[q3 + 1] - px[k3 + 1]) + (px[q3 + 2] - px[k3 + 2]) * (px[q3 + 2] - px[k3 + 2]);
+          w3 = d0 < b0[0] ? 0 : (d0 < b0[1] ? 1 : (d0 < b0[2] ? 2 : 3)); if (w3 < 3) { b0.splice(w3, 0, d0); bi.splice(w3, 0, kk); b0.length = bi.length = 3; }
         }
-        na.needsUpdate = true;
-      }, collide: function (tm, kn) {
-        var pr = pa.array, j, i, o;
-        im.copy(tm).invert();
-        for (j = 0; j < idx.length; j++) { o = idx[j] * 3; pr[o] = pz[o]; pr[o + 1] = pz[o + 1]; pr[o + 2] = pz[o + 2]; }
+        for (kk = 0; kk < 3; kk++) if (b0[kk] < 9) for (a3 = 0; a3 < 3; a3++) N3[a3] += nn[bi[kk] * 3 + a3] / (b0[kk] + 1e-5);
+        d0 = Math.sqrt(N3[0] * N3[0] + N3[1] * N3[1] + N3[2] * N3[2]); if (d0 > 0) for (a3 = 0; a3 < 3; a3++) nn[k3 + a3] = N3[a3] / d0;
+      }
+      var rest = pa.array.slice(), rn = na.array.slice(), hl = [], wk = [], cl = [], isC = new Uint8Array(n), HL = 12;
+      for (k = 0; k < n; k++) {          // huesos: 1 + lado·2·LVL (hombro, codo); la falda de la remera (cl) la mueve la CPU con el hueso identidad
+        var x = rest[k * 3], y = rest[k * 3 + 1], z = rest[k * 3 + 2], m = k < nG ? top.meta[k] : null, sd = m ? m[0] : (x >= 0 ? 0 : 1);
+        if (m) {
+          if (longS && m[3] > AU - 0.055) setW(teeMesh, k, 0, 1 + sd * 2 * LVL + LVL, sstep(AU - 0.055, AU + 0.055, m[3]), 1);
+          else setW(teeMesh, k, 0, 1 + sd * 2 * LVL, m[2] >= 1 ? 1 : lerp(top.w0[m[1]], 1, Math.sin(m[2] * PI / 2)), 1);
+        } else if (y < 0.178) { teeMesh.geometry.attributes.skinWeight.array[k * 4] = 1; isC[k] = 1; cl.push(k); hl.push(Math.round(sstep(-0.03, 0.18, y) * (HL - 1))); wk.push(Math.sin(y * 74 + Math.atan2(x, z) * 2) * gauss((y - 0.1) * (y - 0.1) / 0.0025)); }
+        else setW(teeMesh, k, 0, 1 + sd * 2 * LVL, top.wTor(x, y, z), 1);
+      }
+      for (k = 0; k < top.twin.length; k += 2) for (var t4 = 0; t4 < 4; t4++) { teeMesh.geometry.attributes.skinIndex.array[top.twin[k] * 4 + t4] = teeMesh.geometry.attributes.skinIndex.array[top.twin[k + 1] * 4 + t4]; teeMesh.geometry.attributes.skinWeight.array[top.twin[k] * 4 + t4] = teeMesh.geometry.attributes.skinWeight.array[top.twin[k + 1] * 4 + t4]; }
+      var tri = []; for (k = 0; k < nI; k += 3) if (isC[ix[k]] || isC[ix[k + 1]] || isC[ix[k + 2]]) tri.push(ix[k], ix[k + 1], ix[k + 2]);
+      tri = new Uint16Array(tri); cl = new Uint16Array(cl); hl = new Uint8Array(hl); wk = new Float32Array(wk);
+      var nCg = 0, c0 = 1e9, c1 = 0; for (k = 0; k < cl.length; k++) if (cl[k] < nG) nCg = k + 1; else { c0 = Math.min(c0, cl[k]); c1 = Math.max(c1, cl[k]); }
+      var rim = {}, rimL = []; for (k = 0; k < tri.length; k++) if (!isC[tri[k]] && !rim[tri[k]]) { rim[tri[k]] = 1; rimL.push(tri[k]); }
+      var hm = new Float32Array(HL * 12), A = new Float32Array(LVL * 12), E = new Float32Array(LVL * 12), Ch = new Float32Array(LVL * 12), BM = teeMesh.userData.sk.boneMatrices, EJ = [0, 1].map(function (s) { return top.J[s].clone().addScaledVector(top.dir[s], AU); });
+      var eu = new T.Euler(), dm = new T.Object3D(), mt = new T.Matrix4(), im = new T.Matrix4(), q = new T.Quaternion(), qi = new T.Quaternion(), f = new T.Vector3(), last = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9];
+      pa.setUsage(T.DynamicDrawUsage); na.setUsage(T.DynamicDrawUsage);
+      var TB = H.thP, TN = 24, thT = new Float32Array(TN + 1); for (k = 0; k <= TN; k++) { var tt0 = k / TN, jj = 0; while (jj < TB.length - 2 && tt0 > TB[jj + 1][0]) jj++; thT[k] = lerp(TB[jj][1], TB[jj + 1][1], clamp((tt0 - TB[jj][0]) / (TB[jj + 1][0] - TB[jj][0]), 0, 1)); }
+      H.tee = { sway: dm, nG: nG, nI: nI, dU: [new T.Vector3(), new T.Vector3()], dF: [new T.Vector3(), new T.Vector3()], clav: [new T.Vector3(), new T.Vector3()], apply: function (pi, tw, tr, sx, sz, tm, kn) {
+        var j, s, k, o, p = pa.array, nr = na.array, wr = 0.014 * clamp(Math.abs(pi) / 0.7, 0, 1);
+        for (s = 0; s < 2; s++) {
+          q.setFromUnitVectors(top.dir[s], this.dU[s]); levelMats(A, q, top.J[s], this.clav[s].x, this.clav[s].y, this.clav[s].z); putBones(BM, 1 + s * 2 * LVL, A);
+          if (longS) { f.copy(this.dF[s]).applyQuaternion(qi.copy(q).invert()); q.setFromUnitVectors(top.dir[s], f); levelMats(E, q, EJ[s], 0, 0, 0); chainLevels(Ch, A, E); putBones(BM, 1 + s * 2 * LVL + LVL, Ch); }
+        }
+        // la falda solo se recalcula si cambió la cadera, el torso o las rodillas
+        var nw = [pi, tw, tr, sx, sz, kn[0].x, kn[0].y, kn[0].z, kn[1].x, kn[1].y, kn[1].z], df = 0; for (k = 0; k < 11; k++) df += Math.abs(nw[k] - last[k]); if (df < 0.012) return; for (k = 0; k < 11; k++) last[k] = nw[k];
+        for (j = 0; j < HL; j++) { var g = 1 - j / (HL - 1), e; eu.set(-pi * g + sx * g, -tw * g, -tr * g + sz * g, 'ZXY'); mt.makeRotationFromEuler(eu); e = mt.elements; o = j * 12; hm[o] = e[0]; hm[o + 1] = e[4]; hm[o + 2] = e[8]; hm[o + 4] = e[1]; hm[o + 5] = e[5]; hm[o + 6] = e[9]; hm[o + 8] = e[2]; hm[o + 9] = e[6]; hm[o + 10] = e[10]; }
         for (j = 0; j < cl.length; j++) {
-          o = cl[j] * 3; w.set(pz[o], pz[o + 1], pz[o + 2]).applyMatrix4(tm);
-          var moved = false;
-          if (w.y > -0.15 && w.y < 0.17) { var rp = profR(pelP, w.y) + 0.009 + 0.014 * sstep(0.0, -0.05, w.z), qx = w.x / (pw * rp), qz = w.z / (zk * rp), qq = qx * qx + qz * qz; if (qq < 1 && qq > 1e-6) { var s = 1 / Math.sqrt(qq); w.x *= s; w.z *= s; moved = true; } }
-          for (i = 0; i < 2; i++) {
-            var Jx = i ? -D.hipX : D.hipX; sg.set(kn[i].x - Jx, kn[i].y - D.hipY, kn[i].z); var l2 = sg.lengthSq(), ln = Math.sqrt(l2);
-            q.set(w.x - Jx, w.y - D.hipY, w.z); var dt = q.dot(sg) / l2, tt = clamp(dt, 0, 1), rr = thr(tt);
-            if (dt < 0) { var u = -dt * ln / (0.5 * H.thP[0][1]); rr *= Math.sqrt(Math.max(0, 1 - u * u)); }
-            rr += 0.008;
-            var cx = Jx + sg.x * tt, cy = D.hipY + sg.y * tt, cz = sg.z * tt, dx = w.x - cx, dy = w.y - cy, dz = w.z - cz, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (dd < rr && dd > 1e-4) { var fk = rr / dd; w.set(cx + dx * fk, cy + dy * fk, cz + dz * fk); moved = true; }
-          }
-          if (moved) { w.applyMatrix4(im); pr[o] = w.x; pr[o + 1] = w.y; pr[o + 2] = w.z; }
+          o = cl[j] * 3; var x = rest[o], y = rest[o + 1], z = rest[o + 2], l = hl[j] * 12, kw = 1 + wr * wk[j]; x *= kw; z *= kw;
+          p[o] = hm[l] * x + hm[l + 1] * y + hm[l + 2] * z; p[o + 1] = hm[l + 4] * x + hm[l + 5] * y + hm[l + 6] * z; p[o + 2] = hm[l + 8] * x + hm[l + 9] * y + hm[l + 10] * z;
+          if (j >= nCg) { x = rn[o]; y = rn[o + 1]; z = rn[o + 2]; nr[o] = hm[l] * x + hm[l + 1] * y + hm[l + 2] * z; nr[o + 1] = hm[l + 4] * x + hm[l + 5] * y + hm[l + 6] * z; nr[o + 2] = hm[l + 8] * x + hm[l + 9] * y + hm[l + 10] * z; }
         }
-        pa.needsUpdate = true;
+        // apartar el ruedo de la cadera y de los muslos (en espacio de la cadera)
+        var t = tm.elements; im.copy(tm).invert(); var v = im.elements;
+        for (j = 0; j < cl.length; j++) {
+          o = cl[j] * 3; x = p[o]; y = p[o + 1]; z = p[o + 2]; if (y > 0.17) continue; var off = cl[j] >= nG ? 0.003 : 0, X = t[0] * x + t[4] * y + t[8] * z + t[12], Y = t[1] * x + t[5] * y + t[9] * z + t[13], Z = t[2] * x + t[6] * y + t[10] * z + t[14], moved = false, fr0 = sstep(-0.15, 0.07, Z) * sstep(0.11, hem, rest[o + 1]);
+          if (fr0 > 0) { var mx = sstep(-0.16, 0.16, X), fl = lerp(Math.max(0, kn[1].z), Math.max(0, kn[0].z), mx) / D.leg, ky = lerp(kn[1].y, kn[0].y, mx); fl = sstep(0.25, 0.95, fl) * sstep(D.hipY - D.leg, D.hipY - 0.1, ky); if (fl > 0) { Y += fr0 * fl * 0.085 + fl * sstep(D.hipY - 0.03, D.hipY + 0.08, ky) * 0.085 * sstep(0.11, hem, rest[o + 1]) * sstep(-0.16, -0.06, Z); Z += fr0 * fl * 0.02; moved = true; } }          // el ruedo se junta en la falda al flexionar
+          if (Y > -0.15 && Y < 0.17) { var rp = profR(pelP, Y) + 0.013 + off + 0.014 * sstep(0, -0.05, Z) + 0.008 * clamp(kn[X >= 0 ? 0 : 1].z / D.leg, 0, 1) * sstep(0.1, 0.04, Y) * sstep(0.02, 0.1, Math.abs(X)), qx = X / (pw * rp), qz = Z / (zk * rp), qq = qx * qx + qz * qz; if (qq < 1 && qq > 1e-6) { var sc = 1 / Math.sqrt(qq); X *= sc; Z *= sc; moved = true; } }
+          for (s = 0; s < 2; s++) {
+            var Jx = s ? -D.hipX : D.hipX, sx0 = kn[s].x - Jx, sy0 = kn[s].y - D.hipY, sz0 = kn[s].z, l2 = sx0 * sx0 + sy0 * sy0 + sz0 * sz0, dt = ((X - Jx) * sx0 + (Y - D.hipY) * sy0 + Z * sz0) / l2, tt = dt < 0 ? 0 : (dt > 1 ? 1 : dt), rr = thT[Math.round(tt * TN)];
+            if (dt < 0) { var u = -dt * Math.sqrt(l2) / (0.95 * thT[0]); rr *= Math.sqrt(Math.max(0, 1 - u * u)); }
+            rr += 0.015 + off; var dx = X - Jx - sx0 * tt, dy = Y - D.hipY - sy0 * tt, dz = Z - sz0 * tt, dd = dx * dx + dy * dy + dz * dz;
+            if (dd < rr * rr && dd > 1e-8) { var fk = rr / Math.sqrt(dd) - 1; X += dx * fk; Y += dy * fk; Z += dz * fk; moved = true; }
+          }
+          if (moved) { p[o] = v[0] * X + v[4] * Y + v[8] * Z + v[12]; p[o + 1] = v[1] * X + v[5] * Y + v[9] * Z + v[13]; p[o + 2] = v[2] * X + v[6] * Y + v[10] * Z + v[14]; }
+        }
+        for (j = 0; j < nCg; j++) { o = cl[j] * 3; nr[o] = nr[o + 1] = nr[o + 2] = 0; }
+        for (k = 0; k < tri.length; k += 3) {
+          var a = tri[k] * 3, b1 = tri[k + 1] * 3, c = tri[k + 2] * 3, ax = p[a], ay = p[a + 1], az = p[a + 2], ux = p[b1] - ax, uy = p[b1 + 1] - ay, uz = p[b1 + 2] - az, vx = p[c] - ax, vy = p[c + 1] - ay, vz = p[c + 2] - az, n1 = uy * vz - uz * vy, n2 = uz * vx - ux * vz, n3 = ux * vy - uy * vx;
+          nr[a] += n1; nr[a + 1] += n2; nr[a + 2] += n3; nr[b1] += n1; nr[b1 + 1] += n2; nr[b1 + 2] += n3; nr[c] += n1; nr[c + 1] += n2; nr[c + 2] += n3;
+        }
+        for (j = 0; j < nCg; j++) { o = cl[j] * 3; x = nr[o]; y = nr[o + 1]; z = nr[o + 2]; l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); nr[o] = x * l; nr[o + 1] = y * l; nr[o + 2] = z * l; }
+        for (j = 0; j < rimL.length; j++) { o = rimL[j] * 3; nr[o] = rn[o]; nr[o + 1] = rn[o + 1]; nr[o + 2] = rn[o + 2]; }
+        if (pa.addUpdateRange) { var gN = (cl[nCg - 1] + 1) * 3; [pa, na].forEach(function (t) { t.clearUpdateRanges(); t.addUpdateRange(0, gN); if (c1) t.addUpdateRange(c0 * 3, (c1 - c0 + 1) * 3); }); }
+        pa.needsUpdate = true; na.needsUpdate = true;
       } };
       H.sway.push({ o: dm, len: 0.1, k: 0.9, torso: true });
     })();
@@ -1494,7 +1817,7 @@
     if (hoodie) {          // cordones de la capucha (se mueven solos)
       for (i = 0; i < 2; i++) {
         sx = i ? -1 : 1;
-        var sg = new T.Group(); sg.position.set(sx * 0.034, D.neckY - 0.034, 0.078);
+        var sg = new T.Group(); sg.position.set(sx * 0.034, D.neckY - 0.034, top.S(0.45, D.neckY - 0.034, 0, new T.Vector3()).z + 0.006);
         var sb = new Builder();
         tube(sb, [[0, 0, 0], [0, -0.05, 0.004], [0, -0.105, 0.002]], 0.0034, { c: '#f2efe8', pbr: FAB }, 5, 6);
         sb.add(capsule(0.012, 0.0045, 0.0045, 6), { c: '#cfcac0', pbr: GLOSS, p: [0, -0.12, 0.002] });
@@ -1507,15 +1830,10 @@
     for (i = 0; i < hd.sway.length; i++) H.sway.push(hd.sway[i]);
 
     // ── piernas ──
-    var L = D.leg, rH = wide ? 0.106 : (baggy ? 0.096 : (shorts ? 0.09 : (jogger ? 0.088 : 0.08))), rK = wide ? 0.1 : (baggy ? 0.083 : (shorts ? 0.1 : (jogger ? 0.07 : 0.062))), rA = jeans ? 0.1 : (wide ? 0.101 : (baggy ? 0.077 : (jogger ? 0.056 : 0.05)));
-    if (ch.legW) { rK *= ch.legW; rA *= ch.legW; rH *= 0.5 + 0.5 * ch.legW; }
-    if (fem) { rH *= 0.97; if (!wide) rK *= 0.96; }
-    var skK = fem ? 0.052 : 0.056, cotP = jeans ? DEN : COT, light = new T.Color(0.82, 0.86, 0.9);
     // las dos zapatillas se arman primero: el ruedo del pantalón se calcula sobre su borde real
-    var shoeF = [buildShoe(ch._shoe, !!ch._platform, ch._shoeOpts), buildShoe(ch._shoe, !!ch._platform, ch._shoeOpts)];
+    var shoeF = ['L', 'R'].map(function (f) { return buildShoe(ch._shoe, !!ch._platform, Object.assign({ foot: f }, ch._shoeOpts)); });
     var hemR = fit === 'slim' ? rA * 1.08 : rA * 1.05, pp, pf, pfH, jB = 9999, hemAO = [];
     var HM = shorts ? null : hemModel(shoeF[0], jogger ? 0.05 : hemR, !jogger && fit !== 'slim', fit === 'slim' || jogger);
-    var legMask = function (t) { return sstep(0.6, 0.95, t) + sstep(0.22, 0.02, t) * 0.6; };
     var shinMask = function (t) { return jeans ? sstep(0.55, 0.9, t) + sstep(0.2, 0.02, t) * 0.4 : (jogger ? sstep(0.45, 0.72, t) * sstep(0.8, 0.76, t) + sstep(0.2, 0.02, t) * 0.5 : sstep(0.6, 0.92, t) + sstep(0.2, 0.02, t) * 0.5); };
     var shinFq = jeans ? 56 : (jogger ? 50 : (baggy || wide ? 44 : 36)), shinAmp = jeans ? 0.07 : (jogger ? 0.05 : (baggy || wide ? 0.05 : 0.02));
     // ruedo: sube al frente (arriba de los cordones) y apoya atrás sobre el cuello de la zapatilla; se apila en 2 pliegues blandos
@@ -1527,9 +1845,9 @@
       v.y += s * w; v.z = v.z * (1 + HM.ez * w) + HM.cz * w;
     };
     if (!shorts) {
-      if (jeans) pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.3)], [L * 0.7, rA]];
-      else if (jogger) { var cf = 0.05; pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.35, lerp(rK, rA, 0.4)], [L - 0.14, rA * 1.12], [L - 0.105, rA * 1.2], [L - 0.092, cf], [L - 0.07, cf * 0.98], [L - 0.05, cf], [L - 0.046, cf * 0.9], [L - 0.06, cf * 0.78]]; }
-      else pp = [[-rK, 0], [-rK * 0.7, rK * 0.72], [0, rK], [L * 0.3, lerp(rK, rA, 0.25) * (fit === 'slim' ? 1.04 : 1)], [L * 0.7, lerp(rK, rA, 0.88)]];
+      if (jeans) pp = [[L * 0.17, rK * 0.9], [L * 0.22, lerp(rK, rA, 0.22) * 0.975], [L * 0.3, lerp(rK, rA, 0.3)], [L * 0.7, rA]];
+      else if (jogger) { var cf = 0.05; pp = [[L * 0.17, rK * 0.88], [L * 0.22, lerp(rK, rA, 0.28) * 0.97], [L * 0.35, lerp(rK, rA, 0.4)], [L - 0.14, rA * 1.12], [L - 0.105, rA * 1.2], [L - 0.092, cf], [L - 0.07, cf * 0.98], [L - 0.05, cf], [L - 0.046, cf * 0.9], [L - 0.06, cf * 0.78]]; }
+      else pp = [[L * 0.17, rK * 0.9], [L * 0.22, lerp(rK, rA, 0.22) * 0.975], [L * 0.3, lerp(rK, rA, 0.25) * (fit === 'slim' ? 1.04 : 1)], [L * 0.7, lerp(rK, rA, 0.88)]];
       if (!jogger) {
         pp.push([L - 0.15, hemR * 0.995]);
         pf = prof(pp, jeans ? 14 : 12);
@@ -1540,33 +1858,12 @@
         for (jj = 0; jj < pfH.length; jj++) { var pa0 = pfH[Math.max(0, jj - 1)], pb0 = pfH[Math.min(pfH.length - 1, jj + 1)]; hemAO.push(clamp((pfH[jj].x - 0.5 * (pa0.x + pb0.x)) / (hemR * st1) * 0.07, -0.14, 0.1)); }
       } else { pf = prof(pp, 26); var mxy2 = -9, jk; for (jk = 0; jk < pf.length; jk++) if (pf[jk].y > mxy2) { mxy2 = pf[jk].y; jB = jk; } }
     }
-    H.knee = []; H.thP = shorts ? [[0, rH], [0.5, rH * 1.01], [0.8, rK], [1, rK]] : [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]];
-    var lightK = jeans ? 0.42 : 0;
-    var legCol = function (mask, freq, wear) {
-      return function (v, c) {
-        c.copy(pants); var t = v.y / L, a = Math.atan2(v.x, v.z), s = foldS(t, a, freq) * mask(t), k = 1 + 0.15 * s;
-        var sa = Math.abs(a) - 1.57; k *= 1 - 0.07 * gauss(sa * sa / 0.03);                      // costura lateral: apenas más oscura, sin hilo claro
-        if (jeans) c.lerp(light, clamp(wear(v, t, a), 0, lightK));
-        c.r *= k; c.g *= k; c.b *= k;
-      };
-    };
-    var wearThigh = function (v, t) { return (v.z > 0 ? 1 : 0.35) * (0.3 * gauss((t - 0.45) * (t - 0.45) / 0.05) + 0.34 * gauss((t - 0.97) * (t - 0.97) / 0.01)); };
     var wearShin = function (v, t) { return (v.z > 0 ? 1 : 0.4) * 0.24 * gauss(t * t / 0.012) + 0.22 * gauss((t - 0.8) * (t - 0.8) / 0.03); };
     for (i = 0; i < 2; i++) {
-      // muslo
-      b = new Builder();
-      if (shorts) {
-        b.add(limb(L, [[0, 0.074], [0.5, 0.068], [1, skK]], 14, function (v, t) { if (v.z > 0) v.z += 0.006 * gauss((t - 0.95) * (t - 0.95) / 0.01); }), { c: skin, pbr: SKIN });
-        var sh = lathe([[-rH * 0.5, 0], [-rH * 0.36, rH * 0.72], [0, rH], [L * 0.4, rH * 1.02], [L * 0.8, rK * 1.0], [L * 0.86, rK * 1.02], [L * 0.868, rK * 0.99], [L * 0.85, rK * 0.93], [L * 0.8, rK * 0.9]], 18, 22);
-        b.add(sculpt(sh, function (v) { folds(v, v.y / L, Math.atan2(v.x, v.z), 0.03, sstep(0.3, 0.8, v.y / L), 26); }), { c: function (v, c) { c.copy(v.y > L * 0.835 ? pantsD : pants); var t = v.y / L, k = 1 + 0.14 * foldS(t, Math.atan2(v.x, v.z), 26) * sstep(0.3, 0.8, t); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
-      } else {
-        b.add(limb(L, [[0, rH], [0.45, lerp(rH, rK, 0.42)], [1, rK]], 12, function (v, t, a) {
-          folds(v, t, a, baggy || wide || jogger ? 0.04 : 0.018, legMask(t), 30);
-          if (v.z > 0) v.z += 0.006 * gauss((t - 0.96) * (t - 0.96) / 0.012);
-        }, true, 0.5), { c: legCol(legMask, 30, wearThigh), pbr: cotP, uv: PUV });
-      }
-      var th = b.mesh('thigh'); hips.add(th); H.thigh.push(th);
-      var kth = shorts ? null : kneeSet(th, L, -1, 0.15);
+      // muslo: la tela es la malla del pantalón; acá solo va la piel que asoma del short
+      var th;
+      if (shorts) { b = new Builder(); b.add(lathe([[L * 0.4, 0.066], [L * 0.6, 0.066], [L * 0.8, 0.061], [L, skK], [L + skK * 0.72, skK * 0.7], [L + skK, 0]], 14, 9), { c: skin, pbr: SKIN }); th = b.mesh('thigh'); } else th = new T.Object3D();
+      hips.add(th); H.thigh.push(th);
       // pantorrilla
       b = new Builder();
       if (shorts) {
@@ -1580,6 +1877,7 @@
           if (jogger && t > 0.79) { var kr = 1 + 0.035 * Math.sin(a * 20); v.x *= kr; v.z *= kr; }
           if (v.z < 0 && fit === 'slim') v.z -= 0.008 * gauss((t - 0.3) * (t - 0.3) / 0.03);
         };
+        var shinUV = function (v) { return [0.02 + 0.82 * Math.abs(Math.atan2(v.x, v.z)) / PI, clamp(0.32 - 0.3 * v.y / L, 0.02, 0.98)]; };          // sigue la trama del muslo
         var shinC = function (rows, jBn, ao) {
           return function (v, c, u, vv) {
             var t = v.y / L, a = Math.atan2(v.x, v.z), j = Math.round(vv * (rows - 1));
@@ -1592,50 +1890,37 @@
           };
         };
         if (jogger) {
-          b.add(sculpt(new T.LatheGeometry(pf, 14), function (v) { shinF(v); hemShift(v, sstep(L - 0.15, Yb, v.y)); }), { c: shinC(pf.length, jB, null), pbr: cotP, uv: PUV });
+          b.add(sculpt(new T.LatheGeometry(pf, 14), function (v) { shinF(v); hemShift(v, sstep(L - 0.15, Yb, v.y)); }), { c: shinC(pf.length, jB, null), pbr: cotP, uv: PUV, uvFn: shinUV });
         } else {
-          b.add(sculpt(new T.LatheGeometry(pf, 12), shinF), { c: shinC(pf.length, 9999, null), pbr: cotP, uv: PUV });
+          b.add(sculpt(new T.LatheGeometry(pf, 12), shinF), { c: shinC(pf.length, 9999, null), pbr: cotP, uv: PUV, uvFn: shinUV });
           b.add(sculpt(new T.LatheGeometry(pfH, 16), function (v) {
             var t = v.y / L, a = Math.atan2(v.x, v.z); folds(v, t, a, shinAmp * 0.9, 1, shinFq * 0.9);
             if (fit !== 'slim') { var kw = 1 + 0.028 * Math.sin(a * 3 + 1.3) * sstep(L - 0.16, L - 0.03, v.y); v.x *= kw; v.z *= kw; }
             hemShift(v, sstep(L - 0.24, L, v.y));
-          }), { c: shinC(pfH.length, jB, hemAO), pbr: cotP, uv: PUV });
+          }), { c: shinC(pfH.length, jB, hemAO), pbr: cotP, uv: PUV, uvFn: shinUV });
         }
         b.add(capsule(0.09, 0.04, 0.034, 12), { c: sock, pbr: COT, p: [0, L - 0.085, -0.03] });          // el calcetín queda atrás, dentro del cuello: no tapa la lengüeta ni los cordones
       }
       var shn = b.mesh('shin'); hips.add(shn); H.shin.push(shn);
-      H.knee.push(shorts ? null : { th: kth, sh: kneeSet(shn, L, 1, 0.15) });
       var ft = shoeF[i]; hips.add(ft); H.foot.push(ft);
     }
 
     // ── brazos ──
-    var AU = D.armU, AF = D.armF, sR = (fem ? 0.042 : 0.055) * (ch.build || 1), eR = sR * 0.88, wR = fem ? 0.027 : 0.037;
-    var slR = sR + (hoodie ? 0.014 : (over ? 0.016 : 0.011)), slT = sR + (hoodie ? 0.008 : 0.004), handC = col(ch.glove || ch.skin);
+    var handC = col(ch.glove || ch.skin);
     for (i = 0; i < 2; i++) {
-      b = new Builder();
-      if (longS) {
-        b.add(limb(AU, [[0, slT], [0.3, slR], [0.6, slR * 0.96], [1, slR * 0.86]], 10, function (v, t, a) { folds(v, t, a, 0.035, sstep(0.55, 0.95, t), 30); }), { c: function (v, c) { c.copy(jersey && v.y >= AU * 0.3 ? accent : shirt); var t = v.y / AU, k = 1 + 0.13 * foldS(t, Math.atan2(v.x, v.z), 30) * sstep(0.55, 0.95, t) - 0.12 * gauss(t * t / 0.006); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
-      } else {
-        b.add(limb(AU, [[0, sR], [0.4, sR * 1.0], [1, eR]], 10), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
-        var sl = over ? 0.78 : 0.56;
-        if (!tank) b.add(sculpt(lathe([[-slT, 0], [-slT * 0.7, slT * 0.72], [0, slT], [AU * sl * 0.5, slR * 1.0], [AU * sl, slR * 1.04], [AU * sl + 0.006, slR * 1.02], [AU * sl + 0.002, slR * 0.92], [AU * sl - 0.03, slR * 0.86]], 10, 12), function (v) { folds(v, v.y / AU, Math.atan2(v.x, v.z), 0.03, sstep(0.1, sl, v.y / AU), 24); }),
-          { c: function (v, c) { c.copy(v.y > AU * sl - 0.014 ? shirtD : shirt); var t = v.y / AU, k = 1 + 0.14 * foldS(t, Math.atan2(v.x, v.z), 24) * sstep(0.1, sl, t) - 0.12 * gauss(t * t / 0.005) - 0.08 * gauss((t - sl) * (t - sl) / 0.0006); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
+      var ua, fa;
+      if (longS || tank) ua = new T.Object3D();
+      else { b = new Builder(); b.add(lathe([[AU * 0.3, sR * 0.93], [AU * 0.6, sR * 0.98], [AU * 0.8, sR * 0.95], [AU, eR], [AU + eR * 0.72, eR * 0.7], [AU + eR, 0]], 12, 9), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null }); ua = b.mesh('upperArm'); }
+      torso.add(ua); H.upper.push(ua);
+      if (longS) fa = new T.Object3D();
+      else {
+        b = new Builder();
+        b.add(limb(AF, [[0, eR], [0.25, eR * 1.04], [0.7, wR * 1.12], [1, wR]], 12, function (v, t) { v.x *= 1 - 0.14 * sstep(0.5, 1, t); }), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
+        if (i === 1 && ch.wrist !== false && !ch.glove) b.add(tor(wR + 0.004, 0.0055, 6, 12), { c: '#16161a', pbr: RUB, p: [0, AF - 0.03, 0], r: [PI / 2, 0, 0] });   // pulsera
+        if (ch.glove) b.add(lathe([[AF - 0.05, wR + 0.006], [AF - 0.044, wR + 0.011], [AF - 0.01, wR + 0.008], [AF + 0.004, wR + 0.004]], 12, 6), { c: handC, pbr: FAB });      // puño del guante
+        fa = b.mesh('foreArm');
       }
-      var ua = b.mesh('upperArm'); torso.add(ua); H.upper.push(ua); if (!H.elbow) H.elbow = []; H.elbow[i] = longS ? { ua: kneeSet(ua, AU, -1, 0.1) } : null;
-      b = new Builder();
-      if (longS) {
-        var fr = slR * 0.86, cuff = wR + 0.012;
-        b.add(sculpt(lathe([[-fr, 0], [-fr * 0.7, fr * 0.72], [0, fr], [AF * 0.5, fr * 0.96], [AF - 0.06, fr * 0.9], [AF - 0.045, cuff * 1.08], [AF - 0.03, cuff], [AF - 0.004, cuff], [AF, cuff * 0.9], [AF - 0.006, cuff * 0.7]], 10, 16), function (v) {
-          var t = v.y / AF, a = Math.atan2(v.x, v.z); folds(v, t, a, 0.04, sstep(0.3, 0.02, t) + sstep(0.5, 0.82, t) * 0.8, 34);
-          if (v.y > AF - 0.04) { var k = 1 + 0.02 * Math.sin(a * 22); v.x *= k; v.z *= k; }
-        }), { c: function (v, c) { c.copy(v.y > AF - 0.042 ? (jersey ? shirt : shirtD) : (jersey ? accent : shirt)); var t = v.y / AF, k = 1 + 0.13 * foldS(t, Math.atan2(v.x, v.z), 34) * (sstep(0.3, 0.02, t) + sstep(0.5, 0.82, t) * 0.8) - 0.1 * gauss((v.y - (AF - 0.042)) * (v.y - (AF - 0.042)) / 0.00004); c.r *= k; c.g *= k; c.b *= k; }, pbr: COT, uv: R_FABRIC });
-      } else {
-        b.add(limb(AF, [[0, eR], [0.25, eR * 1.04], [0.7, wR * 1.12], [1, wR]], 10, function (v, t) { v.x *= 1 - 0.14 * sstep(0.5, 1, t); }), { c: skin, pbr: SKIN, uv: ch.tattoo ? R_TATTOO : null });
-        if (i === 1 && ch.wrist !== false && !ch.glove) b.add(tor(wR + 0.004, 0.0055, 6, 14), { c: i ? '#16161a' : RED, pbr: RUB, p: [0, AF - 0.03, 0], r: [PI / 2, 0, 0] });   // pulsera
-      }
-      var fa = b.mesh('foreArm'); torso.add(fa); H.fore.push(fa);
-      if (ch.glove) b.add(lathe([[AF - 0.05, wR + 0.006], [AF - 0.044, wR + 0.011], [AF - 0.01, wR + 0.008], [AF + 0.004, wR + 0.004]], 12, 6), { c: handC, pbr: FAB });      // puño del guante
-      fa.geometry.dispose(); fa.geometry = b.build(); if (longS) H.elbow[i].fa = kneeSet(fa, AF, 1, 0.1);
+      torso.add(fa); H.fore.push(fa);
       var hm = buildHand(i === 0 ? 1 : -1, handC, D.hand); torso.add(hm); H.hand.push(hm);
     }
     return H;
@@ -1728,15 +2013,15 @@
   }
   function buildWheel(R) {
     var b = new Builder(), k, black = '#161618';
-    var tire = tor(R - 0.028, 0.028, 10, 36); tire.rotateY(PI / 2);
+    var tire = tor(R - 0.028, 0.028, 8, 30); tire.rotateY(PI / 2);
     b.add(tire, { c: function (v, c) { var rr = Math.sqrt(v.y * v.y + v.z * v.z); c.set(rr < R - 0.03 && rr > R - 0.049 && Math.abs(v.x) > 0.012 ? '#b8935f' : black); }, pbr: RUB });
     for (k = 0; k < 32; k++) {
       var a = k * TAU / 32, ox = (k & 1 ? 1 : -1) * 0.011;
       b.add(rbox(0.02, 0.007, 0.022, 0.0025, 1), { c: '#222226', pbr: RUB, p: [ox, Math.cos(a) * (R - 0.0018), Math.sin(a) * (R - 0.0018)], r: [a, 0, 0] });
     }
-    var rim = tor(R - 0.064, 0.0125, 6, 32); rim.rotateY(PI / 2); rim.scale(1.5, 1, 1);
+    var rim = tor(R - 0.064, 0.0125, 6, 24); rim.rotateY(PI / 2); rim.scale(1.5, 1, 1);
     b.add(rim, { c: RED, pbr: PAINT });
-    var hub = lathe([[-0.046, 0.007], [-0.034, 0.0075], [-0.031, 0.024], [-0.027, 0.024], [-0.022, 0.014], [0.022, 0.014], [0.027, 0.024], [0.031, 0.024], [0.034, 0.0075], [0.046, 0.007]], 10, 14); hub.rotateZ(PI / 2);
+    var hub = lathe([[-0.046, 0.007], [-0.034, 0.0075], [-0.031, 0.024], [-0.027, 0.024], [-0.022, 0.014], [0.022, 0.014], [0.027, 0.024], [0.031, 0.024], [0.034, 0.0075], [0.046, 0.007]], 8, 9); hub.rotateZ(PI / 2);
     b.add(hub, { c: '#c4c8cf', pbr: METAL });
     for (k = 0; k < 24; k++) {
       var sd = k & 1 ? 1 : -1, a0 = k * TAU / 24, a1 = a0 + sd * 0.62 * ((k >> 1) & 1 ? 1 : -1) * 1.0, rr = R - 0.074;
@@ -1815,7 +2100,7 @@
     b.add(rbox(0.05, 0.05, 0.062, 0.012, 2), { c: black, pbr: PAINT, p: [0, 0.728, 0.4], r: [-thM, 0, 0] });               // stem
     b.add(rbox(0.056, 0.036, 0.03, 0.01, 2), { c: steel, pbr: METAL, p: [0, 0.752, 0.43], r: [-thM, 0, 0] });
     var bar = [[-0.39, 0.955, 0.352], [-0.26, 0.955, 0.36], [-0.2, 0.94, 0.366], [-0.165, 0.9, 0.378], [-0.09, 0.79, 0.413], [-0.05, 0.762, 0.424], [0, 0.757, 0.427], [0.05, 0.762, 0.424], [0.09, 0.79, 0.413], [0.165, 0.9, 0.378], [0.2, 0.94, 0.366], [0.26, 0.955, 0.36], [0.39, 0.955, 0.352]];
-    tube(b, bar, 0.0115, BK, 8, 44, false);
+    tube(b, bar, 0.0115, BK, 8, 30, false);
     rod(b, [-0.15, 0.878, 0.385], [0.15, 0.878, 0.385], 0.0105, BK, 10);
     for (s = -1; s <= 1; s += 2) {
       var gp = sculpt(lathe([[0, 0.02], [0.004, 0.0215], [0.008, 0.0165], [0.07, 0.0165], [0.13, 0.0165], [0.134, 0.019], [0.138, 0.012], [0.139, 0]], 10, 22), function (v) { var k = 1 + 0.06 * Math.sin(v.y * 240) * sstep(0.01, 0.02, v.y) * sstep(0.132, 0.125, v.y); v.x *= k; v.z *= k; });
@@ -2593,7 +2878,6 @@
       var hyaw = clamp(look, -1.25, 1.25) + P.headY * (1 - wB);
       head.rotation.set((isB ? -pi * 0.72 : -pi * 0.6) * (1 - wB) + hdP, hyaw, -tr * 0.6, 'YXZ');
       torso.updateMatrix();
-      if (human.tee) human.tee.apply(pi, tw, tr, clamp(human.tee.sway.rotation.x + 0.9 * P.pitch, -0.5, 0.5) * 0.2, clamp(human.tee.sway.rotation.z, -0.6, 0.6) * 0.18);
       S.bodyYaw = bodyYaw;
 
       // ── piernas (IK en espacio de la cadera) ──
@@ -2607,13 +2891,12 @@
         placeBone(human.thigh[i], v1, vK, vR);
         placeBone(human.shin[i], vK, vE, vR);
         kneeH[i].copy(vK);
-        if (human.knee[i]) { var kb = clamp(Math.acos(clamp(v3.copy(vK).sub(v1).normalize().dot(_hn.copy(vE).sub(vK).normalize()), -1, 1)) / 1.9, 0, 1); kneeApply(human.knee[i].th, kb, 0.1); kneeApply(human.knee[i].sh, kb, 0.1); }
         human.foot[i].position.copy(vE);
         qA.copy(hqi).multiply(footQ[i]);
         if (bail) { qB.identity(); qA.slerp(qB, wB * 0.85); }
         human.foot[i].quaternion.copy(qA);
       }
-      if (human.tee) human.tee.collide(torso.matrix, kneeH);
+      human.pants(human.thigh, human.shin);
 
       // ── brazos (IK en espacio del torso) ──
       mI.copy(torso.matrix).invert();
@@ -2625,15 +2908,19 @@
         if (isB && gw > 0.001) { v1.copy(grips[i]).sub(hp).applyQuaternion(hqi).applyMatrix4(mI); hand[i].lerp(v1, gw); }
         if (!isB && i === 1 && P.grab > 0.002) { v1.set(-0.12, bpy + 0.012, bpz - 0.02).sub(hp).applyQuaternion(hqi).applyMatrix4(mI); hand[i].lerp(v1, clamp(P.grab, 0, 1)); gw = clamp(P.grab, 0, 1) * 0.8; }
         if (bail) hand[i].lerp(bail.hands[i], wB * (isB ? 1 - gw : 1));
-        v1.set(sa * SH_X, SH_Y, 0);
+        // clavícula: el hombro sube y avanza con la mano
+        var cv = human.tee.clav[i], aL = ARM_U + ARM_F, upK = sstep(-0.35, 1, (hand[i].y - SH_Y) / aL);
+        cv.set(-sa * 0.014 * upK, 0.034 * upK, 0.02 * clamp(hand[i].z / aL, -0.4, 1));
+        v1.set(sa * SH_X, SH_Y, 0).add(cv);
         ik(v1, hand[i], ARM_U, ARM_F, poleArm[i], vK, vE);
         vR.copy(vK).sub(v1).multiplyScalar(2).sub(vE).add(v1).negate();
         if (vR.lengthSq() < 1e-5) vR.set(0, 0, 1);
         placeBone(human.upper[i], v1, vK, vR);
         placeBone(human.fore[i], vK, vE, vR);
-        if (human.elbow && human.elbow[i]) { var eb = clamp(Math.acos(clamp(v3.copy(vK).sub(v1).normalize().dot(_hn.copy(vE).sub(vK).normalize()), -1, 1)) / 2.0, 0, 1); kneeApply(human.elbow[i].ua, eb, 0.07); kneeApply(human.elbow[i].fa, eb, 0.07); }
+        human.tee.dU[i].subVectors(vK, v1).normalize(); human.tee.dF[i].subVectors(vE, vK).normalize();
         placeHand(i, sa, gw, bail ? wB : 0);
       }
+      human.tee.apply(pi, tw, tr, clamp(human.tee.sway.rotation.x + 0.9 * P.pitch, -0.5, 0.5) * 0.2, clamp(human.tee.sway.rotation.z, -0.6, 0.6) * 0.18, torso.matrix, kneeH);
     }
 
     var grips = [new T.Vector3(), new T.Vector3()], kneeH = [new T.Vector3(), new T.Vector3()];
@@ -2780,7 +3067,7 @@
     function reset() { S.pushPh = 0; S.time = 0; S.landT = 0; S.grinT = 0; S.pedalW = 0; S.init = false; S.sq = S.sqv = 0; S.bailPrev = 0; S.crank = 0; S.manualW = 0; S.omega = 0; S.accel = 0; S.offX = S.offZ = 0; S.lagY = 0; S.pushOn = 0; }
     function dispose() {
       if (root.parent) root.parent.remove(root);
-      root.traverse(function (n) { if (n.geometry) n.geometry.dispose(); });
+      root.traverse(function (n) { if (n.geometry && !n.userData.shared) n.geometry.dispose(); if (n.skeleton && n.skeleton.boneTexture) { n.skeleton.boneTexture.dispose(); n.skeleton.boneTexture = null; } });
       if (blob.parent) blob.parent.remove(blob);
       blob.geometry.dispose(); blob.material.dispose();
       sparks.dispose();

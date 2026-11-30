@@ -192,10 +192,10 @@ window.VS_LEVELS = window.VS_LEVELS || {};
 
     // Misión: V -> A -> N -> S en orden (la ruta recorre el mapa).
     pickups: [
-      { x: -57, y: 1.0, z: -58, letter: 'V' },   // Boardwalk, justo antes de K-entrada
-      { x: -43.5, y: 2.0, z: 51, letter: 'A' },  // entre las barras de Muscle Beach (se junta con grind o pasando en medio)
+      { x: -54, y: 1.0, z: -55, letter: 'V' },   // Boardwalk, justo antes de K-entrada
+      { x: -40.5, y: 2.0, z: 39, letter: 'A' },  // en el piso libre, antes de Muscle Beach
       { x: 74, y: 1.6, z: 30, letter: 'N' },     // Windward Ave al este
-      { x: 82.5, y: 4.6, z: -30, letter: 'S' },  // alto sobre el banco de Market St (se salta hacia el centro)
+      { x: 75, y: 2.2, z: -30, letter: 'S' },      // en la calle, antes del banco de Market St
     ],
 
     landmarks: [

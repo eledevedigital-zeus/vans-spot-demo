@@ -208,7 +208,7 @@ window.VS_LEVELS['cdmx'] = (function () {
       { x: 4, y: 1.0, z: -53, letter: 'V' },      // al sur, justo antes del kicker K-sur
       { x: 11.5, y: 1.9, z: 48, letter: 'A' },    // sobre la baranda de la estación NE del Metrobús
       { x: 70, y: 1.6, z: 0, letter: 'N' },       // Río Tíber al este
-      { x: 0, y: 4.6, z: 86, letter: 'S' },       // alto sobre el bank norte (se salta hacia el Ángel)
+      { x: 0, y: 2.2, z: 79, letter: 'S' },      // en el piso libre, antes del bank norte
     ],
 
     landmarks: [

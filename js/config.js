@@ -11,8 +11,8 @@
       site: 'www.vans.com.ar', storeUrl: 'https://www.vans.com.ar/',
       cities: [
         { id: 'buenos-aires', name: { es: 'Buenos Aires', en: 'Buenos Aires' }, landmark: { es: 'Obelisco', en: 'Obelisco' }, icon: 'obelisk', get status() { return readyLevel(this.levelId); }, levelId: 'buenos-aires' },
-        { id: 'rosario', name: { es: 'Rosario', en: 'Rosario' }, landmark: { es: 'Monumento a la Bandera', en: 'Flag Memorial' }, icon: 'monument', status: 'soon', levelId: null },
-        { id: 'cordoba', name: { es: 'Córdoba', en: 'Córdoba' }, landmark: { es: 'Cabildo y Catedral', en: 'Cabildo & Cathedral' }, icon: 'cabildo', status: 'soon', levelId: null }
+        { id: 'rosario', name: { es: 'Rosario', en: 'Rosario' }, landmark: { es: 'Monumento a la Bandera', en: 'Flag Memorial' }, icon: 'monument', get status() { return readyLevel(this.levelId); }, levelId: 'rosario' },
+        { id: 'cordoba', name: { es: 'Córdoba', en: 'Córdoba' }, landmark: { es: 'Cabildo y Catedral', en: 'Cabildo & Cathedral' }, icon: 'cabildo', get status() { return readyLevel(this.levelId); }, levelId: 'cordoba' }
       ]
     },
     {

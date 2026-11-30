@@ -708,6 +708,7 @@ window.VS_World = (() => {
       root.traverse(o => { if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose(); if (o.dispose && o.isInstancedMesh) o.dispose(); });
     }
     disposables.forEach(d => { try { d.dispose(); } catch (e) { /* ya liberado */ } });
+    if (crowd && crowd.live) { try { crowd.dispose(); } catch (e) { /* */ } crowd = null; }
     disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; beaconPos = null; traffic = null; flora = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; heroSpots = []; heroMeshes = {}; storeTex = null; screenTex = null; flagSpots = []; life = null; buses = []; jacarandas = [];
     redrawOnFonts.length = 0;
   }
@@ -1441,7 +1442,7 @@ window.VS_World = (() => {
     let ok = false;
     if (R && typeof R.buildShoe === 'function') {
       try {
-        const obj = R.buildShoe(model, { color: '#141414', accent: '#f4f1ea' });
+        const obj = R.buildShoe(model, { color: '#141414', accent: '#f4f1ea', legacy: true });
         obj.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(obj), size = bb.getSize(V3()), Lm = Math.max(size.x, size.z) || 1, k = 0.3 / Lm;
         const N = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2));
@@ -1805,6 +1806,7 @@ window.VS_World = (() => {
     const b = new Builder(), N = 150;
     for (let i = 0; i < N; i++) {
       const a = i / N * Math.PI * 2 + rnd() * 0.02, r = lerp(620, 760, rnd()), w = lerp(18, 46, rnd()), h = rnd() < 0.15 ? lerp(90, 170, rnd()) : lerp(25, 80, rnd());
+      if (lv.skySkipX != null && Math.cos(a) * r > lv.skySkipX) continue;   // río o mar de ese lado: sin torres
       const shade = new T.Color('#6f5d5a').lerp(fogC, lerp(0.45, 0.7, rnd()));
       box(b, null, Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, w, h, w * lerp(0.6, 1.2, rnd()), shade, -a);
     }
@@ -2806,7 +2808,7 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
     const R = window.VS_Riders;
     if (!R || typeof R.buildShoe !== 'function') return false;
     let obj = null;
-    try { obj = R.buildShoe(model, { color: ad.color, accent: ad.accent, scale: 1 }); } catch (e) { return false; }
+    try { obj = R.buildShoe(model, { color: ad.color, accent: ad.accent, scale: 1, legacy: true }); } catch (e) { return false; }
     if (!obj || !obj.isObject3D) return false;
     obj.updateMatrixWorld(true);
     const bb = new T.Box3().setFromObject(obj), size = bb.getSize(V3()), L = Math.max(size.x, size.z) || 1;
@@ -3155,12 +3157,18 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
         for (let k = 0; k < nB; k++) {
           const t = (k + 0.5) / nB, cx = lerp(e.x0, e.x1, t) + e.nx * 2.4, cz = lerp(e.z0, e.z1, t) + e.nz * 2.4, F = frameAt(cx, cz, rot + Math.PI), bw = Math.min(5, e.L * 0.6);
           for (const sx of [-1, 1]) rod(mb, F, [sx * bw / 2, 0, 0], [sx * bw / 2, 3.6, 0], 0.03, '#d0d4d6');
+          if (window.VS_Crowd) people.push(...VS_Crowd.bannerBearers({ x: cx, z: cz, rot: rot + Math.PI, bw }));
           fquad(nb, F, -bw / 2, 2.35, bw / 2, 2.35 + bw / 4, 0.03, '#fff');
           fquad(nb, new T.Matrix4().multiplyMatrices(F, new T.Matrix4().makeRotationY(Math.PI)), -bw / 2, 2.35, bw / 2, 2.35 + bw / 4, 0.03, '#fff');
         }
       }
     }
     if (!people.length) return;
+    if (window.VS_Crowd) {
+      const low = isTouch() && GFX !== 'alta', lvv = lv, gy = (x, z) => (GRD ? GRD.height(lvv, x, z) : 0);
+      crowd = VS_Crowd.create({ T, people, low, signMaterial: c.M.signs, signUV: signUV(8, 0, LOGO_U), seed: hash(lv.id || ''), groundY: gy });
+      crowd.live = true; c.add(crowd.group); stepCrowd(0); return;
+    }
     const geos = personGeos(c), N = people.length;
     const mat = c.track(new T.MeshLambertMaterial({ vertexColors: true }));
     const body = new T.InstancedMesh(geos.body, mat, N), head = new T.InstancedMesh(geos.head, mat, N), arms = new T.InstancedMesh(geos.arms, mat, N);
@@ -3178,6 +3186,7 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
   function stepCrowd(dt) {
     cheerLevel *= Math.exp(-dt * 0.7);
     if (!crowd) return;
+    if (crowd.live) { crowd.setFocus(camera.position.x, camera.position.z); crowd.step(dt, time, cheerLevel); return; }
     const { people, body, head, arms, signs } = crowd, e = 0.3 + cheerLevel;
     let si = 0;
     people.forEach((p, i) => {

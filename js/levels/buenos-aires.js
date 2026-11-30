@@ -204,7 +204,7 @@ window.VS_LEVELS['buenos-aires'] = {
     { x: 4, y: 1.0, z: -53, letter: 'V' },     // al sur, justo antes del kicker K-sur
     { x: 14, y: 1.9, z: 46, letter: 'A' },     // sobre la baranda del Metrobus NE (se junta haciendo grind)
     { x: 70, y: 1.6, z: 0, letter: 'N' },      // Corrientes al este
-    { x: 0, y: 4.6, z: 86, letter: 'S' },      // alto sobre el bank norte (se salta hacia el centro)
+    { x: 0, y: 2.2, z: 79, letter: 'S' },      // en el piso libre, antes del bank norte
   ],
 
   landmarks: [
