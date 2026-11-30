@@ -733,7 +733,7 @@
       var key2 = [S.vehicle, S.gender, S.outfitId, ch && (ch.id || ch.seed)].join('|');
       if (key2 !== TT.key || !TT.rider) {
         ttDisposeRider();
-        TT.rider = R3.create(TT.scene, { vehicle: S.vehicle, outfitId: S.outfitId, character: ch });
+        TT.rider = R3.create(TT.scene, { vehicle: S.vehicle, outfitId: S.outfitId, character: ch, helmet: false });
         TT.key = key2;
       }
       if (!TT.raf) { TT.last = 0; TT.raf = requestAnimationFrame(ttLoop); }

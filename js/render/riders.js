@@ -121,6 +121,8 @@
   var R_DENIM = rect(768, 660, 240, 176, 3);      // denim lavado (manchas que oscurecen)
   var R_ROSEW = rect(32, 392, 124, 140, 0), R_ROSEK = rect(164, 392, 124, 140, 0);   // letra manuscrita + rosa (tinta clara / oscura)
   var R_BADGE = rect(32, 540, 144, 144, 0);       // escudo circular con damero y palmeras
+  var R_BMXBACK = rect(184, 540, 128, 156, 0);    // espalda de Maligno: rueda de rayos + FIRST IN BMX
+  var R_GEAR = rect(230, 586, 36, 36, 0);         // círculo dentado con VANS (centro del panel)
   var R_SITE = rect(32, 340, 256, 40, 0);         // calco con el sitio (www.vans.com.ar)
   var SITE = 'www.vans.com.ar', ATLAS_G = null;
   function drawSite(g) { g.clearRect(30, 336, 262, 48); g.save(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; var fs = 30; g.font = fs + 'px ' + FONT; var mw = g.measureText(SITE).width; if (mw > 248) { fs = Math.floor(fs * 248 / mw); g.font = fs + 'px ' + FONT; } g.fillText(SITE, 160, 361); g.restore(); }
@@ -199,6 +201,28 @@
       g.quadraticCurveTo(31, 15, 38, 0); g.quadraticCurveTo(37, 30, 50, 47); g.quadraticCurveTo(63, 30, 62, 0); g.quadraticCurveTo(69, 15, 81, 19);
       g.lineTo(87, 19); g.lineTo(87, 100); g.lineTo(72, 119); g.lineTo(72, 60); g.lineTo(50, 90); g.lineTo(28, 60); g.lineTo(28, 119); g.lineTo(13, 100); g.lineTo(13, 28);
       g.closePath(); g.fill(); g.restore();
+    })();
+    // espalda de Maligno: marco, rueda de rayos dorados, círculo dentado y FIRST IN BMX
+    (function () {
+      var x0 = 184, y0 = 540, cx = x0 + 64, cy = y0 + 64, gold = '#b99a5b', cream = '#eadfc8', i, a;
+      g.save(); g.beginPath(); g.rect(x0, y0, 128, 156); g.clip();
+      g.save(); g.beginPath(); g.rect(x0 + 7, y0 + 5, 114, 118); g.clip();
+      g.strokeStyle = gold; g.lineWidth = 1.5; g.lineCap = 'round';
+      for (i = 0; i < 18; i++) {
+        a = i * PI * 2 / 18 + 0.1;
+        var sg = (i & 1) ? 1 : -1, hx = cx + Math.cos(a + sg * 1.25) * 11, hy = cy + Math.sin(a + sg * 1.25) * 11;
+        g.beginPath(); g.moveTo(hx, hy); g.lineTo(cx + Math.cos(a) * 110, cy + Math.sin(a) * 110); g.stroke();
+        g.beginPath(); g.moveTo(hx + 2.5 * Math.cos(a + 1.57), hy + 2.5 * Math.sin(a + 1.57)); g.lineTo(cx + Math.cos(a + 0.03) * 110, cy + Math.sin(a + 0.03) * 110); g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = cream; g.lineWidth = 1.6; g.strokeRect(x0 + 7, y0 + 5, 114, 118);
+      g.fillStyle = cream; g.beginPath();
+      for (i = 0; i < 32; i++) { a = i * PI / 16; var rr = (i & 1) ? 17 : 14.5; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+      g.closePath(); g.fill();
+      g.fillStyle = '#121214'; g.beginPath(); g.arc(cx, cy, 12.5, 0, PI * 2); g.fill();
+      g.fillStyle = cream; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '9px ' + FONT; g.fillText('VANS', cx, cy + 0.5, 21);
+      g.fillStyle = gold; g.font = '17px ' + FONT; g.fillText('FIRST IN BMX', cx, y0 + 141, 114);
+      g.restore();
     })();
     // tatuajes: hojas, flores y trazos de tinta
     (function () {
@@ -297,7 +321,7 @@
       f = f.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max( vPbr.y, 0.0 );');
       var line = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
       if (f.indexOf(line) >= 0) {
-        f = f.replace(line, line + '\n float rimF = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );\n rimF = rimF * rimF * rimF * ( 0.35 + 0.65 * clamp( normal.y * 0.5 + 0.5, 0.0, 1.0 ) );\n outgoingLight += uRim * ( 0.3 + 0.7 * diffuseColor.rgb ) * rimF * uRimK;\n float skF = step( vPbr.y, -0.5 );\n outgoingLight += skF * diffuseColor.rgb * vec3( 0.2, 0.065, 0.04 ) * ( 0.75 + 0.6 * ( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ) ) );');
+        f = f.replace(line, line + '\n float rimF = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );\n rimF = rimF * rimF * rimF * ( 0.35 + 0.65 * clamp( normal.y * 0.5 + 0.5, 0.0, 1.0 ) );\n outgoingLight += uRim * ( 0.3 + 0.7 * diffuseColor.rgb ) * rimF * uRimK;\n float skF = step( vPbr.y, -0.5 );\n outgoingLight += skF * diffuseColor.rgb * vec3( 0.235, 0.078, 0.042 ) * ( 0.75 + 0.6 * ( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ) ) );');
       }
       sh.fragmentShader = f;
     };
@@ -669,6 +693,7 @@
         else if (hs === 'braids') t -= 0.007 * gauss(nx * nx / 0.004) * sstep(-0.2, 0.4, ny);                              // raya al medio
       } else if (hs === 'curly' || hs === 'afro') t += 0.008 * Math.sin(nx * 13 + ny * 4) * Math.sin(nz * 12 - nx * 3);
       if (covered) t = lerp(t, 0.005, sstep(0.1, 0.38, ny));          // bajo el gorro el pelo queda aplastado
+      if (!covered && hs !== 'buzz') t += 0.0028 * Math.sin(Math.atan2(nx, nz) * 26 + ny * 7 + 1.5 * Math.sin(ny * 9)) * sstep(-0.3, 0.3, ny);   // mechones finos
       var k = 0.972 + m * (0.052 + t / HR);            // nace por debajo de la piel: el corte con la cabeza da una línea limpia
       headPoint(nx, ny, nz, fem, v, k);
       if (hs === 'bob' && ny < 0.1 && nz < 0.55) { v.y -= 0.03 * m * sstep(0.1, -0.4, ny); }
@@ -745,7 +770,7 @@
       b.add(ell(eyeR * 0.49, eyeR * 0.49, eyeR * 0.12, 16, 4), { c: function (v, c) { c.copy(eyeC).multiplyScalar(0.8 + 0.55 * sstep(iy + eyeR * 0.3, iy - eyeR * 0.45, v.y)); }, pbr: EYE, p: [ix, iy, fz - eyeR * 0.066] });
       b.add(ell(eyeR * 0.23, eyeR * 0.23, eyeR * 0.09, 10, 4), { c: '#090706', pbr: EYE, p: [ix, iy, fz - eyeR * 0.012] });
       b.add(sph(eyeR * 0.125, 8, 6), { c: '#ffffff', pbr: [1, 0], p: [ix + 0.0034, iy + 0.0038, fz + eyeR * 0.04] });
-      b.add(sph(eyeR * 0.05, 5, 3), { c: '#ffffff', pbr: [1, 0], p: [ix - 0.0036, iy - 0.003, fz + eyeR * 0.03] });
+      b.add(sph(eyeR * 0.07, 6, 4), { c: '#ffffff', pbr: [1, 0], p: [ix - 0.0036, iy - 0.003, fz + eyeR * 0.03] });
     }
     // nariz: puente, punta, aletas y fosas
     var nT = fem ? 0.0155 : 0.0215, nW = fem ? 0.0108 : 0.0145, nTop = 0.2, nBot = fem ? -0.17 : -0.19;
@@ -845,7 +870,8 @@
       var lightCap = lum(hcol) > 0.35;
       var redCap = hcol.r > 0.5 && hcol.g < 0.12;
       cb.add(patch(prof([[0.022, Rc * 0.995], [0.045, Rc * 0.985], [0.068, Rc * 0.93]], 4), 4, 6, -0.4, 0.8, function (v) { v.x *= 0.78; v.z *= 0.93; v.z -= 0.004; if (v.z > 0) v.y += 0.012 * sstep(0, 0.1, v.z) * sstep(0.12, 0.0, v.y); }, 0.002),
-        { c: hcol, pbr: FAB, uv: redCap ? R_VANSW : (lightCap ? R_VANSK : R_VANSR) });
+        { c: hcol, pbr: FAB, uv: ch.logo === 'M' ? R_MLOGO : (redCap ? R_VANSW : (lightCap ? R_VANSK : R_VANSR)) });
+      if (ch.logo === 'M') cb.add(patch(prof([[0.012, Rc * 0.998], [0.03, Rc * 0.992], [0.048, Rc * 0.98]], 4), 4, 5, 1.32, 0.42, function (v) { v.x *= 0.78; v.z *= 0.93; v.z -= 0.004; }, 0.002), { c: hcol, pbr: FAB, uv: R_GEAR });
       var cg = cb.build(); cg.applyMatrix4(cm); cg.translate(0, y0, HCZ);
       b.add(cg, { raw: true });
     } else if (hat === 'beanie') {
@@ -1313,9 +1339,9 @@
       }
       backPrint();
     } else if (ch.logo === 'M') {
-      b.add(patch(band(0.285, 0.335), 0, 4, 0.14, 0.2, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                                 // marca chiquita al pecho
-      b.add(patch(band(0.1, 0.355), 0, 10, PI - 0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                              // M con cuernos, grande en la espalda
-      b.add(patch(band(0.045, 0.082), 0, 6, PI - 0.3, 0.6, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
+      b.add(patch(band(0.215, 0.335), 0, 8, -0.25, 0.5, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });                                // M con cuernos al centro del pecho
+      b.add(patch(band(0.095, 0.37), 0, 12, PI - 0.58, 1.16, tF, 0.003), { c: shirt, pbr: FAB, uv: R_BMXBACK });                          // espalda: rueda de rayos + FIRST IN BMX
+      b.add(patch(band(0.05, 0.086), 0, 6, PI - 0.29, 0.58, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MAL });
     } else if (ch.logo === 'VANS') {
       b.add(patch(band(0.215, 0.335), 0, 8, -0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: lightShirt ? R_VANSK : R_VANSW });
       b.add(patch(band(0.1, 0.355), 0, 10, PI - 0.5, 1.0, tF, 0.003), { c: shirt, pbr: FAB, uv: R_MLOGO });
@@ -1762,6 +1788,7 @@
     if (!/^www\./.test(site0) && site0.split('.').length <= 3) site0 = 'www.' + site0;
     setSite(site0);
     var ch = normChar(o.character, outfit, vehicle);
+    if (o.helmet === false && ch.hat === 'helmet') { ch.hat = 'cap'; ch.hatColor = '#0e0e10'; ch.capBack = false; }   // menús / giratorio: gorra negra con la M
     ch._shoe = outfit.shoe;
     ch._platform = ch.gender === 'female' && !isB;
     ch._shoeOpts = { color: outfit.shoeColor, accent: outfit.shoeAccent };
