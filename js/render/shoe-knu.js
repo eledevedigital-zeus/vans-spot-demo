@@ -506,7 +506,7 @@
     for (q = 0; q < w * h / 12; q++) { x.fillStyle = rr() > 0.5 ? 'rgba(255,250,220,.10)' : 'rgba(90,80,50,.10)'; x.fillRect(rr() * w, rr() * h, rr() > 0.5 ? w * 0.008 : 1.5, 1.5); }
     if (!im) return; var mx = w / 0.09, mz = h / 0.2, bw = 0.026 * mx, bl = 0.049 * mz;
     x.save(); x.translate(w / 2, h - (0.15 - 0.085) * mz); x.rotate(PI / 2); x.strokeStyle = '#1d1a17'; x.lineWidth = w * 0.0075; x.strokeRect(-bl / 2, -bw / 2, bl, bw);
-    var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); x.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); x.restore();
+    var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); x.rotate(-0.3); x.drawImage(im, -im.width * s * 0.43, -im.height * s * 0.43, im.width * s * 0.86, im.height * s * 0.86); x.restore();
   }
   function std(o) { return new T.MeshStandardMaterial(o); }
   function urls(logoUrl, insUrl) { var l = (logoUrl || 'assets/brand/vans-off-the-wall-blanco.svg').replace('off-the-wall-blanco.png', 'off-the-wall-blanco.svg'); return [l, insUrl || l.replace(/[^\/]*$/, '') + 'vans-logo-negro.png']; }

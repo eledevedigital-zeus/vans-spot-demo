@@ -414,7 +414,7 @@
     var dx = x - r.x, dz = z - r.z;
     return { u: dx * r.fx + dz * r.fz, v: dx * r.lx + dz * r.lz };
   }
-  function rampH(r, u) { return r.y0 + clamp((u + r.hl) / (2 * r.hl), 0, 1) * (r.h - r.y0); }
+  function rampH(r, u) { var t = clamp((u + r.hl) / (2 * r.hl), 0, 1), G = root.VS_Ground; return r.y0 + (G && G.rampK ? G.rampK(t) : t) * (r.h - r.y0); }
 
   // Rampas como sólidos (entrada de piso válida = de frente por el borde bajo). Devuelve impacto.
   function rampCollide(s, x0, z0) {
@@ -735,7 +735,7 @@
   /* ---------- pasos por modo ---------- */
   function updatePitch(s, dt) {
     var target = 0;
-    if (s.sup && s.sup.kind === 'ramp') target = s.sup.angle;
+    if (s.sup && s.sup.kind === 'ramp') { var rr = s.sup, G = root.VS_Ground, pl = rampLocal(rr, s.x, s.z); target = G && G.rampD ? Math.atan(G.rampD((pl.u + rr.hl) / (2 * rr.hl)) * Math.tan(rr.angle)) : rr.angle; }
     else if (!s.grounded) target = clamp(s.vy * 0.03, -0.35, 0.35);
     s.pitch += (target - s.pitch) * Math.min(1, 12 * dt);
   }

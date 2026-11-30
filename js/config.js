@@ -68,7 +68,7 @@
     {
       id: 'sk8-hi', shoe: 'sk8-hi',
       name: { es: 'Sk8-Hi', en: 'Sk8-Hi' },
-      shoeColors: { upper: '#1a1a1a', accent: '#d3202f', sole: '#f4f1ea' },
+      shoeColors: { upper: '#1a1a1a', accent: '#ffffff', sole: '#f4f1ea' },
       clothes: { top: '#1a1a1a', pants: '#5b6b4a', cap: '#f2f2f2' }
     }
   ];

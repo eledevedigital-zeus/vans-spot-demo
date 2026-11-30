@@ -156,7 +156,12 @@
     return res;
   }
 
+  // Perfil curvo de las rampas (0..1 -> 0..1): arranca suave y termina más parado. Lo usan la física y el dibujo.
+  function rampK(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * (0.4 + 0.6 * t); }
+  function rampD(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return 0.4 + 1.2 * t; }
+
   root.VS_Ground = {
+    rampK: rampK, rampD: rampD,
     DEPTH: DEPTH, CUT: CUT, FAR: FAR,
     height: height,
     layers: function (lv) { return prep(lv).layers; },

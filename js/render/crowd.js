@@ -69,8 +69,8 @@
   const QS = {
     '2': { cols: 16, pc: 4, pr: 2, rows: [0.93, 1.0, 1.07, 1.135, 1.195], arm: [1.255, 1.325, 1.395], at: [0.045, 0.10, 0.165, 'H', 0.235, 0.295, 0.35, 0.44, 0.515, 'C'], neck: 2, hs: 6, hr: 2, hc: 26, hrw: 17, hh: 28, hhr: 9, leg: [0.74, 0.62, 'S', 0.49, 0.36, 0.2, 'A'], shoe: 1, ear: 1, skirt: 3 },
     '1': { cols: 12, pc: 2, pr: 2, rows: [0.96, 1.07, 1.18], arm: [1.25, 1.33, 1.40], at: [0.05, 0.15, 'H', 0.25, 0.30, 0.36, 0.5, 'C'], neck: 1, hs: 4, hr: 1, hc: 16, hrw: 9, hh: 14, hhr: 6, leg: [0.70, 'S', 0.49, 0.33, 'A'], shoe: 1, ear: 1, skirt: 2 },
-    '0': { cols: 8, pc: 2, pr: 1, rows: [1.06], arm: [1.22, 1.405], at: [0.28], neck: 0, hs: 0, hc: 5, hrw: 4, hh: 6, hhr: 3, leg: [0.5], shoe: 0, far: 1 },
-    '-1': { cols: 4, pc: 0, pr: 0, rows: [], arm: [1.38], at: [0.0, 0.28], neck: 0, hs: 0, hc: 4, hrw: 3, hh: 4, hhr: 2, leg: [0.5], shoe: 0, far: 2 } };
+    '0': { cols: 8, pc: 2, pr: 1, rows: [1.06], arm: [1.22, 1.405], at: [0.28], neck: 0, hs: 0, hc: 5, hrw: 3, hh: 6, hhr: 3, leg: [0.5], shoe: 0, far: 1 },
+    '-1': { cols: 4, pc: 0, pr: 0, rows: [], arm: [1.38], at: [0.0, 0.28], neck: 0, hs: 0, hc: 4, hrw: 3, hh: 6, hhr: 3, leg: [0.5], shoe: 0, far: 2 } };
 
   // --- torso + mangas + brazos (una sola malla)
   function buildTorso(q, sex, top) {
@@ -123,11 +123,11 @@
             if (t < 0.13 && !raw) proj(f, p, off, 5);
             let j, wt; if (t < 0.15) { j = s > 0 ? 3 : 4; wt = ss(-0.095, 0.085, tw); } else if (t < 0.44) { j = s > 0 ? 5 : 6; wt = ss(L1 - 0.065, L1 + 0.065, t); } else { j = s > 0 ? 7 : 8; wt = 0.5 * ss(0.49, 0.55, t); }
             r.push(g.v(p, reg, j, wt, 2)); } return r; };
-        const join = (r) => { if (prev) g.strip(prev, r, flip); else if (far < 2) { const c = g.v([s * (sx - 0.03), SY, SZ], R.SHIRT, s > 0 ? 3 : 4, 0.3, 1); g.fan(r, c, flip ? 0 : 1); } prev = r; return r; };
+        const join = (r) => { if (prev) g.strip(prev, r, flip); else if (far < 2) { const c = g.v([s * (sx - 0.03), SY, SZ], R.SHIRT, s > 0 ? 3 : 4, 0.3, 1); g.fan(r, c, flip ? 0 : 1); } else { const c = g.v([s * (sx - 0.12), SY + 0.035, SZ - 0.01], R.SHIRT, s > 0 ? 3 : 4, 0, 1); g.fan(r, c, flip ? 0 : 1); } prev = r; return r; };
         const wr = (t) => top === 1 ? 0.014 + 0.006 * sin(t * 60) : top === 2 ? 0.012 + 0.003 * sin(t * 48) : 0.006 + 0.0015 * sin(t * 52);
         if (tk === 'H') { if (long) { join(mk(0.17, wr(0.17), R.SHIRT)); join(mk(0.18, wr(0.18), R.SHIRT)); } else { join(mk(0.172, 0.019, R.SHIRT)); join(mk(0.163, 0.001, R.DARKCLOTH + 100)); hemDone = true; } }
         else if (tk === 'C') { if (long) { join(mk(0.530, top === 3 ? 0.005 : 0.008, R.RIB)); join(mk(0.524, 0.0005, R.DARKCLOTH)); } else { join(mk(0.526, 0, R.SKIN)); join(mk(0.538, 0, R.SKIN)); } }
-        else if (tk === 'W') { if (far) { const hr = mk(0.60, 0.015, R.SKIN, 1), j = s > 0 ? 7 : 8; hr.forEach(i => { g.sk[i] = [j, 1, 2]; }); join(hr); const c = g.v([s * (sx + AX * 0.70), SY + AY * 0.70, SZ + 0.01], R.SKIN, j, 1, 2); g.fan(hr, c, flip ? 1 : 0); } else join(mk(t, 0, R.SKIN, 1)); }
+        else if (tk === 'W') { if (far) { const j = s > 0 ? 7 : 8, h2 = mk(0.668, 0.009, R.SKIN, 1); h2.forEach(i => { g.sk[i] = [j, 1, 2]; }); h2.forEach(i => { g.p[i][2] = SZ + 0.012 + (g.p[i][2] - SZ) * 0.8; }); join(h2); const c = g.v([s * (sx + AX * 0.692), SY + AY * 0.692, SZ + 0.016], R.SKIN, j, 1, 2); g.fan(h2, c, flip ? 1 : 0); } else join(mk(t, 0, R.SKIN, 1)); }
         else { const before = !hemDone; join(mk(t, long ? (t > 0.11 ? wr(t) : off0) : before ? (t > 0.14 ? 0.017 : lerp(off0, 0.016, ss(0.03, 0.16, t))) : far ? 0.004 : 0, long || (before && (!far || t < 0.2)) ? R.SHIRT : R.SKIN)); }
       }
     }
@@ -165,7 +165,7 @@
         else if (tk === 'A') { if (kind < 2) { join(mk(0.065 - (kind === 1 ? 0.02 : 0), offs(0.07), R.PANTS)); join(mk(0.085, 0.0, R.DARKCLOTH)); join(mk(0.06, 0, R.SOCK)); } else { join(mk(0.17, 0, R.SKIN)); join(mk(0.165, 0.004, R.SOCK)); join(mk(0.06, 0.002, R.SOCK)); } }
         else { const c = cloth(tk); join(mk(tk, c ? offs(tk) : 0, c ? R.PANTS : R.SKIN)); }
       }
-      if (far) { join(mk(0.07, cloth(0.1) ? (kind === 1 ? 0.03 : 0.013) : 0, cloth(0.1) ? R.PANTS : R.SKIN)); const toe = g.v([s * 0.112, 0.02, 0.175], R.SHOE, 0, 0, 0), heel = g.v([s * 0.104, 0.0, -0.09], R.SHOE, 0, 0, 0), ou = g.v([s * 0.155, 0.0, 0.06], R.SHOE, 0, 0, 0), inn = g.v([s * 0.07, 0.0, 0.06], R.SHOE, 0, 0, 0), m = g.v([s * 0.105, 0.085, 0.03], R.SHOE, 0, 0, 0); [[heel, ou], [ou, toe], [toe, inn], [inn, heel]].forEach(e => g.tri(e[0], e[1], m, s > 0)); }
+      if (far) { join(mk(0.07, cloth(0.1) ? (kind === 1 ? 0.03 : 0.013) : 0, cloth(0.1) ? R.PANTS : R.SKIN)); const sec = (z, w, h, cx) => [[-1, 0], [-0.8, 1], [0.8, 1], [1, 0]].map(a => g.v([s * (cx + a[0] * w), a[1] * h, z], R.SHOE, 0, 0, 0)), A = sec(-0.095, 0.034, 0.082, 0.104), C = sec(0.165, 0.038, 0.036, 0.114); const qd = (a, b, c, d) => { g.tri(a, b, c, s > 0); g.tri(a, c, d, s > 0); }; [[A, C]].forEach(e => { for (let i = 0; i < 3; i++) qd(e[0][i], e[0][i + 1], e[1][i + 1], e[1][i]); }); qd(C[0], C[1], C[2], C[3]); qd(A[3], A[2], A[1], A[0]); }
       else {
         // zapatilla: secciones de talón a punta
         const SEC = q.hc > 20 ? [[-0.096, 0.026, 0.07], [-0.075, 0.037, 0.086], [-0.02, 0.041, 0.088], [0.04, 0.043, 0.082], [0.09, 0.0455, 0.062], [0.118, 0.0455, 0.054], [0.128, 0.045, 0.053], [0.155, 0.039, 0.047], [0.172, 0.028, 0.040]] : [[-0.092, 0.032, 0.075], [-0.02, 0.041, 0.088], [0.07, 0.044, 0.068], [0.14, 0.043, 0.05], [0.172, 0.032, 0.042]];
@@ -240,7 +240,7 @@
     for (let j = 0; j <= RW; j++) {
       const r = [], u = j / RW; if (j === RW) { let p = place(0, PI - 0.02, 0.012); rings.push([p]); break; }
       for (let k = 0; k < C; k++) {
-        const ph = (k + (q.far === 1 ? 0.5 : 0)) / C * TAU, th0 = HL(ph), v = j === 0 ? 0 : (j - 1) / (RW - 1), th = lerp(th0, PI, Math.pow(v, 0.9)) + (j === 0 ? -0.03 : 0), c = cos(ph), s = sin(ph), ed = j === 0 ? 0 : ss(0, 0.28, v + 0.06);
+        const ph = (k + (q.far ? 0.5 : 0)) / C * TAU, th0 = HL(ph), v = j === 0 ? 0 : (j - 1) / (RW - 1), th = lerp(th0, PI, Math.pow(v, 0.9)) + (j === 0 ? -0.03 : 0), c = cos(ph), s = sin(ph), ed = j === 0 ? 0 : ss(0, 0.28, v + 0.06);
         let tk = -0.006;
         if (j > 0) {
           const upness = max(0, sin(th) * c);

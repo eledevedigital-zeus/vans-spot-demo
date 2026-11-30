@@ -450,7 +450,7 @@
     var r = rng(11), k;
     if (t === 'insole') {
       x.fillStyle = '#e3ddc6'; x.fillRect(X, Y, w, h); for (k = 0; k < w * h / 14; k++) { x.fillStyle = r() > 0.5 ? 'rgba(255,252,235,.14)' : 'rgba(120,110,80,.07)'; x.fillRect(X + r() * (w - 4), Y + r() * (h - 2), r() > 0.5 ? 4 : 1.5, 1.5); }
-      wait.push(loadImg(u.ins, function (im) { var mx = w / 0.09, mz = h / 0.2, bw = 0.0285 * mx, bl = 0.0535 * mz; x.save(); x.translate(X + w / 2, Y + h - 0.0735 * mz); x.rotate(PI / 2); x.strokeStyle = '#1d1a17'; x.lineWidth = w * 0.009; x.strokeRect(-bl / 2, -bw / 2, bl, bw); var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); x.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); x.restore(); }));
+      wait.push(loadImg(u.ins, function (im) { var mx = w / 0.09, mz = h / 0.2, bw = 0.0285 * mx, bl = 0.0535 * mz; x.save(); x.translate(X + w / 2, Y + h - 0.0735 * mz); x.rotate(PI / 2); x.strokeStyle = '#1d1a17'; x.lineWidth = w * 0.009; x.strokeRect(-bl / 2, -bw / 2, bl, bw); var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); x.rotate(-0.3); x.drawImage(im, -im.width * s * 0.43, -im.height * s * 0.43, im.width * s * 0.86, im.height * s * 0.86); x.restore(); }));
     } else if (t === 'tab') {
       x.fillStyle = '#efeee6'; x.fillRect(X, Y, w, h); x.strokeStyle = '#dcdad0'; x.lineWidth = w * 0.006; x.strokeRect(X + w * 0.012, Y + w * 0.012, w * 0.976, h - w * 0.024);
       wait.push(loadImg(u.tab, function (im) { var a = w * 0.86, b = a * 286.672 / 648; x.drawImage(im, X + (w - a) / 2, Y + (h - b) / 2, a, b); }));

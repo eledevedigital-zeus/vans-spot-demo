@@ -830,7 +830,7 @@ window.VS_World = (() => {
   // Cordones por ciudad: granito/hormigon en piezas de ~1 m + linea de cuneta oscura del lado de la calle.
   W.curbCfg = {
     default: { c: ['#c9c3b8', '#bfb9ae'], gutter: '#3a3836', w: 0.3 },
-    'buenos-aires': { c: ['#b4b2ad', '#a7a5a0'], gutter: '#34332f', w: 0.3, yellow: '#e6b422', yellowAt: (axis, edge, s) => axis === 'z' && Math.abs(Math.abs(edge) - 40) < 1.5 && Math.abs(s) > 36 && Math.abs(s) < 48 },
+    'buenos-aires': { c: ['#d6d2c8', '#c8c4ba'], gutter: '#26251f', w: 0.38, face: 0.5, yellow: '#e6b422', yellowAt: (axis, edge, s) => axis === 'z' && Math.abs(Math.abs(edge) - 40) < 1.5 && Math.abs(s) > 36 && Math.abs(s) < 48 },
     'los-angeles': { c: ['#dedbd3', '#d2cfc6'], gutter: '#45423e', w: 0.3 },
     cdmx: { c: ['#dcd3c0', '#d0c6b2'], gutter: '#3d3a36', w: 0.3 },
     montevideo: { c: ['#a1a09c', '#95948f'], gutter: '#34332f', w: 0.3 },
@@ -943,7 +943,7 @@ window.VS_World = (() => {
         const col0 = yl ? new T.Color(cfgc.yellow) : tone(cfgc.c[k & 1], 1), j = near || p.circle ? 0.04 : 0;
         const A = [p.x1 + ux * t, p.z1 + uz * t], B = [p.x1 + ux * (e - j), p.z1 + uz * (e - j)];
         // cara (mira a la calle): del fondo de la calle (-DEP) al borde alto (0)
-        b.quad([A[0], -DEP, A[1]], [B[0], -DEP, B[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], null, undefined, [col0.clone().multiplyScalar(0.8), col0.clone().multiplyScalar(0.8), col0, col0]);
+        b.quad([A[0], -DEP, A[1]], [B[0], -DEP, B[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], null, undefined, [col0.clone().multiplyScalar(cfgc.face || 0.62), col0.clone().multiplyScalar(cfgc.face || 0.62), col0.clone().multiplyScalar(0.86), col0.clone().multiplyScalar(0.86)]);
         const A2 = [A[0] - n[0] * wv, A[1] - n[1] * wv], B2 = [B[0] - n[0] * wv, B[1] - n[1] * wv];   // tapa: hacia el lado alto
         b.quad([A2[0], 0, A2[1]], [B2[0], 0, B2[1]], [B[0], 0, B[1]], [A[0], 0, A[1]], col0.getHex());
         // cuneta oscura sobre la calle, al pie
@@ -1092,6 +1092,10 @@ window.VS_World = (() => {
       sb.quad(q(x0, e[0] - 0.16), q(x1, e[0] - 0.16), q(x1, e[0]), q(x0, e[0]), cc); sb.tri(q(x0, e[0] - 0.16), q(xm, e[0] - 0.27), q(x1, e[0] - 0.16), cc);
     }
     const e = P(N); for (const sx of [-1, 1]) rod(c.b('metal'), F, [sx * w * 0.47, y - 0.55, 0.05], [sx * w * 0.47, e[0], e[1]], 0.02, '#8d9599', G.cyl6);
+    if (detailLevel(c) > 1) {                                                                           // grosor de la tela, varilla del borde y faldón lateral
+      const dk = new T.Color(col(colr)).multiplyScalar(0.72);
+      for (const sx of [-1, 1]) for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1), x = sx * w / 2; sb.tri(lp(F, x, a[0], a[1]), lp(F, x, b[0], b[1]), lp(F, x, y + 0.02 - k * 0.0, 0.06), dk); }
+    }
   }
   function shopfront(c, lot, fr, base, rnd) {
     const sb = c.b('solid'), F = fr.F, L = fr.L;
@@ -1107,6 +1111,12 @@ window.VS_World = (() => {
       box(sb, F, x + 0.6, y, 0.28, 0.82, 0.55, 0.5, '#d8d8d4'); box(sb, F, x + 0.6, y, 0.54, 0.6, 0.4, 0.02, '#8d918f');
     }
     if (!lot.vansStore) for (let x = -L / 2 + 0.45; x <= L / 2 - 0.4; x += 3.6) box(sb, F, x, 2.0, 0.12, 0.35, 4.0, 0.26, base); // pilares
+    if (!lot.vansStore && kind < 1 && detailLevel(c) > 1 && L > 4) {                                      // marco de vidriera, zócalo, puerta con manija
+      const fr2 = '#15191c', dx = L * 0.28 * (rnd() < 0.5 ? -1 : 1);
+      box(sb, F, 0, 0.2, 0.13, L - 0.7, 0.4, 0.06, '#2a3238');                                                // zócalo
+      box(sb, F, dx, 1.12, 0.14, 1.04, 2.16, 0.05, fr2); box(sb, F, dx, 1.12, 0.17, 0.9, 2.04, 0.03, '#34424c');       // marco y hoja de la puerta
+      box(c.b('metal'), F, dx + 0.34, 1.05, 0.2, 0.04, 0.34, 0.04, '#c4cacd');                                  // manija
+    }
     if (kind < 1 && rnd() < 0.65) awning(c, F, L * 0.88, pick(rnd, PALETTE.awnings)); // toldo
   }
 
@@ -1118,11 +1128,18 @@ window.VS_World = (() => {
     if (!shoeLOD.length || (shoeLODt -= dt) > 0) return;
     shoeLODt = 0.25;
     const cp = camera.position, hn = heroSpots.map(M => ({ M, d: _v.setFromMatrixPosition(M).distanceToSquared(cp) })).filter(o => o.d < 24 * 24).sort((a, b) => a.d - b.d).slice(0, 3);
-    for (const k in heroMeshes) { const m = heroMeshes[k]; hn.forEach((o, i) => m.setMatrixAt(i, o.M)); m.count = hn.length; m.instanceMatrix.needsUpdate = true; }
+    for (const k in heroMeshes) { const m = heroMeshes[k]; for (const q of m.hi || [m]) { hn.forEach((o, i) => q.setMatrixAt(i, o.M)); q.count = hn.length; q.instanceMatrix.needsUpdate = true; } }
     for (const L of shoeLOD) {
       const near = [];
       for (const sp of L.spots) { sp.d = sp.p.distanceToSquared(cp); if (sp.d < 26 * 26) near.push(sp); }
       near.sort((a, b) => a.d - b.d);
+      // las más cercanas (a menos de 9 m) usan el modelo aprobado; el resto, la malla liviana
+      let k0 = 0;
+      if (L.hi) {
+        while (k0 < near.length && k0 < (isTouch() ? 2 : 4) && near[k0].d < 81) k0++;
+        for (const m of L.hi) { for (let i = 0; i < k0; i++) m.setMatrixAt(i, near[i].M); m.count = k0; m.instanceMatrix.needsUpdate = true; }
+        near.splice(0, k0);
+      }
       const n = Math.min(near.length, 24);
       for (let i = 0; i < n; i++) L.im.setMatrixAt(i, near[i].M);
       L.im.count = n; L.im.instanceMatrix.needsUpdate = true;
@@ -1461,6 +1478,22 @@ window.VS_World = (() => {
     if (!ok) fallbackShoe(b, place(null, 0, 0, 0, 0.3, 0.3, 0.3), model, /checker/.test(model) ? '#eeeeee' : '#141414', '#f4f1ea');
     return c.track(b.build(null, {}).geometry);
   }
+  // Modelo aprobado (js/render/shoe-*.js) instanciado con sus propios materiales: [InstancedMesh] de largo 0.3, o null si no está.
+  function approvedMeshes(model, accent) {
+    const R = window.VS_Riders; if (!R || !window.VS_Shoe || model === 'old-skool') return null;
+    const obj = R.buildShoe(model, { color: '#141414', accent: accent || '#f4f1ea', detail: 'low' }); obj.updateMatrixWorld(true);
+    const bb = new T.Box3().setFromObject(obj), size = bb.getSize(V3()), k = 0.3 / (Math.max(size.x, size.z) || 1), out = [];
+    const N = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2));
+    obj.traverse(o => { if (o.isMesh && o.userData.shared) out.push({ geo: o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(N, o.matrixWorld)), mat: o.material }); });
+    return out.length && out.length < 5 ? out : null;
+  }
+  function approvedShoe(c, model, max) {
+    let L = null; try { L = approvedMeshes(model); } catch (e) { L = null; }
+    return L && L.map(p => {
+      const im = new T.InstancedMesh(c.track(p.geo), p.mat, max); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
+      im.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(im); return im;
+    });
+  }
   function buildShopShoes(c) {
     if (!shoeSpots.length) return;
     const mat = c.track(new T.MeshLambertMaterial({ vertexColors: true }));
@@ -1469,11 +1502,13 @@ window.VS_World = (() => {
       const im = new T.InstancedMesh(decimate(c, shoeGeometry(c, model), 0.013), mat, spots.length);
       im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(im);
       spots.forEach(sp => { sp.p = V3().setFromMatrixPosition(sp.M); });
-      shoeLOD.push({ im, spots });
+      shoeLOD.push({ im, spots, hi: approvedShoe(c, model, 4) });
     }
     shoeLODt = 0;
     if (heroSpots.length) for (const model of SHOE_MODELS) {
       const im = new T.InstancedMesh(shoeGeometry(c, model), mat, heroSpots.length);
+      const hi = approvedShoe(c, model, 3);
+      if (hi) { hi.forEach(m => { m.visible = model === heroModel(); }); heroMeshes[model] = { hi, set visible(v) { hi.forEach(m => { m.visible = v; }); } }; continue; }
       heroSpots.forEach((M, i) => im.setMatrixAt(i, M)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.visible = model === heroModel(); c.add(im);
       heroMeshes[model] = im;
     }
@@ -1854,7 +1889,7 @@ window.VS_World = (() => {
       const sb = c.b('solid'), mb = c.b('metal'), F = frameAt(f.x, f.z, f.rot || 0), w = f.w, L = f.len, h = f.h, N = 18, hw = w / 2;
       const bank = h >= 1.8 || w > 10, rnd = rng(hash('ramp' + f.id + f.x));
       const fx0 = Math.sin(f.rot || 0), fz0 = Math.cos(f.rot || 0), y0 = groundH(c.level, f.x - fx0 * L / 2, f.z - fz0 * L / 2);   // la rampa arranca a nivel de la calle
-      const Y = (t) => W.rampProfile(f, t) + y0 * (1 - t), Z = (t) => -L / 2 + L * t;
+      const Y = (t) => W.rampProfile(f, t) + y0 * (1 - (GRD ? GRD.rampK(t) : t)), Z = (t) => -L / 2 + L * t;
       const base = col(bank ? '#c4bcb1' : '#cf9c68'), frame = bank ? '#8f877c' : '#6f4a2c';
       // superficie curva con normales suaves y desgaste en la huella central
       const cols = Math.max(4, Math.round(w / 1.2)), n0 = sb.n, N3 = new T.Matrix3().getNormalMatrix(F), nv = V3();
@@ -1897,9 +1932,8 @@ window.VS_World = (() => {
       for (let x = -hw + 0.25; x < hw - 0.1; x += bank ? 1.1 : 0.5) cyl(mb, F, x, Y(tp * 0.75) + 0.01, Z(tp * 0.75), 0.02, 0.006, '#e6eaec', G.cyl6);
     },
   };
-  // Perfil visual de la rampa (t 0..1). El sim es lineal (rampH): la curva queda a lo sumo 5 cm por debajo, así el
-  // rider no flota ni se hunde de forma visible. Para quarters de verdad, el sim debería usar esta misma función.
-  W.rampProfile = (f, t) => f.h * t - Math.min(0.05, f.h * 0.04) * 4 * t * (1 - t);
+  // Perfil de la rampa (t 0..1): curva compartida con la física (VS_Ground.rampK).
+  W.rampProfile = (f, t) => f.h * (GRD ? GRD.rampK(t) : t);
   function buildFeatures(c, lv) {
     for (const f of lv.features || []) { const fn = W.featureBuilders[f.type]; if (fn) fn(c, f); }
   }
@@ -2002,6 +2036,14 @@ window.VS_World = (() => {
       box(gb, F, s * (w / 2 - 0.3), 0.95, -d / 2 - 0.02, 0.25, 0.3, 0.04, '#ff3b30');  // luces traseras
     }
     box(sb, F, 0, 0.55, d / 2 + 0.06, w, 0.3, 0.14, '#3b3d3f'); box(sb, F, 0, 0.55, -d / 2 - 0.06, w, 0.3, 0.14, '#3b3d3f');
+    if (detailLevel(c) > 1) {
+      for (const z of [d / 2 - 2.4, -d / 2 + 2.9]) for (const s of [-1, 1]) { box(sb, F, s * (w / 2 + 0.004), 0.55, z, 0.02, 1.08, 1.24, '#0d0e0f'); box(sb, F, s * (w / 2 + 0.005), 1.08, z, 0.02, 0.07, 1.34, '#2b2d2f'); }  // pasarruedas
+      for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832, y = 0.5 + Math.sin(a) * 0.17, zz = Math.cos(a) * 0.17; for (const z of [d / 2 - 2.4, -d / 2 + 2.9]) box(mb, F, s * (w / 2 + 0.02), y, z + zz, 0.03, 0.05, 0.05, '#e2e6e8'); } }       // tuercas de la llanta
+      box(sb, F, 0, 0.5, d / 2 + 0.15, 0.55, 0.16, 0.02, '#ecebe4'); box(sb, F, 0, 0.5, -d / 2 - 0.15, 0.55, 0.16, 0.02, '#ecebe4');                                  // patentes (sin texto)
+      for (const s of [-1, 1]) { box(gb, F, s * (w / 2 - 0.1), 0.63, d / 2 + 0.145, 0.16, 0.08, 0.02, '#ffb43a'); box(sb, F, s * (w / 2 - 0.5), 0.68, d / 2 + 0.145, 0.5, 0.04, 0.02, '#1b1c1d'); }
+      box(sb, F, w / 2 - 0.62, 1.4, d / 2 - 0.05, 0.03, 1.8, 0.05, '#15191c'); box(sb, F, w / 2 + 0.005, 1.15, d / 2 - 1.1, 0.02, 1.7, 0.9, '#1d272e');                    // puerta delantera
+      for (const sx of [-0.45, 0.45]) { rod(mb, F, [sx, 2.85, d / 2 + 0.02], [sx + 0.28, 1.75, d / 2 + 0.03], 0.012, '#15191c', G.cyl6); }                          // limpiaparabrisas
+    }
     box(sb, F, 0, 1.0, d / 2 + 0.02, w * 0.6, 0.05, 0.03, '#2f9e5b'); box(sb, F, 0, 1.08, d / 2 + 0.02, w * 0.5, 0.05, 0.03, '#ffffff');
     for (const s of [-1, 1]) {                                                       // chapa con el número de línea
       const Fs = new T.Matrix4().multiplyMatrices(F, frameAt(s * (w / 2 + 0.03), d / 2 - 1.4, s * Math.PI / 2));
@@ -2022,6 +2064,13 @@ window.VS_World = (() => {
     box(sb, F, 0, 2.75, d / 2 + 0.05, w + 0.2, 0.45, 0.1, '#f1e6c8');
     fquad(c.b('signs'), F, -(w + 0.2) / 2, 2.53, (w + 0.2) / 2, 2.97, d / 2 + 0.105, '#fff', signUV(0));   // cartel fileteado
     box(sb, F, 0, 2.2, d / 2 + 0.55, w + 0.5, 0.06, 1.0, kl.awning || '#c0392b', 0, 0.3);
+    if (detailLevel(c) > 1) {                                                                            // toldo con borde grueso y festón, postes y zócalo
+      const ac = new T.Color(col(kl.awning || '#c0392b')).multiplyScalar(0.82);
+      box(sb, F, 0, 2.06, d / 2 + 1.03, w + 0.5, 0.11, 0.05, ac, 0, 0.3);
+      for (let i = 0, m = Math.round((w + 0.5) / 0.3); i < m; i++) sb.tri(lp(F, -(w + 0.5) / 2 + i * (w + 0.5) / m, 2.02, d / 2 + 1.04), lp(F, -(w + 0.5) / 2 + (i + 1) * (w + 0.5) / m, 2.02, d / 2 + 1.04), lp(F, -(w + 0.5) / 2 + (i + 0.5) * (w + 0.5) / m, 1.9, d / 2 + 1.05), i % 2 ? '#f1e6c8' : ac);
+      for (const sx of [-1, 1]) rod(c.b('metal'), F, [sx * (w / 2 + 0.2), 0, d / 2 + 1.0], [sx * (w / 2 + 0.2), 2.1, d / 2 + 1.0], 0.025, '#7b8286', G.cyl6);
+      box(sb, F, 0, 0.06, 0, w + 0.1, 0.12, d + 0.1, '#23332a');
+    }
     const mags = ['#e74c3c', '#f1c40f', '#3498db', '#ecf0f1', '#9b59b6', '#1abc9c', '#e67e22', '#2c3e50'];
     for (const face of [0, Math.PI / 2, -Math.PI / 2]) {
       const Fm = new T.Matrix4().multiplyMatrices(F, new T.Matrix4().makeRotationY(face)), half = face === 0 ? d / 2 : w / 2, span = face === 0 ? w : d;
@@ -2047,6 +2096,7 @@ window.VS_World = (() => {
     cyl(sb, null, k.x, h / 2, k.z, r, h, '#55595c', G.cyl16);
     cyl(sb, null, k.x, h * 0.78, k.z, r + 0.01, 0.12, '#f2c230', G.cyl16);
     sb.addGeo(G.dome, place(null, k.x, h, k.z, r * 2, r * 0.9, r * 2), '#55595c');
+    if (detailLevel(c) > 1) { cyl(sb, null, k.x, 0.03, k.z, r + 0.07, 0.06, '#3f4346', G.cyl16); cyl(sb, null, k.x, h * 0.9, k.z, r + 0.012, 0.05, '#e8e6df', G.cyl16); }
   };
   W.models['obelisco-base'] = function () { /* lo dibuja el landmark */ };
   W.models.none = function () {}; // collider invisible: la geometría ya la dibuja otra parte del mundo
@@ -2104,6 +2154,11 @@ window.VS_World = (() => {
       for (const z of [-2, 2]) box(mb, F, sd * half, 1.35, zc + z, 0.08, 2.2, 0.08, '#2a2f33');
       bevelBox(sb, F, sd * (half - 0.38), 0.46, zc - 0.3, 0.42, 0.06, 3.0, 0.02, '#c9cfd3');                            // banco
       for (const z of [-1.2, 1.2]) box(mb, F, sd * (half - 0.38), 0.22, zc - 0.3 + z, 0.36, 0.44, 0.06, '#2a2f33');
+      if (detailLevel(c) > 1) {                                                                          // respaldo, listones, parantes del vidrio y zócalo
+        box(sb, F, sd * (half - 0.2), 0.92, zc - 0.3, 0.06, 0.44, 2.9, '#c9cfd3'); for (const z of [-1.2, 1.2]) box(mb, F, sd * (half - 0.26), 0.7, zc - 0.3 + z, 0.05, 0.5, 0.05, '#2a2f33');
+        for (const z of [-0.95, -0.3, 0.35, 1.0]) box(mb, F, sd * (half - 0.37), 0.495, zc - 0.3 + z, 0.36, 0.02, 0.02, '#8a9399');
+        box(mb, F, sd * half, 0.12, zc, 0.09, 0.24, 4.0, '#23282c');
+      }
       box(sb, F, sd * (half - 0.32), 0.62, zc + 1.6, 0.22, 1.24, 0.16, '#2a2d30');                                       // validador
       box(gb, F, sd * (half - 0.32) - sd * 0.12, 1.08, zc + 1.6, 0.02, 0.16, 0.12, '#58d68d');
       const Fp = new T.Matrix4().multiplyMatrices(F, frameAt(sd * (half - 0.03), zc - 1.0, -sd * Math.PI / 2));
@@ -2275,26 +2330,34 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
   const PROP_R = { bin: 0.4, planter: 0.75, rack: 0.9 };
   W.propSolids = (lv) => ((W.streetProps[(lv || level || {}).id]) || []).map(([t, x, z]) => ({ kind: 'circle', x, z, r: PROP_R[t], h: t === 'bin' ? 1.05 : t === 'rack' ? 0.85 : 0.6, model: t }));
   function buildProps(c, lv) {
-    const sb = c.b('solid'), mb = c.b('metal'), fb = c.b('flat'), db = c.b('decal'), rnd = rng(55);
+    const dl = detailLevel(c), sb = c.b('solid'), mb = c.b('metal'), fb = c.b('flat'), db = c.b('decal'), rnd = rng(55);
     for (const [t, x, z] of W.streetProps[lv.id] || []) {
       blob(db, x, z, PROP_R[t] * 2.6, PROP_R[t] * 2.6);
-      if (t === 'bin') { sb.addGeo(new T.CylinderGeometry(0.34, 0.27, 0.86, 18), place(null, x, 0.47, z, 1, 1, 1), '#2f6b4f'); for (const y of [0.24, 0.66, 0.9]) cyl(mb, null, x, y, z, 0.345, 0.035, '#c3c9cc', G.cyl16); sb.addGeo(G.dome, place(null, x, 0.92, z, 0.7, 0.26, 0.7), '#234f3b'); }
+      if (t === 'bin') { sb.addGeo(new T.CylinderGeometry(0.34, 0.27, 0.86, 18), place(null, x, 0.47, z, 1, 1, 1), '#2f6b4f'); for (const y of [0.24, 0.66, 0.9]) cyl(mb, null, x, y, z, 0.345, 0.035, '#c3c9cc', G.cyl16); sb.addGeo(G.dome, place(null, x, 0.92, z, 0.7, 0.26, 0.7), '#234f3b');
+        if (dl > 1) {                                                                                       // base, boca de la bolsa, agarradera y desgaste
+          cyl(sb, null, x, 0.03, z, 0.33, 0.06, '#1f2a25', G.cyl16);
+          sb.addGeo(G.sphere, place(null, x, 1.06, z, 0.09, 0.07, 0.09), '#c3c9cc'); cyl(sb, null, x, 0.12, z, 0.275, 0.2, '#285a42', G.cyl16);
+        } }
       else if (t === 'planter') {
         sb.addGeo(new T.CylinderGeometry(0.72, 0.54, 0.5, 22), place(null, x, 0.25, z, 1, 1, 1), '#cbc3b6'); cyl(sb, null, x, 0.51, z, 0.75, 0.08, '#ddd6cb', G.cyl16); cyl(sb, null, x, 0.545, z, 0.64, 0.03, '#4a3526', G.cyl16);
         for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.56 * Math.sqrt(k / 16); fb.addGeo(G.ico0, place(null, x + Math.cos(a) * r, 0.66 + rnd() * 0.1, z + Math.sin(a) * r, 0.17, 0.16, 0.17, a), '#4f7d3a'); if (k % 2) fb.addGeo(G.ico0, place(null, x + Math.cos(a) * r, 0.84 + rnd() * 0.08, z + Math.sin(a) * r, 0.085, 0.07, 0.085), pick(rnd, ['#d3202f', '#f2c230', '#f4f1ea', '#9b6bd6'])); }
-      } else for (const k of [-0.6, 0, 0.6]) { let a0 = null; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI, p = [x + Math.cos(a) * 0.3, 0.5 + Math.sin(a) * 0.32, z + k]; if (a0) rod(mb, null, a0, p, 0.028, '#b9c1c5'); a0 = p; } for (const sx of [-0.3, 0.3]) rod(mb, null, [x + sx, 0, z + k], [x + sx, 0.5, z + k], 0.028, '#b9c1c5'); }
+      } else for (const k of [-0.6, 0, 0.6]) { let a0 = null; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI, p = [x + Math.cos(a) * 0.3, 0.5 + Math.sin(a) * 0.32, z + k]; if (a0) rod(mb, null, a0, p, 0.028, '#b9c1c5'); a0 = p; } for (const sx of [-0.3, 0.3]) { rod(mb, null, [x + sx, 0, z + k], [x + sx, 0.5, z + k], 0.028, '#b9c1c5'); if (dl > 1) cyl(mb, null, x + sx, 0.012, z + k, 0.07, 0.024, '#7f898e', G.cyl6); } }
     }
   }
 
   function buildLamps(c, lv) {
-    const mb = c.b('metal'), gb = c.b('glow');
+    const mb = c.b('metal'), gb = c.b('glow'), dl = detailLevel(c);
     for (const l of (lv.decor || {}).lamps || []) {
       const F = frameAt(l.x, l.z, l.rot || 0), H = l.h || 8.5;
       cyl(mb, F, 0, 0.5, 0, 0.22, 1.0, '#2c3a33', G.cyl6);
       rod(mb, F, [0, 0, 0], [0, H, 0], 0.09, '#33433b');
+      if (dl > 1) {                                                                                    // zócalo moldurado, trampa de mantenimiento, anillos y remate
+        cyl(mb, F, 0, 0.04, 0, 0.36, 0.08, '#242e29', G.cyl6); cyl(mb, F, 0, 1.06, 0, 0.26, 0.08, '#3d4f45', G.cyl6);
+        box(mb, F, 0, 0.55, 0.205, 0.16, 0.34, 0.03, '#1d2622');
+      }
       for (const s of [-1, 1]) {
         rod(mb, F, [0, H - 0.4, 0], [s * 1.6, H + 0.25, 0], 0.05, '#33433b');
-        box(mb, F, s * 1.75, H + 0.18, 0, 0.75, 0.2, 0.42, '#2a302d');
+        box(mb, F, s * 1.75, H + 0.18, 0, 0.75, 0.2, 0.42, '#2a302d'); if (dl > 1) box(mb, F, s * 1.75, H + 0.3, 0, 0.5, 0.05, 0.3, '#3a413d');
         box(gb, F, s * 1.75, H + 0.06, 0, 0.6, 0.06, 0.32, '#ffe2a8');
         { const p = lp(F, s * 1.75, H - 0.05, 0); c.halo(p[0], p[1], p[2], '#ffc880'); }
       }
@@ -2413,6 +2476,58 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
 
   // ---------------------------------------------------------------- tránsito de fondo (fuera del área de juego)
   let traffic = null;
+
+  // Detalle de calle: 0 = nada (Montevideo en celular, que ya es el nivel más pesado), 1 = liviano (celular), 2 = completo (escritorio)
+  function detailLevel(c) { return !isTouch() ? 2 : (c.level && c.level.id === 'montevideo') ? 0 : 1; }
+  // Casco que une anillos de puntos [x,y,z] (todos con la misma cantidad): caras planas, orientadas hacia afuera.
+  function hullGeo(rings) {
+    const cen = V3(); let n = 0; for (const r of rings) for (const p of r) { cen.add(V3(p[0], p[1], p[2])); n++; } cen.multiplyScalar(1 / n);
+    const pos = [], tri = (a, b, d) => {
+      const ab = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), ad = V3(d[0] - a[0], d[1] - a[1], d[2] - a[2]), nm = ab.cross(ad), mid = V3((a[0] + b[0] + d[0]) / 3 - cen.x, (a[1] + b[1] + d[1]) / 3 - cen.y, (a[2] + b[2] + d[2]) / 3 - cen.z);
+      if (nm.dot(mid) < 0) { const t = b; b = d; d = t; }
+      pos.push(...a, ...b, ...d);
+    };
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < rings[i].length; k++) {
+      const k2 = (k + 1) % rings[i].length, a = rings[i][k], b = rings[i][k2], d = rings[i + 1][k2], e = rings[i + 1][k]; tri(a, b, d); tri(a, d, e);
+    }
+    for (const r of [rings[0], rings[rings.length - 1]]) for (let k = 1; k < r.length - 1; k++) tri(r[0], r[k], r[k + 1]);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  }
+  // Auto liviano e instanciado: casco con capó y baúl (cuerpo), cabina inclinada (vidrios), techo y, en escritorio, ruedas, luces y patente sin texto.
+  function carGeos(c, lod) {
+    const bx = (x0, x1, y0, y1, z0, z1) => [[[-x0, y0, z0], [x0, y0, z0], [x0, y1, z0], [-x0, y1, z0]], [[-x0, y0, z1], [x0, y0, z1], [x0, y1, z1], [-x0, y1, z1]]];
+    if (lod < 1) return { body: c.track(hullGeo(bx(0.9, 0, 0.245, 0.995, -2.15, 2.15))), cab: c.track(hullGeo(bx(0.8, 0, 0.97, 1.47, -1.35, 0.85))), roof: c.track(hullGeo(bx(0.75, 0, 1.465, 1.535, -1.25, 0.75))) };
+    const ring = (z, hw, y0, ys, y1, tw) => [[-hw, y0, z], [hw, y0, z], [hw, ys, z], [tw, y1, z], [-tw, y1, z], [-hw, ys, z]];
+    const st = lod > 1 ? [ring(-2.15, 0.78, 0.32, 0.68, 0.84, 0.62), ring(-1.8, 0.9, 0.25, 0.8, 0.99, 0.8), ring(1.2, 0.9, 0.25, 0.8, 1.0, 0.82), ring(1.8, 0.86, 0.25, 0.72, 0.88, 0.74), ring(2.15, 0.76, 0.32, 0.58, 0.72, 0.62)]
+      : [ring(-2.15, 0.78, 0.32, 0.68, 0.84, 0.62), ring(-1.6, 0.9, 0.25, 0.8, 1.0, 0.82), ring(1.5, 0.9, 0.25, 0.8, 1.0, 0.82), ring(2.15, 0.76, 0.32, 0.58, 0.72, 0.62)];
+    const out = { body: c.track(hullGeo(st)) };
+    const cb = (z0, z1, y, hw, yt, tw, zt0, zt1) => [[[-hw, y, z0], [hw, y, z0], [tw, yt, zt0], [-tw, yt, zt0]], [[-hw, y, z1], [hw, y, z1], [tw, yt, zt1], [-tw, yt, zt1]]];
+    out.cab = c.track(hullGeo(cb(-1.35, 0.85, 0.97, 0.8, 1.45, 0.66, -1.05, 0.45)));
+    out.roof = c.track(hullGeo(cb(-1.05, 0.45, 1.44, 0.68, 1.5, 0.64, -1.0, 0.4)));
+    if (lod < 2) return out;
+    out.det = mergedGeo(c, (b) => {
+      const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+      const oq = (a, bb, cc, dd, color, ref) => {                                  // quad orientado hacia afuera de ref
+        const n = V3(...sub(bb, a)).cross(V3(...sub(dd, a))), m = V3((a[0] + cc[0]) / 2 - ref[0], (a[1] + cc[1]) / 2 - ref[1], (a[2] + cc[2]) / 2 - ref[2]);
+        if (n.dot(m) < 0) b.quad(dd, cc, bb, a, color); else b.quad(a, bb, cc, dd, color);
+      };
+      const fan = (pts, color, s) => {                                              // abanico en el plano de la rueda, mirando hacia +x*s
+        for (let k = 1; k < pts.length - 1; k++) { const t = [pts[0], pts[k], pts[k + 1]], nn = V3(...sub(t[1], t[0])).cross(V3(...sub(t[2], t[0]))); if (nn.x * s < 0) b.tri(t[0], t[2], t[1], color); else b.tri(t[0], t[1], t[2], color); }
+      };
+      for (const s of [-1, 1]) for (const z of [1.38, -1.38]) {                    // ruedas: neumático octogonal + llanta hexagonal
+        const ring8 = [], ring6 = [];
+        for (let k = 0; k < 8; k++) ring8.push([s * 0.912, 0.31 + Math.sin(k / 8 * 6.2832) * 0.31, z + Math.cos(k / 8 * 6.2832) * 0.31]);
+        for (let k = 0; k < 6; k++) ring6.push([s * 0.918, 0.31 + Math.sin(k / 6 * 6.2832) * 0.18, z + Math.cos(k / 6 * 6.2832) * 0.18]);
+        fan(ring8, '#171819', s); fan(ring6, '#b4bbc0', s);
+      }
+      for (const s of [-1, 1]) {
+        oq([s * 0.62, 0.62, 2.16], [s * 0.3, 0.62, 2.16], [s * 0.3, 0.76, 2.16], [s * 0.62, 0.76, 2.16], '#f4eed2', [0, 0.6, 0]);   // faros
+        oq([s * 0.3, 0.6, -2.16], [s * 0.64, 0.6, -2.16], [s * 0.64, 0.74, -2.16], [s * 0.3, 0.74, -2.16], '#c4221d', [0, 0.6, 0]);   // luces traseras
+      }
+      oq([-0.25, 0.4, 2.17], [0.25, 0.4, 2.17], [0.25, 0.52, 2.17], [-0.25, 0.52, 2.17], '#e6e2d2', [0, 0.5, 0]);                   // patente (sin texto)
+    });
+    return out;
+  }
   function buildTraffic(c, lv) {
     traffic = null;
     const lanes = [], parked = [], surfs = extendedSurfaces(lv), bb = levelBounds(lv), rnd = rng(hash((lv.id || '') + ':cars'));
@@ -2455,16 +2570,17 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
       const m = tmp.build(c.M.solid, { cast: true }); m.matrixAutoUpdate = true; c.track(m.geometry); c.add(m);
       buses.push({ mesh: m, ln, s: lerp(ln.a0, ln.a1, 0.3 + i * 0.4), v: 9 + i * 2 });
     });
-    const geo = c.track(new T.BoxGeometry(1, 1, 1)), mat = c.track(new T.MeshLambertMaterial());
-    const body = new T.InstancedMesh(geo, mat, N), cab = new T.InstancedMesh(geo, mat, N), roof = new T.InstancedMesh(geo, mat, N);
+    const mat = c.track(new T.MeshLambertMaterial()), lod = detailLevel(c), cg = carGeos(c, lod);
+    const body = new T.InstancedMesh(cg.body, mat, N), cab = new T.InstancedMesh(cg.cab, mat, N), roof = new T.InstancedMesh(cg.roof, mat, N);
+    const det = cg.det ? new T.InstancedMesh(cg.det, c.track(new T.MeshLambertMaterial({ vertexColors: true })), N) : null;
     const paints = ['#c0392b', '#ecf0f1', '#7f8c8d', '#2c3e50', '#2471a3', '#d4ac0d', '#1e8449', '#bdc3c7', '#922b21'];
     const tc = new T.Color();
     cars.forEach((cr, i) => {
       const tx = look(lv).taxi || {}, paint = cr.taxi ? (tx.body || '#161616') : pick(rnd, paints);
       body.setColorAt(i, tc.set(paint)); cab.setColorAt(i, tc.set('#27323a')); roof.setColorAt(i, tc.set(cr.taxi ? (tx.roof || '#f4c20d') : paint));
     });
-    [body, cab, roof].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(m); });
-    traffic = { cars, body, cab, roof };
+    [body, cab, roof, det].forEach(m => { if (!m) return; m.castShadow = m !== det; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); c.add(m); });
+    traffic = { cars, body, cab, roof, det };
     stepTraffic(0);
   }
   const _tm = new T.Matrix4(), _tq = new T.Quaternion(), _tp = new T.Vector3(), _ts = new T.Vector3();
@@ -2476,7 +2592,7 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
       b.mesh.rotation.y = ln.axis === 'x' ? (ln.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (ln.dir > 0 ? 0 : Math.PI);
     }
     if (!traffic) return;
-    const { cars, body, cab, roof } = traffic;
+    const { cars, body, cab, roof, det } = traffic;
     cars.forEach((cr, i) => {
       const ln = cr.ln, len = ln.a1 - ln.a0;
       cr.s += cr.v * dt * ln.dir; if (cr.s > ln.a1) cr.s -= len; if (cr.s < ln.a0) cr.s += len;
@@ -2484,11 +2600,9 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
       const yaw = ln.axis === 'x' ? (ln.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (ln.dir > 0 ? 0 : Math.PI);
       _tq.setFromAxisAngle(UP, yaw);
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
-      _tm.compose(_tp.set(x, 0.62 - DEP, z), _tq, _ts.set(1.8, 0.75, 4.3)); body.setMatrixAt(i, _tm);
-      _tm.compose(_tp.set(x - fx * 0.25, 1.22 - DEP, z - fz * 0.25), _tq, _ts.set(1.6, 0.5, 2.2)); cab.setMatrixAt(i, _tm);
-      _tm.compose(_tp.set(x - fx * 0.25, 1.5 - DEP, z - fz * 0.25), _tq, _ts.set(1.5, 0.07, 2.0)); roof.setMatrixAt(i, _tm);
+      _tm.compose(_tp.set(x, -DEP, z), _tq, _ts.set(1, 1, 1)); body.setMatrixAt(i, _tm); cab.setMatrixAt(i, _tm); roof.setMatrixAt(i, _tm); if (det) det.setMatrixAt(i, _tm);
     });
-    body.instanceMatrix.needsUpdate = cab.instanceMatrix.needsUpdate = roof.instanceMatrix.needsUpdate = true;
+    body.instanceMatrix.needsUpdate = cab.instanceMatrix.needsUpdate = roof.instanceMatrix.needsUpdate = true; if (det) det.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- loop público
@@ -2653,10 +2767,13 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
     const F = frameAt(k.x, k.z, k.rot || 0), mb = c.b('metal'), gb = c.b('glow');
     rod(mb, F, [0, 0, 0], [0, 4.2, 0], 0.07, '#2e3236');
     cyl(mb, F, 0, 0.15, 0, 0.16, 0.3, '#2e3236', G.cyl6);
+    const dl = detailLevel(c);
+    if (dl > 1) { cyl(mb, F, 0, 0.03, 0, 0.26, 0.06, '#23282c', G.cyl6); cyl(mb, F, 0, 0.34, 0, 0.11, 0.08, '#3b4147', G.cyl6); cyl(mb, F, 0, 3.0, 0, 0.1, 0.06, '#3b4147', G.cyl6); }
     for (const s of [-1, 1]) {
       box(mb, F, 0, 3.35, s * 0.2, 0.34, 1.0, 0.24, '#151719');
       [[LIGHT.red, '#ff2d2d', 3.68], [LIGHT.yellow, '#ffc21a', 3.35], [LIGHT.green, '#2dff7a', 3.02]].forEach(([ph, cc, y]) => {
         gb.phase = ph; box(gb, F, 0, y, s * 0.33, 0.2, 0.2, 0.03, cc);
+        if (dl > 1) box(mb, F, 0, y + 0.13, s * 0.37, 0.24, 0.03, 0.12, '#0e1011');                     // visera
       });
       gb.phase = LIGHT.steady;
       box(mb, F, 0, 3.92, s * 0.36, 0.3, 0.05, 0.14, '#151719');
@@ -2853,7 +2970,9 @@ transformed.z+=cos(uTime*1.1+wp*1.3)*${(amp * 0.7).toFixed(3)}*(.4+length(positi
       if (!ad.shoe3d) return;
       const L = w * 0.62, model = ad.shoe || 'knu-skool';
       const S = place(F, w * 0.16, ad.y - h * 0.42, 1.0 + L * 0.12, L, L, L, Math.PI / 2, 0, 0.12);
-      if (!bakeShoe(sb, S, model, ad)) fallbackShoe(sb, S, model, ad.color || '#151515', ad.accent || '#ffffff');
+      let ap = null; try { ap = approvedMeshes(model, ad.accent); } catch (e) { ap = null; }
+      if (ap) { ap.forEach(p => { const q = new T.Mesh(c.track(p.geo.applyMatrix4(new T.Matrix4().multiplyMatrices(S, new T.Matrix4().makeScale(1 / 0.3, 1 / 0.3, 1 / 0.3)))), p.mat); c.add(q); }); }
+      else if (!bakeShoe(sb, S, model, ad)) fallbackShoe(sb, S, model, ad.color || '#151515', ad.accent || '#ffffff');
     });
   }
 

@@ -485,7 +485,7 @@
     wait.push(loadImg(insUrl, function (im) {
       var mx = iw / 0.09, mz = ih / 0.2, bw = 0.026 * mx, bl = 0.049 * mz;
       ix.save(); ix.translate(iw / 2, ih - (0.15 - 0.085) * mz); ix.rotate(-PI / 2); ix.strokeStyle = '#1d1a17'; ix.lineWidth = iw * 0.0075; ix.strokeRect(-bl / 2, -bw / 2, bl, bw);
-      var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); ix.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); ix.restore(); it.needsUpdate = true;
+      var s = Math.min(bl * 0.92 / im.width, bw * 0.86 / im.height); ix.rotate(-0.3); ix.drawImage(im, -im.width * s * 0.43, -im.height * s * 0.43, im.width * s * 0.86, im.height * s * 0.86); ix.restore(); it.needsUpdate = true;
     }));
     M._ready = Promise.all(wait); MAT[detail] = M; return M;
   }

@@ -77,7 +77,7 @@
 
   /* ───────────────────────── atlas de texturas (un solo canvas) ───────────────────────── */
   var FONT = "'Archivo Black','Anton',Impact,'Arial Black',sans-serif";
-  var AW = 1024, AH = 1024, ATLAS = null;
+  var AW = 1024, AH = 1536, ATLAS = null;
   var BRAND = { w: null, k: null };
   var BASE = (function () { try { var cs = global.document && global.document.currentScript; return cs && cs.src ? cs.src.replace(/js\/render\/riders\.js.*$/, '') : ''; } catch (e) { return ''; } })();
   // reemplaza las marcas VANS dibujadas por el logo oficial cuando las imágenes ya cargaron
@@ -124,6 +124,8 @@
   var R_BMXBACK = rect(184, 540, 128, 156, 0);    // espalda de Maligno: rueda de rayos + FIRST IN BMX
   var R_GEAR = rect(230, 586, 36, 36, 0);         // círculo dentado con VANS (centro del panel)
   var R_SITE = rect(32, 340, 256, 40, 0);         // calco con el sitio (www.vans.com.ar)
+  var R_FACE = [0, 1, 2, 3, 4].map(function (k) { return rect((k % 4) * 256, 1024 + (k >> 2) * 256, 256, 256, 2); });   // piel y vello facial
+  var R_STRAND = rect(256, 1280, 256, 256, 3), R_CURL = rect(512, 1280, 256, 256, 3), R_IRIS = rect(768, 1280, 128, 128, 0);   // hebras, rulo corto, iris
   var SITE = 'www.vans.com.ar', ATLAS_G = null;
   function drawSite(g) { g.clearRect(30, 336, 262, 48); g.save(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; var fs = 30; g.font = fs + 'px ' + FONT; var mw = g.measureText(SITE).width; if (mw > 248) { fs = Math.floor(fs * 248 / mw); g.font = fs + 'px ' + FONT; } g.fillText(SITE, 160, 361); g.restore(); }
   function setSite(txt) { txt = String(txt || 'www.vans.com.ar'); if (txt === SITE && ATLAS_G) return; SITE = txt; if (ATLAS_G && ATLAS) { drawSite(ATLAS_G); ATLAS.needsUpdate = true; } }
@@ -142,7 +144,7 @@
   }
   function drawAtlas(g) {
     var i, j, s;
-    g.clearRect(0, 0, AW, AH);
+    g.clearRect(0, 0, AW, 1024);
     // damero (con sangrado para el mipmapping)
     s = 32;
     for (i = -1; i < 9; i++) for (j = -1; j < 9; j++) { g.fillStyle = ((i + j) & 1) ? '#f6f4ee' : '#141414'; g.fillRect(32 + i * s, 32 + j * s, s, s); }
@@ -284,7 +286,7 @@
     if (ATLAS) return ATLAS;
     var c = document.createElement('canvas'); c.width = AW; c.height = AH;
     var g = c.getContext('2d');
-    drawAtlas(g);
+    drawAtlas(g); drawFaceAtlas(g);
     var tex = new T.CanvasTexture(c);
     if ('colorSpace' in tex && T.SRGBColorSpace !== undefined) tex.colorSpace = T.SRGBColorSpace;
     else if (T.sRGBEncoding !== undefined) tex.encoding = T.sRGBEncoding;
@@ -331,9 +333,9 @@
   }
   var MATHI = null;
   function bumpTex() {
-    var c = document.createElement('canvas'); c.width = c.height = 512;
+    var c = document.createElement('canvas'); c.width = 512; c.height = 512 * AH / AW;
     var g = c.getContext('2d'), r = rng(3), i;
-    g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#808080'; g.fillRect(0, 0, 512, c.height);
     for (i = 0; i < 9000; i++) { var v = 96 + Math.floor(r() * 70); g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(272 + r() * 128, 224 + r() * 128, 1.4, 1 + r() * 2.5); }      // gamuza (zona de tela)
     for (i = 0; i < 96; i += 2) { g.fillStyle = 'rgba(40,40,40,0.5)'; g.fillRect(408, 224 + i, 96, 1); g.fillRect(408 + i, 224, 1, 96); }                                                        // trama de lona (damero fino)
     g.strokeStyle = '#383838'; g.lineWidth = 1.4;
@@ -639,221 +641,339 @@
 
   /* ───────────────────────── cabeza ───────────────────────── */
   var HR = 0.124, HCY = 0.143, HCZ = 0.014;       // radio y centro del cráneo (origen = base del cuello)
+  var EYE_Y = -0.004, EYE_X = 0.0315, MOUTH_Y = -0.0815;       // medidas de la cara en metros, desde HCY
+  var WID_M = [-1, 0.8, -0.95, 0.75, -0.85, 0.67, -0.65, 0.615, -0.4, 0.635, -0.1, 0.66, 0.2, 0.685, 0.5, 0.7, 1, 0.68];
+  var WID_F = [-1, 0.68, -0.95, 0.63, -0.85, 0.565, -0.65, 0.565, -0.4, 0.61, -0.1, 0.642, 0.2, 0.655, 0.5, 0.672, 1, 0.665];
+  var NOSE_H = [-0.07, 0, -0.0655, 0.0005, -0.0605, 0.005, -0.0555, 0.0165, -0.049, 0.0212, -0.042, 0.0222, -0.03, 0.0178, -0.015, 0.0118, 0, 0.0068, 0.012, 0.003, 0.026, 0];
+  var NOSE_W = [-0.07, 0.009, -0.058, 0.0105, -0.048, 0.0112, -0.038, 0.0098, -0.02, 0.0078, 0, 0.0062, 0.026, 0.007];
+  // variaciones de cara (se fijan al armar cada cabeza): ancho de mandíbula, nariz, pómulos
+  var FV = { jaw: 0, nw: 1, nh: 1, ck: 1, brow: 1 };
+  function g2(a, sa, b, sb) { return Math.exp(-(a * a) / (sa * sa) - (b * b) / (sb * sb)); }
   // superficie de la cabeza para una dirección unitaria; k = factor de radio extra (pelo, gorros)
   function headPoint(nx, ny, nz, fem, out, k) {
     k = k == null ? 1 : k;
-    var ax = Math.abs(nx), sg = nx < 0 ? -1 : 1, front = nz > 0 ? nz : 0, low = sstep(0.05, -0.95, ny);
-    // ancho: sienes → pómulos → mandíbula → mentón
-    var sx = (fem ? 0.665 : 0.7) * (1 - (fem ? 0.4 : 0.27) * Math.pow(low, 1.3)) * (1 - 0.05 * sstep(0.3, 0.8, ny));
-    var x = nx * HR * sx, y = ny * HR * (ny < 0 ? (fem ? 1.04 : 1.1) : 0.98), z = nz * HR * (nz < 0 ? 0.97 - 0.2 * low : 0.83);
-    z += HR * (fem ? 0.11 : 0.14) * low * front;                                                      // mandíbula / mentón hacia adelante
-    var ck = gauss(((ax - 0.6) * (ax - 0.6) + (ny + 0.1) * (ny + 0.1)) / 0.045) * front;
-    x += sg * HR * 0.045 * ck; z += HR * 0.04 * ck;                                                   // pómulos
-    if (!fem) x += sg * HR * 0.05 * gauss(((ax - 0.8) * (ax - 0.8) + (ny + 0.52) * (ny + 0.52)) / 0.03) * sstep(-0.5, 0.3, nz);   // ángulo de la mandíbula
-    x -= sg * HR * 0.03 * gauss(((ax - 0.85) * (ax - 0.85) + (ny - 0.3) * (ny - 0.3)) / 0.04) * sstep(0.0, 0.5, nz);              // sienes
-    if (nz > 0.15) {
-      z -= HR * 0.08 * gauss((ax - 0.34) * (ax - 0.34) / 0.02 + (ny - 0.07) * (ny - 0.07) / 0.012);   // cuenca del ojo
-      z += HR * (fem ? 0.014 : 0.034) * gauss((ny - 0.26) * (ny - 0.26) / 0.005) * sstep(0.25, 0.75, nz) * (1 - 0.45 * gauss(ax * ax / 0.01));   // arco superciliar
-      z += HR * 0.03 * gauss(ax * ax / 0.012 + (ny - 0.1) * (ny - 0.1) / 0.03);                       // raíz de la nariz
-      z += HR * 0.045 * gauss(ax * ax / 0.08 + (ny + 0.42) * (ny + 0.42) / 0.04);                     // zona de la boca
-      z -= HR * 0.022 * gauss(ax * ax / 0.05 + (ny + 0.63) * (ny + 0.63) / 0.005);                    // surco bajo el labio
-      z += HR * (fem ? 0.025 : 0.04) * gauss(ax * ax / 0.045 + (ny + 0.82) * (ny + 0.82) / 0.02);     // mentón
+    var sg = nx < 0 ? -1 : 1, front = nz > 0 ? nz : 0, low = sstep(0.05, -0.95, ny);
+    var sx = trk(ny, fem ? WID_F : WID_M) * (1 + FV.jaw * sstep(-0.2, -0.6, ny)) * (nz < 0 ? 1 - 0.16 * low * Math.min(1, -nz * 1.6) : 1 - 0.05 * sstep(0.35, 0.9, nz) * sstep(-0.7, -0.2, ny));
+    var x = nx * HR * sx, y = ny * HR * (ny < 0 ? (fem ? 0.995 : 1.06) : 0.97), z;
+    if (nz < 0) z = nz * HR * (0.95 - 0.36 * low);
+    else z = HR * 0.8 * Math.pow(nz, lerp(0.8, 0.62, low)) + HR * 0.12 * low * front;
+    y += HR * 0.3 * sstep(-0.6, -0.95, ny) * sstep(0.42, -0.35, nz);                                   // la mandíbula sube hacia la oreja
+    if (nz > 0.1) {
+      var w = sstep(0.1, 0.4, nz), ax = Math.abs(x), yy = y, d = 0;
+      d -= (fem ? 0.0085 : 0.0095) * g2(ax - EYE_X, 0.0175, yy - 0.0, 0.0125);                         // cuenca del ojo
+      d -= 0.0045 * g2(ax - 0.0155, 0.007, yy - 0.002, 0.011);                                         // rincón junto a la nariz
+      d += (fem ? 0.0022 : 0.0058 * FV.brow) * Math.exp(-Math.pow((yy - 0.021 - 0.004 * sstep(0.01, 0.04, ax)) / 0.0085, 2)) * sstep(0.062, 0.035, ax) * (1 - 0.35 * g2(x, 0.011, 0, 1));
+      d += 0.0045 * FV.ck * g2(ax - 0.046, 0.017, yy + 0.034, 0.016);                                  // pómulo
+      x += sg * (fem ? 0.0022 : 0.0032) * FV.ck * g2(ax - 0.064, 0.02, yy + 0.026, 0.018);
+      d -= (fem ? 0.0022 : 0.0038) * g2(ax - 0.044, 0.014, yy + 0.07, 0.018);                          // hueco de la mejilla
+      var nh = yy < -0.07 || yy > 0.026 ? 0 : trk(yy, NOSE_H) * (fem ? 0.86 : 1) * FV.nh, nw = trk(clamp(yy, -0.07, 0.026), NOSE_W) * (fem ? 0.86 : 1) * FV.nw;
+      if (nh > 0) d += nh * Math.exp(-Math.pow(ax / nw, 2.5));
+      d += (fem ? 0.0072 : 0.0088) * g2(ax - (fem ? 0.0112 : 0.0132) * FV.nw, 0.0048, yy + 0.0515, 0.0068);   // aletas
+      d -= 0.0012 * g2(ax - (fem ? 0.0185 : 0.021), 0.004, yy + 0.058, 0.012);                                 // surco nasolabial
+      d += 0.0062 * g2(x, 0.026, yy + 0.083, 0.02);                                                    // boca
+      d -= 0.0016 * g2(x, 0.003, yy + 0.07, 0.004);                                                    // filtrum
+      d -= 0.0026 * g2(x, 0.02, yy - MOUTH_Y, 0.004);
+      d -= 0.0048 * g2(x, 0.02, yy + 0.1015, 0.0065);                                                  // surco bajo el labio
+      d += (fem ? 0.0052 : 0.0082) * g2(x, 0.021, yy + 0.119, 0.013);                                  // mentón
+      z += d * w;
     }
     out.set(x * k, HCY + y * k, HCZ + z * k);
     return out;
   }
-  function eyeCenter(sx, fem, eyeR) { var e = facePt(sx * 0.345, 0.075, fem, 1); e.z -= eyeR * 0.5; e.y += 0.001; return e; }
   function faceDir(yaw, el, out) { var ce = Math.cos(el); return out.set(Math.sin(yaw) * ce, Math.sin(el), Math.cos(yaw) * ce); }
   var _hd = new T.Vector3(), _hp = new T.Vector3();
   function facePt(yaw, el, fem, k) { faceDir(yaw, el, _hd); return headPoint(_hd.x, _hd.y, _hd.z, fem, new T.Vector3(), k); }
-
-  // pelo: cáscara sobre el cráneo con línea de nacimiento suave + volumen según estilo
-  function hairShell(ch, fem, hat) {
-    var hs = ch.hairStyle, g = hat && hat !== 'none' ? sph(1, 72, 52) : sph(1, 92, 66), M = [];
-    var thick = { buzz: 0.006, short: 0.02, curly: 0.036, afro: 0.07, long: 0.022, bob: 0.024, ponytail: 0.016, braids: 0.015, bun: 0.016 }[hs] || 0.018;
-    var covered = hat && hat !== 'none';
-    if (covered) thick = Math.min(thick, hs === 'afro' || hs === 'curly' ? 0.03 : 0.013);
-    var lowBack = hs === 'bob' ? -0.78 : (hs === 'long' ? -0.9 : (hs === 'buzz' ? -0.42 : -0.56));
-    var lowSide = hs === 'bob' || hs === 'long' ? -0.5 : (hs === 'buzz' ? 0.05 : -0.08);
-    var frontY = hs === 'bob' ? 0.36 : (hs === 'afro' ? 0.5 : (hs === 'buzz' ? 0.6 : 0.52));
-    var fn = function (v) {
-      var nx = v.x, ny = v.y, nz = v.z, ax = Math.abs(nx);
-      // umbral de la línea de nacimiento: nuca → patillas → frente
-      var yT = nz < 0 ? lerp(lowBack, lowSide, sstep(-0.75, 0.05, nz)) : lerp(lowSide, frontY, sstep(0.0, 0.5, nz));
-      if (nz > 0.25) yT += 0.10 * gauss((ax - 0.62) * (ax - 0.62) / 0.03) - 0.05 * gauss(ax * ax / 0.05);   // entradas y pico
-      var m = sstep(yT - 0.03, yT + 0.04, ny);
-      var t = thick;
-      if (!covered) {
-        if (hs === 'short') t += 0.024 * gauss(((nz - 0.45) * (nz - 0.45) + (ny - 0.8) * (ny - 0.8) + (nx - 0.15) * (nx - 0.15)) / 0.12) + 0.0045 * Math.sin(nx * 34 + 2.5 * Math.sin(nz * 4)) * sstep(0.0, 0.5, ny);
-        else if (hs === 'curly') t += 0.012 * Math.sin(nx * 13 + ny * 4) * Math.sin(nz * 12 - nx * 3) * Math.sin(ny * 11 + nz * 5) + 0.012 * sstep(0.2, 0.9, ny);
-        else if (hs === 'afro') t += 0.010 * Math.sin(nx * 15 + ny * 6) * Math.sin(nz * 14 - nx * 4) * Math.sin(ny * 13 + nz * 3) + 0.02 * sstep(-0.2, 0.8, ny);
-        else if (hs === 'bob') t += 0.014 * sstep(0.1, -0.5, ny) + 0.01 * gauss((nz - 0.75) * (nz - 0.75) / 0.05) * sstep(0.2, 0.5, ny) + 0.0035 * Math.sin(Math.atan2(nx, nz) * 22 + ny * 2);
-        else if (hs === 'long') t += 0.012 * sstep(0.2, -0.6, ny) * (nz < 0.2 ? 1 : 0.4) + 0.0035 * Math.sin(Math.atan2(nx, nz) * 22 + ny * 2);
-        else if (hs === 'ponytail' || hs === 'bun') t += 0.004 * Math.sin(Math.atan2(nx, -nz) * 14) * sstep(0.9, 0.2, ny);  // mechones tirantes
-        else if (hs === 'braids') t -= 0.007 * gauss(nx * nx / 0.004) * sstep(-0.2, 0.4, ny);                              // raya al medio
-      } else if (hs === 'curly' || hs === 'afro') t += 0.008 * Math.sin(nx * 13 + ny * 4) * Math.sin(nz * 12 - nx * 3);
-      if (covered) t = lerp(t, 0.005, sstep(0.1, 0.38, ny));          // bajo el gorro el pelo queda aplastado
-      if (!covered && hs !== 'buzz') t += 0.0028 * Math.sin(Math.atan2(nx, nz) * 26 + ny * 7 + 1.5 * Math.sin(ny * 9)) * sstep(-0.3, 0.3, ny);   // mechones finos
-      var k = 0.972 + m * (0.052 + t / HR);            // nace por debajo de la piel: el corte con la cabeza da una línea limpia
-      headPoint(nx, ny, nz, fem, v, k);
-      if (hs === 'bob' && ny < 0.1 && nz < 0.55) { v.y -= 0.03 * m * sstep(0.1, -0.4, ny); }
-      if (hs === 'long' && ny < 0 && nz < 0.3) { v.y -= 0.075 * m * sstep(0, -0.6, ny); v.z -= 0.012 * m; }
-      M.push(m);
-    };
-    var uvA = g.attributes.uv;
-    // esculpir y quedarse solo con la parte con pelo: el borde queda limpio sobre la piel
-    var p = g.attributes.position, i, ix = g.index.array, keep = [];
-    for (i = 0; i < p.count; i++) { _v.set(p.getX(i), p.getY(i), p.getZ(i)); fn(_v); p.setXYZ(i, _v.x, _v.y, _v.z); uvA.setXY(i, M[i], 0); }
-    for (i = 0; i < ix.length; i += 3) if (Math.max(M[ix[i]], M[ix[i + 1]], M[ix[i + 2]]) > 0.004) keep.push(ix[i], ix[i + 1], ix[i + 2]);
-    g.setIndex(keep);
-    return smooth(g);
+  // punto de la cara a partir de x,y en metros (frente)
+  function faceAt(x, y, fem, dz) {
+    var nx = clamp(x / (HR * 0.64), -0.95, 0.95), ny = clamp(y / HR, -0.98, 0.98), o = new T.Vector3(), i, l;
+    for (i = 0; i < 9; i++) {
+      l = nx * nx + ny * ny; if (l > 0.985) { l = Math.sqrt(0.985 / l); nx *= l; ny *= l; }
+      headPoint(nx, ny, Math.sqrt(1 - nx * nx - ny * ny), fem, o, 1);
+      nx += (x - o.x) / (HR * 0.66); ny += (y - (o.y - HCY)) / HR;
+    }
+    o.x = x; o.y = HCY + y; o.z += dz || 0; return o;
   }
+  // línea de nacimiento del pelo (altura de la dirección según el ángulo: 0 = frente, PI = nuca)
+  var HLINE = [0, 0.64, 0.3, 0.665, 0.55, 0.7, 0.8, 0.58, 1.0, 0.38, 1.12, 0.2, 1.25, 0.02, 1.36, -0.06, 1.5, 0.2, 1.85, 0.24, 2.05, -0.05, 2.25, -0.38, 2.7, -0.55, PI, -0.6];
+  function hairline(az, hs) { az = Math.min(PI, Math.abs(az)); return Math.max(trk(az, HLINE), (hs === 'ponytail' || hs === 'bun' || hs === 'braids') ? lerp(-1, 0.2, sstep(1.95, 1.8, az)) : -1) + 0.012 * Math.sin(az * 31) + 0.008 * Math.sin(az * 57 + 1) - (hs === 'bob' ? 0.04 * sstep(0.8, 0.2, az) : 0); }
+
+  // cáscara de pelo pegada al cráneo: base sobre la que van los mechones
+  function hairShell(hs, fem, covered, fade) {
+    var afro = hs === 'afro', curly = hs === 'curly', g = sph(1, 56, 38), M = [], Z = [];
+    var thick = { buzz: 0.0025, short: 0.009, curly: 0.02, afro: 0.052, long: 0.009, bob: 0.011, ponytail: 0.006, braids: 0.006, bun: 0.006 }[hs] || 0.008;
+    if (covered) thick = Math.min(thick, afro || curly ? 0.014 : 0.006);
+    var p = g.attributes.position, uvA = g.attributes.uv, i, ix = g.index.array, keep = [];
+    for (i = 0; i < p.count; i++) {
+      var nx = p.getX(i), ny = p.getY(i), nz = p.getZ(i), az = Math.atan2(nx, nz), yT = hairline(az, hs), m = sstep(yT - 0.05, yT + 0.05, ny), t = thick;
+      if (afro || curly) { t *= lerp(0.45, 1, sstep(yT, yT + 0.5, ny)) * (1 + 0.12 * Math.sin(nx * 19 + 3 * ny) * Math.sin(ny * 17 + nz * 4) * Math.sin(nz * 18)); if (!covered) t += (afro ? 0.016 : 0.01) * sstep(0.2, 0.9, ny); }
+      else if (hs === 'short') t *= fade ? lerp(0.22, 1.1, sstep(0.0, 0.62, ny)) : lerp(0.6, 1.1, sstep(0, 0.6, ny));
+      else if (hs !== 'buzz') t += 0.0012 * Math.sin(Math.atan2(nx, nz) * 28) * sstep(0.95, 0.6, ny);
+      if (covered) t = lerp(t, 0.004, sstep(0.18, 0.42, ny));
+      headPoint(nx, ny, nz, fem, _v, 0.975 + m * (0.028 + t / HR));
+      p.setXYZ(i, _v.x, _v.y, _v.z); M.push(m); Z.push(ny - yT);
+      var fu = (az + PI) / TAU * 14; fu -= 2 * Math.floor(fu / 2); if (fu > 1) fu = 2 - fu;
+      uvA.setXY(i, fu, clamp((ny + 1) / 2, 0, 1));
+    }
+    for (i = 0; i < ix.length; i += 3) if (Math.max(M[ix[i]], M[ix[i + 1]], M[ix[i + 2]]) > 0.004) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    g.setIndex(keep); smooth(g); g.userData.z = Z; return g;
+  }
+  // mechón: cinta gruesa con punta fina; pts = recorrido, normal de afuera desde o.cen
+  var _t1 = new T.Vector3(), _t2 = new T.Vector3();
+  function lock(b, pts, wd, th, o, segs, rad, u0) {
+    var cv = new T.CatmullRomCurve3(pts, false, 'centripetal'), P = [], U = [], I = [], i, j, c = new T.Vector3(), cen = o.cen || new T.Vector3(0, HCY, HCZ);
+    rad = rad || 5; segs = segs || 5;
+    for (i = 0; i <= segs; i++) {
+      var t = i / segs; cv.getPoint(t, c); cv.getTangent(t, _t1);
+      _t2.copy(c).sub(cen); _t2.addScaledVector(_t1, -_t2.dot(_t1)).normalize(); _t1.cross(_t2).normalize();
+      var w = wd * (o.prof ? o.prof(t) : (0.55 + 0.45 * Math.sin(PI * Math.min(1, t * 1.2 + 0.1))) * (1 - 0.92 * Math.pow(t, 3.2))), h = th * (1 - 0.85 * Math.pow(t, 2.5));
+      for (j = 0; j < rad; j++) { var a = j / (rad - 1) * PI, cx = Math.cos(a) * w, sy = Math.sin(a) * h - h * 0.25; P.push(c.x + _t1.x * cx + _t2.x * sy, c.y + _t1.y * cx + _t2.y * sy, c.z + _t1.z * cx + _t2.z * sy); U.push((u0 || 0) + 0.3 * j / (rad - 1), 1 - t); }
+    }
+    for (i = 0; i < segs; i++) for (j = 0; j < rad - 1; j++) { var q = i * rad + j; I.push(q, q + 1, q + rad, q + 1, q + rad + 1, q + rad); }
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    var n = g.attributes.normal, k = (segs >> 1) * rad + (rad >> 1); cv.getPoint((segs >> 1) / segs, c); c.sub(cen);
+    if (n.getX(k) * c.x + n.getY(k) * c.y + n.getZ(k) * c.z < 0) flipFaces(g);          // mirar hacia afuera
+    b.add(g, { c: o.c, pbr: o.pbr, uv: R_STRAND });
+  }
+  // punto sobre el cráneo en polares alrededor de la coronilla: th (0 = arriba), az (0 = frente), alt = altura sobre la piel
+  function scalp(th, az, fem, alt) { var s = Math.sin(th); return headPoint(s * Math.sin(az), Math.cos(th), s * Math.cos(az), fem, new T.Vector3(), 1 + alt / HR); }
+
+  // máscara de vello facial: a = ángulo alrededor de la cara, y = altura en metros
+  function facialMask(kind, a, y) {
+    var sa = Math.sin(a), ca = Math.cos(a), x = Math.abs(sa) / Math.sqrt(sa * sa / 0.0067 + ca * ca / 0.0132); a = Math.abs(a);
+    var mo = Math.exp(-Math.pow((y + 0.0675 + 0.06 * Math.max(0, x - 0.012)) / 0.0052, 2)) * sstep(0.034, 0.022, x) * (1 - 0.5 * g2(x, 0.0025, 0, 1)) * sstep(1.2, 0.8, a);
+    var free = sstep(0.85, 1.25, x * x / 0.00075 + (y + 0.083) * (y + 0.083) / 0.00017);
+    var corner = g2(x - 0.0285, 0.0062, y + 0.088, 0.016), soul = g2(x, 0.006, y + 0.1, 0.006), chin = sstep(-0.1, -0.11, y);
+    var cheek = sstep(0.008, -0.01, y - lerp(-0.1, -0.052, sstep(0.45, 1.05, a))) * sstep(0.3, 0.5, a), burn = sstep(1.1, 1.18, a) * sstep(1.5, 1.4, a) * sstep(0.012, -0.004, y);
+    var lim = sstep(1.62, 1.45, a);
+    if (kind === 'beard') return Math.max(Math.max(chin, cheek, burn) * free * lim, mo, corner * 0.95, soul);
+    if (kind === 'goatee') return Math.max(chin * sstep(0.62, 0.42, a) * free, mo, corner * 0.9, soul);
+    if (kind === 'moustache') return Math.max(mo, corner * 0.35 * sstep(-0.1, -0.085, y));
+    if (kind === 'stubble') return Math.max(Math.max(sstep(-0.094, -0.106, y), cheek, burn) * free * lim * 0.75, mo * 0.8, corner * 0.6, soul * 0.6);
+    return 0;
+  }
+  var FACE_A = PI * 0.56, FACE_Y0 = -0.15, FACE_YH = 0.23;
+  function faceUV(x, y, z) { return [clamp(0.5 + Math.atan2(x, z + 0.012) / (2 * FACE_A), 0.01, 0.99), clamp((y - FACE_Y0) / FACE_YH, 0.01, 0.99)]; }
+  // dibujo de vello, pelo e iris en la franja de abajo del atlas
+  function drawFaceAtlas(g) {
+    var kinds = ['none', 'stubble', 'beard', 'goatee', 'moustache'], r = rng(91), i, k;
+    g.save(); g.clearRect(0, 1024, 1024, 512); g.lineCap = 'round';
+    for (k = 0; k < 5; k++) {
+      var X = (k % 4) * 256, Y = 1024 + (k >> 2) * 256; g.save(); g.beginPath(); g.rect(X + 2, Y + 2, 252, 252); g.clip();
+      for (i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,40,24,0.05)' : 'rgba(255,226,200,0.05)'; g.fillRect(X + 8 + r() * 240, Y + 8 + r() * 240, 1 + r() * 2.5, 1 + r() * 2); }
+      var n = k === 0 ? 0 : 11000;
+      for (i = 0; i < n; i++) {
+        var u = r(), v = r(), a = (u - 0.5) * 2 * FACE_A, y = FACE_Y0 + v * FACE_YH, m = facialMask(kinds[k], a, y); if (r() > m * 0.95 - 0.04) continue;
+        var px = X + u * 256, py = Y + (1 - v) * 256, dx = Math.sin(a) * 1.4 + (y > -0.08 && Math.abs(a) < 0.5 ? (a < 0 ? -1.8 : 1.8) : 0) + (r() - 0.5) * 1.4;
+        if (k === 1) { g.fillStyle = 'rgba(28,18,14,' + (0.12 + 0.22 * r()) + ')'; g.fillRect(px, py, 1, 1.1); }
+        else { g.strokeStyle = r() < 0.16 ? 'rgba(150,110,84,0.22)' : 'rgba(14,9,7,' + (0.2 + 0.35 * r()) + ')'; g.lineWidth = 0.6 + r() * 0.5; g.beginPath(); g.moveTo(px, py); g.lineTo(px + dx, py + 2.4 + r() * 3); g.stroke(); }
+      }
+      g.restore();
+    }
+    // hebras (verticales): oscuras y claras
+    g.save(); g.beginPath(); g.rect(256, 1280, 256, 256); g.clip();
+    for (i = 0; i < 300; i++) { var sx = 256 + r() * 256, dk = r() < 0.64; g.strokeStyle = dk ? 'rgba(8,5,4,' + (0.12 + 0.3 * r()) + ')' : 'rgba(255,226,190,' + (0.03 + 0.11 * r()) + ')'; g.lineWidth = 0.6 + r() * 1.6; g.beginPath(); g.moveTo(sx, 1280 + (r() < 0.6 ? 0 : r() * 200)); g.bezierCurveTo(sx + (r() - 0.5) * 8, 1360, sx + (r() - 0.5) * 8, 1440, sx + (r() - 0.5) * 10, 1280 + 150 + r() * 120); g.stroke(); }
+    g.restore();
+    // grano de pelo muy corto / rulo cerrado
+    g.save(); g.beginPath(); g.rect(512, 1280, 256, 256); g.clip();
+    for (i = 0; i < 5200; i++) { g.strokeStyle = r() < 0.75 ? 'rgba(6,4,3,' + (0.12 + 0.28 * r()) + ')' : 'rgba(255,220,180,' + (0.04 + 0.09 * r()) + ')'; g.lineWidth = 0.9; var ca = r() * 6; g.beginPath(); g.arc(512 + r() * 256, 1280 + r() * 256, 0.8 + r() * 2.2, ca, ca + 2.4); g.stroke(); }
+    g.restore();
+    // iris: fibras, aro oscuro, pupila y brillo
+    var cx = 832, cy = 1344, R = 62, gr = g.createRadialGradient(cx, cy, R * 0.3, cx, cy, R); gr.addColorStop(0, 'rgba(0,0,0,0.25)'); gr.addColorStop(0.35, 'rgba(0,0,0,0.0)'); gr.addColorStop(0.72, 'rgba(0,0,0,0.12)'); gr.addColorStop(0.9, 'rgba(8,5,4,0.8)'); gr.addColorStop(1, 'rgba(8,5,4,0.9)');
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 64, 0, TAU); g.fill();
+    for (i = 0; i < 130; i++) { var an = r() * TAU, r0 = R * (0.34 + 0.1 * r()), r1 = R * (0.55 + 0.35 * r()); g.strokeStyle = r() < 0.5 ? 'rgba(255,240,215,0.2)' : 'rgba(0,0,0,0.22)'; g.lineWidth = 1 + r() * 1.5; g.beginPath(); g.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1); g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(cx - 64, cy - 64, 128, 40);
+    g.fillStyle = '#060404'; g.beginPath(); g.arc(cx, cy, R * 0.4, 0, TAU); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(cx + 15, cy - 17, 7.5, 7, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.1)'; g.beginPath(); g.ellipse(cx - 18, cy + 24, 13, 7, 0.6, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  // ojo: globo alargado; ballZ = z del frente del globo en (dx,dy) desde el centro del ojo
+  function eyeInfo(sx, fem) {
+    var c = faceAt(sx * EYE_X, EYE_Y, fem, 0), rz = 0.0128;
+    return { x: c.x, y: c.y, z: c.z + 0.0052 - rz, rx: fem ? 0.0182 : 0.0178, ry: 0.0134, rz: rz, w: fem ? 0.0162 : 0.0155, up: fem ? 0.0068 : 0.0056, lo: fem ? 0.0046 : 0.0042, tilt: fem ? 0.0016 : 0.0006 };
+  }
+  function ballZ(E, dx, dy, ex) { var q = 1 - Math.pow(dx / (E.rx + ex), 2) - Math.pow(dy / (E.ry + ex), 2); return E.z + (E.rz + ex) * Math.sqrt(Math.max(0, q)); }
 
   function buildHead(ch, dim) {
     var b = new Builder(), fem = ch.gender === 'female', skin = col(ch.skin), hc = col(ch.hair || '#2b1d14'), hat = ch.hat || 'none';
-    var hs = ch.hairStyle || 'short', sway = [], i, sx;
-    var skL = clamp(lum(skin) * 2.2, 0.35, 1), blush = mixc(skin, '#e2686a', (fem ? 0.2 : 0.13) * skL), facC = naturalHair(hc, skin), stub = mixc(skin, facC, 0.55), beard = ch.beard || 0;
-    var lipC = mixc(skin, fem ? '#c24a5e' : '#a8584f', fem ? 0.58 : 0.3), dark = mixc(skin, '#3a1c18', 0.62);
-    var browC = hs === 'none' ? shade(skin, 0.45) : (lum(hc) > 0.35 && lum(skin) > 0.3 ? shade(naturalHair(hc, skin), 1.0) : naturalHair(hc, skin));
-    // cráneo + cara esculpidos; rubor, oclusión suave y vello facial pintados por vértice (bordes difusos)
-    var fac = ch.facial || 'none', aoC = mixc(skin, '#3a1410', 0.55), bagC = mixc(skin, '#5a3040', 0.3);
-    b.add(sculpt(sph(1, 60, 44), function (v) { headPoint(v.x, v.y, v.z, fem, v, 1); }), {
-      pbr: SKIN, c: function (v, c, uu, vv) {
-        // dirección original del vértice (la esfera de three: v = 1 arriba)
-        var th = (1 - vv) * PI, ph = uu * TAU, nx = -Math.cos(ph) * Math.sin(th), ny = Math.cos(th), nz = Math.sin(ph) * Math.sin(th), ax = Math.abs(nx);
+    var hs = ch.hairStyle || 'short', sway = [], i, j, sx, rr = rng(hashStr(String(ch.id || ch.name || 'h') + hs));
+    var vr = rng(hashStr(String(ch.id || ch.name || 'f'))), mal = ch.logo === 'M';
+    FV = { jaw: mal ? 0.03 : (vr() - 0.5) * 0.1, nw: mal ? 1.08 : 0.9 + vr() * 0.3, nh: mal ? 1.02 : 0.86 + vr() * 0.26, ck: 0.6 + vr() * 0.8, brow: mal ? 1.25 : 0.7 + vr() * 0.5 };
+    var fac = ch.facial || 'none', facC = naturalHair(hc, skin), beard = ch.beard || 0, skinL = lum(skin);
+    var blush = mixc(skin, '#c8503f', (fem ? 0.3 : 0.22) * clamp(skinL * 2.2, 0.4, 1)), aoC = mixc(skin, '#3a1410', 0.5), bagC = mixc(skin, '#5a3040', 0.35), hiC = mixc(skin, '#ffe6c8', 0.18);
+    var lipC = mixc(skin, skinL < 0.18 ? '#5a2226' : (fem ? '#b04a52' : '#a35a50'), fem ? 0.62 : 0.5), dark = mixc(skin, '#2a0f0c', 0.72);
+    var browC = hs === 'none' ? shade(skin, 0.4) : naturalHair(hc, skin), covered = hat !== 'none' && hat !== 'helmet', hasHair = hs !== 'none', fade = hs === 'buzz' || (hs === 'short' && (hashStr(String(ch.id)) & 1) === 0);
+    var buzzC = mixc(skin, hc, 0.72), rootC = shade(hc, 0.62);
+    // cráneo + cara: malla concentrada al frente (nariz, órbitas, boca y mentón esculpidos en la misma piel)
+    var hg = new T.SphereGeometry(1, 64, 56), hp = hg.attributes.position, hN = [];
+    for (i = 0; i < hp.count; i++) {
+      var s0 = hg.attributes.uv.getX(i) * 2 - 1, th0 = 1 - hg.attributes.uv.getY(i), az = PI * (0.14 * s0 + 0.14 * s0 * Math.abs(s0) + 0.72 * s0 * s0 * s0);
+      var ph = PI * trk(th0, [0, 0, 0.14, 0.22, 0.3, 0.4, 0.46, 0.5, 0.66, 0.6, 0.82, 0.72, 0.92, 0.84, 1, 1]), sp = Math.sin(ph), ny = Math.cos(ph);
+      hN.push(az, ny); headPoint(Math.sin(az) * sp, ny, Math.cos(az) * sp, fem, _v, 1); hp.setXYZ(i, _v.x, _v.y, _v.z);
+    }
+    smooth(hg);
+    var vi = 0, kindIx = { none: 0, stubble: 1, beard: 2, goatee: 3, moustache: 4 }, fk = kindIx[fac] != null ? fac : 'none'; if (fk === 'none' && beard) fk = 'stubble';
+    var stubC = mixc(skin, facC, 0.45);
+    b.add(hg, {
+      pbr: SKIN, uv: R_FACE[kindIx[fk]], uvFn: function (v) { return faceUV(v.x, v.y - HCY, v.z); },
+      c: function (v, c) {
+        var az = hN[vi * 2], ny = hN[vi * 2 + 1], x = v.x, ax = Math.abs(x), y = v.y - HCY, z = v.z - HCZ; vi++;
         c.copy(skin);
-        if (nz > 0) {
-          c.lerp(blush, 0.55 * gauss(((ax - 0.52) * (ax - 0.52) + (ny + 0.2) * (ny + 0.2)) / 0.03));
-          c.lerp(blush, 0.25 * gauss((nx * nx + (ny + 0.12) * (ny + 0.12)) / 0.012));                                              // punta de la nariz
-          c.lerp(aoC, 0.42 * gauss((ax - 0.34) * (ax - 0.34) / 0.016 + (ny - 0.1) * (ny - 0.1) / 0.012));                          // cuenca
-          c.lerp(bagC, 0.3 * gauss((ax - 0.34) * (ax - 0.34) / 0.012 + (ny + 0.03) * (ny + 0.03) / 0.0025));                       // ojera sutil
-          c.lerp(aoC, 0.4 * gauss(nx * nx / 0.02 + (ny + 0.27) * (ny + 0.27) / 0.0022));                                           // bajo la nariz
-          c.lerp(aoC, 0.3 * gauss(nx * nx / 0.035 + (ny + 0.62) * (ny + 0.62) / 0.003));                                           // surco bajo el labio
-          c.lerp(aoC, 0.22 * gauss((ax - 0.2) * (ax - 0.2) / 0.004 + (ny + 0.36) * (ny + 0.36) / 0.02) * (1 - gauss(ax * ax / 0.004)));   // surco nasolabial
+        if (z > 0.02) {
+          c.lerp(hiC, 0.5 * g2(x, 0.03, y - 0.055, 0.03) + 0.45 * g2(x, 0.005, y + 0.025, 0.025));
+          c.lerp(blush, 0.6 * g2(ax - 0.045, 0.02, y + 0.042, 0.016) + 0.5 * g2(x, 0.014, y + 0.046, 0.011));
+          c.lerp(aoC, 0.42 * g2(ax - 0.02, 0.011, y - 0.004, 0.011));                                   // rincón del ojo
+          c.lerp(bagC, 0.28 * g2(ax - 0.03, 0.013, y + 0.018, 0.006));                                  // ojera
+          c.lerp(aoC, 0.3 * g2(ax - 0.0185, 0.004, y + 0.05, 0.009));                                   // borde de la aleta
+          c.lerp(aoC, 0.62 * g2(x, 0.015, y + 0.0625, 0.0035));                                         // bajo la nariz
+          c.lerp(aoC, 0.2 * g2(ax - 0.024 - 0.16 * Math.max(0, -0.058 - y), 0.004, y + 0.07, 0.013));    // surco nasolabial
+          c.lerp(aoC, 0.38 * g2(x, 0.02, y + 0.1015, 0.005));                                           // bajo el labio
+          c.lerp(aoC, 0.35 * g2(ax - 0.026, 0.004, y - MOUTH_Y, 0.005));                                // comisuras
         }
-        c.lerp(aoC, 0.38 * sstep(-0.82, -0.99, ny));                                                                                // bajo el mentón
-        // vello facial: máscaras suaves + grano, siempre de un tono natural más oscuro que la piel
-        var m = 0, grain = 0.9 + 0.1 * Math.sin(nx * 90 + ny * 70) * Math.sin(ny * 110 - nz * 60);
-        var mouthFree = 1 - sstep(1.2, 0.8, nx * nx / 0.07 + (ny + 0.47) * (ny + 0.47) / 0.016);
-        var chin = sstep(-0.52, -0.66, ny), jawS = sstep(0.3, 0.48, ax) * sstep(-0.28, -0.46, ny), burn = sstep(0.8, 0.9, ax) * sstep(0.12, -0.02, ny) * sstep(-0.02, 0.2, nz);
-        var mo = gauss((ny + 0.345) * (ny + 0.345) / 0.0016) * sstep(0.36, 0.22, ax) * (1 - 0.55 * gauss(ax * ax / 0.0016)) * (nz > 0 ? 1 : 0);
-        var front = sstep(-0.32, -0.08, nz) * sstep(-1.0, -0.88, ny);
-        if (fac === 'beard') m = Math.max(Math.max(chin, jawS, burn) * mouthFree * front, mo, 0.9 * gauss(nx * nx / 0.004 + (ny + 0.66) * (ny + 0.66) / 0.002) * (nz > 0 ? 1 : 0));
-        else if (fac === 'goatee') m = Math.max(chin * sstep(0.42, 0.28, ax) * mouthFree * front, mo);
-        else if (fac === 'moustache') m = mo;
-        var stubM = (fac === 'stubble' || beard) ? (fac === 'stubble' ? 0.5 : beard) * Math.max(sstep(-0.2, -0.5, ny) * sstep(-0.3, 0.05, nz), mo * 0.8) * (1 - 0.7 * gauss(nx * nx / 0.03 + (ny + 0.5) * (ny + 0.5) / 0.012)) : 0;
-        c.lerp(stub, clamp(stubM, 0, 1) * grain * 0.8);
-        c.lerp(facC, clamp(m, 0, 1) * grain);
-        if (nz < 0.2 && ny > -0.2) c.multiplyScalar(0.96);
+        c.lerp(aoC, 0.4 * sstep(-0.118, -0.135, y) * sstep(0.09, 0.04, z));
+        c.lerp(aoC, 0.3 * g2(Math.abs(az) - 1.36, 0.13, y + 0.02, 0.05));                                // delante de la oreja
+        var fm = facialMask(fk, Math.atan2(x, v.z + 0.012), y); if (z > -0.02 && fm > 0) c.lerp(fk === 'stubble' ? stubC : facC, fm * (fk === 'stubble' ? 0.6 : 0.82));
+        // raíces: la piel se oscurece hacia el pelo, sin borde de plástico
+        if (hasHair && hat !== 'helmet') { var hl = hairline(az, hs); c.lerp(buzzC, 0.75 * sstep(hl - 0.1, hl + 0.02, ny)); }
       }
     });
     // cuello: se ensancha hacia los hombros y se oscurece bajo la mandíbula
-    b.add(lathe([[-0.035, dim.neck * 0.96], [-0.015, dim.neck * 0.99], [0.01, dim.neck], [0.06, dim.neck * 1.02], [0.1, dim.neck * 0.92]], 18, 8), { c: function (v, c) { c.copy(skin).lerp(aoC, 0.4 * sstep(0.02, 0.09, v.y) * sstep(-0.03, 0.04, v.z)); }, pbr: SKIN, p: [0, 0, -0.006], s: [1, 1, 0.94] });
-    // orejas con hélix y concha
-    for (i = 0; i < 2; i++) {
-      sx = i ? -1 : 1;
-      var ep = facePt(sx * 1.62, -0.03, fem, 1.0);
-      b.add(sculpt(sph(1, 14, 12), function (v) { var y = v.y, z = v.z; v.x *= 0.0075 * (1 + 0.4 * z * z); v.y = y * 0.03 * (1 - 0.2 * (y < 0 ? 1 : 0)) ; v.z = z * 0.017 * (1 - 0.25 * (y < 0 ? -y : 0)) - 0.004 * y; }), { c: function (v, c) { c.copy(skin).lerp(blush, 0.35); }, pbr: SKIN, p: [ep.x + sx * 0.0025, ep.y, ep.z - 0.002], r: [0.14, sx * -0.38, sx * -0.1] });
-      var hx = tor(0.0155, 0.003, 6, 16); hx.scale(1, 1.65, 1);
-      b.add(hx, { c: skin, pbr: SKIN, p: [ep.x + sx * 0.0072, ep.y + 0.001, ep.z - 0.001], r: [0.14, sx * (PI / 2 - 0.4), 0] });
-      b.add(ell(0.003, 0.012, 0.0075, 8, 6), { c: aoC, pbr: SKIN, p: [ep.x + sx * 0.0075, ep.y - 0.001, ep.z + 0.002], r: [0.14, sx * -0.38, 0] });
-    }
-    // ojos hundidos en la cuenca: globo, iris con aro oscuro, pupila y brillo
-    var eyeR = fem ? 0.0196 : 0.0176, eyeC = col(ch.eyes || '#3b2616');
-    for (i = 0; i < 2; i++) {
-      sx = i ? -1 : 1;
-      var e = eyeCenter(sx, fem, eyeR);
-      var ES = new T.Matrix4().makeScale(1, 1.0, 0.86), ET = new T.Matrix4().makeTranslation(e.x, e.y, e.z);
-      b.add(sph(eyeR, 16, 12), { c: function (v, c) { c.set('#f6f1ea'); c.lerp(_c2.set('#c9a7a0'), 0.45 * sstep(eyeR * 0.5, eyeR * 0.95, Math.abs(v.x - e.x))); }, pbr: EYE, m: ET.clone().multiply(ES) });
-      var fz = e.z + eyeR * 0.86, ix = e.x - sx * 0.0012, iy = e.y - 0.0004;
-      b.add(ell(eyeR * 0.56, eyeR * 0.56, eyeR * 0.12, 16, 4), { c: shade(eyeC, 0.5), pbr: EYE, p: [ix, iy, fz - eyeR * 0.085] });                    // aro del iris
-      b.add(ell(eyeR * 0.49, eyeR * 0.49, eyeR * 0.12, 16, 4), { c: function (v, c) { c.copy(eyeC).multiplyScalar(0.8 + 0.55 * sstep(iy + eyeR * 0.3, iy - eyeR * 0.45, v.y)); }, pbr: EYE, p: [ix, iy, fz - eyeR * 0.066] });
-      b.add(ell(eyeR * 0.23, eyeR * 0.23, eyeR * 0.09, 10, 4), { c: '#090706', pbr: EYE, p: [ix, iy, fz - eyeR * 0.012] });
-      b.add(sph(eyeR * 0.125, 8, 6), { c: '#ffffff', pbr: [1, 0], p: [ix + 0.0034, iy + 0.0038, fz + eyeR * 0.04] });
-      b.add(sph(eyeR * 0.07, 6, 4), { c: '#ffffff', pbr: [1, 0], p: [ix - 0.0036, iy - 0.003, fz + eyeR * 0.03] });
-    }
-    // nariz: puente, punta, aletas y fosas
-    var nT = fem ? 0.0155 : 0.0215, nW = fem ? 0.0108 : 0.0145, nTop = 0.2, nBot = fem ? -0.17 : -0.19;
-    b.add(gridSurf(10, 12, function (u, v, o) {
-      var el = lerp(nTop, nBot, v), cpt = facePt(0, el, fem, 1), a = (u - 0.5) * PI;
-      var prot = lerp(0.0045, nT, Math.pow(sstep(0.0, 0.86, v), 1.35)) * (1 - 0.75 * sstep(0.88, 1.0, v));
-      var w = lerp(0.0062, nW, sstep(0.45, 0.88, v)) * (1 - 0.3 * sstep(0.92, 1, v));
-      var side = Math.sin(a), ca = Math.cos(a), sp2 = facePt(side * w / (HR * 0.7), el, fem, 1);
-      o.set(side * w, cpt.y - 0.004 * sstep(0.85, 1, v), lerp(sp2.z - 0.0015, cpt.z + prot, Math.pow(Math.max(0, ca), 0.75)));
-    }, [0, 0, 1]), { c: function (v, c) { var np0 = facePt(0, nBot + 0.05, fem, 1); c.copy(skin).lerp(blush, 0.4 * sstep(np0.y + 0.03, np0.y, v.y)).lerp(aoC, 0.45 * sstep(np0.y - 0.004, np0.y - 0.012, v.y)); }, pbr: SKIN });
-    var nb = facePt(0, nBot + 0.03, fem, 1);
-    for (i = 0; i < 2; i++) {
-      sx = i ? -1 : 1;
-      b.add(ell(nW * 0.62, 0.0062, 0.0085, 10, 8), { c: mixc(skin, blush, 0.3), pbr: SKIN, p: [sx * nW * 0.72, nb.y + 0.002, nb.z + nT * 0.35] });      // aletas
-      b.add(ell(nW * 0.34, 0.0022, 0.0045, 8, 5), { c: '#2a1210', pbr: SKIN, p: [sx * nW * 0.5, nb.y - 0.0052, nb.z + nT * 0.42], r: [0.2, 0, sx * 0.3] });   // fosas
-    }
-    // bigote: mechón suave que se afina hacia las puntas
+    b.add(lathe([[-0.035, dim.neck * 0.96], [-0.015, dim.neck * 0.99], [0.01, dim.neck], [0.06, dim.neck * 1.0], [0.1, dim.neck * 0.9]], 18, 8), { c: function (v, c) { c.copy(skin).lerp(aoC, 0.5 * sstep(0.0, 0.07, v.y) * sstep(-0.05, 0.03, v.z)); }, pbr: SKIN, p: [0, 0, -0.008], s: [1, 1, 0.94] });
+    // fosas nasales
+    for (i = 0; i < 2; i++) { sx = i ? -1 : 1; var nq = faceAt(sx * (fem ? 0.0058 : 0.0068) * FV.nw, -0.0582, fem, 0.0005); b.add(ell(0.0032 * FV.nw, 0.0016, 0.0034, 8, 4), { c: mixc(skin, '#1a0705', 0.85), pbr: [0.9, 0], p: [nq.x, nq.y, nq.z], r: [0.75, 0, sx * 0.35] }); }
+    // orejas: pabellón con hélix, antihélix, concha y lóbulo
+    var earP = [];
+    [1, -1].forEach(function (sx) {
+      var ep = facePt(sx * 1.6, -0.1, fem, 1), es = fem ? 0.92 : 1;
+      var EM = new T.Matrix4().makeTranslation(ep.x - sx * 0.001, HCY - 0.016, ep.z - 0.004).multiply(new T.Matrix4().makeRotationY(sx * (PI / 2 - 0.42))).multiply(new T.Matrix4().makeRotationZ(sx * 0.16));
+      [0, 1].forEach(function (bk) {
+        b.add(gridSurf(16, bk ? 2 : 6, function (u, r, o) {
+          var a = u * TAU, c = Math.cos(a), s = Math.sin(a), w = 0.0182 * (1 + 0.16 * s) * (s < -0.5 ? 1 - 0.25 * (-s - 0.5) : 1);
+          var rim = Math.exp(-Math.pow((r - 0.88) / 0.1, 2)) * sstep(-0.95, -0.3, s + 0.2 * c), anti = Math.exp(-Math.pow((r - 0.56) / 0.12, 2)) * sstep(0.6, -0.4, c), con = Math.exp(-Math.pow(r / 0.36, 2));
+          var h = bk ? -0.006 * (1 - r * r) - 0.001 : 0.0032 + 0.0042 * rim + 0.0026 * anti - 0.0062 * con - 0.002 * sstep(0.9, 1, r);
+          o.set(-sx * c * w * r * es, s * 0.0315 * r * es, h + 0.0035 * (1 - c) * r);
+        }, [0, 0, bk ? -1 : 1]), { m: EM, pbr: SKIN, c: function (v, c, u, r) { c.copy(skin).lerp(blush, 0.4); if (!bk) c.lerp(aoC, 0.85 * Math.exp(-Math.pow(r / 0.36, 2)) + 0.4 * Math.exp(-Math.pow((r - 0.73) / 0.07, 2))); } });
+      });
+      earP.push([ep.x + sx * 0.006, HCY - 0.044, ep.z + 0.002]);
+    });
+    // ojos: globo e iris con textura (fibras, aro, pupila, brillo)
+    var eyeC = col(ch.eyes || '#3b2616');
+    [1, -1].forEach(function (sx) {
+      var E = eyeInfo(sx, fem);
+      b.add(gridSurf(12, 8, function (u, v, o) { var dx = (u * 2 - 1) * E.w * 1.12, dy = (v * 2 - 1) * 0.0105; o.set(E.x + dx, E.y + dy, ballZ(E, dx, dy, 0)); }, [0, 0, 1]), { pbr: [0.22, 0], c: function (v, c) { var dx = Math.abs(v.x - E.x) / E.w, dy = (v.y - E.y); c.set('#c9c0b6'); c.lerp(_c2.set('#b98a80'), 0.6 * sstep(0.55, 1, dx)); c.multiplyScalar(1 - 0.42 * sstep(-0.001, 0.0062, dy)); } });
+      var ix0 = -sx * 0.0008, iy0 = 0.0006, dg = new T.CircleGeometry(0.0066, 18), dp = dg.attributes.position, j;
+      for (j = 0; j < dp.count; j++) { var qx = dp.getX(j) + ix0, qy = dp.getY(j) + iy0; dp.setXYZ(j, E.x + qx, E.y + qy, ballZ(E, qx, qy, 0) + 0.00025); }
+      dg.computeVertexNormals();
+      b.add(dg, { c: eyeC.clone().multiplyScalar(1.15), pbr: [0.12, 0], uv: R_IRIS });
+    });
+    if (ch.freckles && fac !== 'beard') { var fr = rng(hashStr(String(ch.id || 'f'))); for (i = 0; i < 34; i++) { var fa = (fr() + fr() - 1) * 0.05, fp = faceAt(fa, -0.04 + (fr() + fr() - 1) * 0.017, fem, 0.0003); b.add(new T.CircleGeometry(0.0005 + fr() * 0.0007, 5), { c: mixc(skin, '#8a4a28', 0.25 + 0.25 * fr()), pbr: SKIN, p: [fp.x, fp.y, fp.z], r: [0, fa * 12, 0] }); } }
+    if (ch.earrings) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; b.add(tor(0.0062, 0.0011, 5, 14), { c: '#d9dde2', pbr: METAL, p: [earP[i][0] + sx * 0.001, earP[i][1] - 0.006, earP[i][2]], r: [0, sx * 0.9, 0] }); }
+    // bigote y barba con relieve: mechoncitos cortos pegados a la piel
     if (fac === 'beard' || fac === 'goatee' || fac === 'moustache') {
-      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [facePt(sx * 0.03, -0.335, fem, 1.02), facePt(sx * 0.2, -0.35, fem, 1.022), facePt(sx * 0.36, fac === 'moustache' ? -0.4 : -0.45, fem, 1.012), facePt(sx * 0.43, fac === 'moustache' ? -0.44 : -0.6, fem, 1.004)], function (t) { return 0.0052 * (0.75 + 0.25 * Math.sin(PI * t)) * (1 - 0.6 * t * t); }, { c: facC, pbr: [0.8, 0] }, 6, 10); }
+      var tuft = function (x, y, dx, dy, w, l) { var p0 = faceAt(x, y, fem, 0.0002), p1 = faceAt(x + dx * l * 0.5, Math.max(-0.118, y + dy * l * 0.5), fem, 0.0019), p2 = faceAt(x + dx * l, Math.max(-0.1195, y + dy * l), fem, 0.0007); lock(b, [p0, p1, p2], w, w * 0.6, { c: facC.clone().lerp(skin, 0.1 * rr()).multiplyScalar(0.8 + 0.7 * rr()), pbr: [0.85, 0] }, 2, 3, rr() * 0.7); };
+      for (i = 0; i < 2; i++) { sx = i ? -1 : 1; for (j = 0; j < 24; j++) { var mt = (j % 12) / 11; tuft(sx * (0.002 + 0.022 * mt + 0.001 * rr()), -0.0642 - 0.0025 * mt * mt - (j > 11 ? 0.0032 : 0) + (rr() - 0.5) * 0.0015, sx * (0.6 + 0.2 * rr()), -0.6 + 0.2 * rr(), mal ? 0.0024 : 0.0019, mal ? 0.0092 : 0.0075); } if (fac !== 'moustache') for (j = 0; j < 14; j++) tuft(sx * (0.0268 + 0.005 * rr()), -0.074 - j * 0.0026, sx * (0.25 - 0.06 * j + 0.3 * (rr() - 0.5)), -1, 0.0015, 0.006); }
+      if (fac !== 'moustache') { for (i = 0; i < 44; i++) { var tx = (rr() * 2 - 1) * (fac === 'goatee' ? 0.02 : 0.023); tuft(tx, -0.104 - rr() * 0.012, tx * 8, -1, 0.0019, 0.005 + 0.003 * rr()); } for (i = 0; i < 5; i++) tuft((i - 2) * 0.0016, -0.0965, 0, -1, 0.0012, 0.0045); }
     }
-    if (ch.freckles) { var fr = rng(hashStr(String(ch.id || 'f'))); for (i = 0; i < 16; i++) { var fp = facePt((fr() - 0.5) * 1.1, -0.2 + fr() * 0.2, fem, 1.001); b.add(ell(0.0018, 0.0018, 0.0009, 6, 4), { c: mixc(skin, '#7a4326', 0.45), pbr: SKIN, p: [fp.x, fp.y, fp.z] }); } }
-    // aros
-    if (ch.earrings) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; var eq = facePt(sx * 1.62, -0.03, fem, 1.0); b.add(tor(0.0075, 0.0015, 5, 12), { c: '#d9dde2', pbr: METAL, p: [eq.x + sx * 0.004, eq.y - 0.03, eq.z + 0.001], r: [0, sx * 0.5, 0] }); }
-    var hasHair = hs !== 'none';
-    var hairC = function (v, c) { c.copy(hc); var f = 0.82 + 0.3 * sstep(HCY - 0.1, HCY + 0.16, v.y); c.multiplyScalar(f); };
-    var hairS = function (v, c, u) { hairC(v, c); c.multiplyScalar(0.8 + 0.2 * sstep(0.5, 0.9, u)); };       // el borde del pelo se funde con la piel
+    // ── pelo ──
+    var HP = [0.62, 0], b2 = b, tieC = RED, tint = function (a) { var f = 0.86 + 0.3 * rr(); return function (v, c, u, t) { c.copy(hc).multiplyScalar(f * lerp(a == null ? 0.62 : a, 1.12, sstep(0, 0.55, 1 - t))); }; };
+    var L = function (pts, w, h, seg, rad, o) { o = o || {}; lock(b2, pts, w, h, { c: o.c || tint(o.root), pbr: HP, prof: o.prof, cen: o.cen }, seg, rad, rr() * 0.7); };
+    // rulo: mechoncito enroscado en coma, apoyado sobre el volumen
+    var curlLock = function (th, az, alt, R, wd, seg, f, drop) {
+      var q = rr() * TAU, s = rr() < 0.5 ? -1 : 1, c0 = scalp(th, az, fem, alt), up = c0.clone().sub(new T.Vector3(0, HCY, HCZ)).normalize(), tx = new T.Vector3(0, 1, 0).cross(up), ty; if (tx.lengthSq() < 1e-4) tx.set(1, 0, 0); tx.normalize(); ty = up.clone().cross(tx); if (drop) c0.add(drop);
+      var P = [0, 1.5, 3, 4.4].map(function (a, k) { return c0.clone().addScaledVector(tx, Math.cos(q + s * a) * R * (1 - 0.14 * k)).addScaledVector(ty, Math.sin(q + s * a) * R * (1 - 0.14 * k)).addScaledVector(up, (k === 1 ? 0.5 : k === 2 ? 0.7 : k === 3 ? 0.1 : -0.5) * R); });
+      lock(b, P, wd, wd * 0.75, { c: function (v, c, u, t) { c.copy(hc).multiplyScalar(f * (0.55 + 0.6 * Math.sin(PI * (1 - t)))); }, pbr: [0.78, 0], prof: function (t) { return (0.55 + 0.45 * Math.sin(PI * t)) * (1 - 0.6 * t * t * t); } }, seg, 4, rr() * 0.7);
+    };
+    var n, a0, th, f, g0 = [];
     if (hasHair && hat !== 'helmet') {
-      var covered = hat !== 'none';
-      b.add(hairShell(ch, fem, hat), { c: hs === 'buzz' ? function (v, c, u) { c.copy(hc).lerp(skin, 0.3 + 0.35 * (1 - sstep(0.5, 0.95, u))); } : hairS, pbr: HAIR, uv: R_FABRIC, uvFn: function (v) { return [clamp(Math.atan2(v.x, v.z) / TAU + 0.5, 0.02, 0.98), clamp((v.y + 0.12) / 0.5, 0.02, 0.98)]; } });
-      if (!covered && (hs === 'short' || hs === 'bob' || hs === 'long')) {
-        var nl = hs === 'short' ? 5 : 6, li;
-        for (li = 0; li < nl; li++) {
-          var ly = (li / (nl - 1) - 0.5) * (hs === 'short' ? 0.9 : 1.3) + (hs === 'short' ? 0.12 : 0), le = hs === 'short' ? 0.62 : 0.6 - 0.1 * Math.abs(li - (nl - 1) / 2) / nl;
-          var l0 = facePt(ly, le + 0.2, fem, 1.14), l1 = facePt(ly + (hs === 'short' ? 0.1 : 0.03), le, fem, hs === 'short' ? 1.2 : 1.08), l2 = facePt(ly + (hs === 'short' ? 0.16 : 0.05), le - (hs === 'short' ? 0.04 : 0.2), fem, hs === 'short' ? 1.17 : 1.045);
-          tube(b, [l0, l1, l2], function (t) { return 0.017 * (1 - 0.75 * t * t); }, { c: hairC, pbr: HAIR }, 6, 6);
+      var sh = hairShell(hs, fem, covered, fade), shZ = sh.userData.z, si = 0, curl = hs === 'curly' || hs === 'afro', skinHair = mixc(skin, hc, 0.35);
+      b.add(sh, { pbr: [hs === 'buzz' || hs === 'afro' ? 0.9 : 0.66, 0], uv: hs === 'buzz' || curl || fade ? R_CURL : R_STRAND, c: function (v, c) {
+        var zz = shZ[si++];
+        if (hs === 'buzz') c.copy(buzzC).lerp(skin, 0.62 * sstep(0.45, -0.02, zz) * (v.z < HCZ + 0.04 ? 1 : 0.25));
+        else if (fade) c.copy(hc).multiplyScalar(0.8).lerp(skinHair, sstep(0.55, 0.0, zz) * sstep(HCY + 0.085, HCY + 0.02, v.y));
+        else c.copy(hc).multiplyScalar(lerp(0.6, 0.85, sstep(0, 0.4, zz))).lerp(buzzC, 0.35 * sstep(0.1, -0.03, zz));
+      } });
+      if (curl) {
+        var big = hs === 'curly'; n = covered ? 190 : (big ? 330 : 520);
+        for (i = 0; i < n; i++) {
+          var cy0 = covered ? lerp(0.3, -0.6, (i + 0.5) / n) : lerp(0.99, -0.62, (i + 0.5) / n), ca = i * 2.39996 + rr() * 0.2; ca = Math.atan2(Math.sin(ca), Math.cos(ca));
+          var chl = hairline(ca, hs); if (cy0 < chl + (Math.abs(ca) > 1.9 ? 0.06 : -0.01)) continue;
+          var edge = sstep(chl, chl + 0.5, cy0), topK = sstep(0.2, 0.9, cy0), alt = covered ? 0.013 : (big ? lerp(0.011, 0.024, edge) + 0.01 * topK : lerp(0.02, 0.055, edge) + 0.016 * topK);
+          curlLock(Math.acos(clamp(cy0, -1, 1)), ca, alt + (rr() - 0.4) * 0.005, (big ? 0.0105 : 0.0062) * (0.75 + 0.5 * rr()), big ? 0.0062 : 0.0052, big ? 5 : 3, (0.75 + 0.4 * rr()) * lerp(0.8, 1.12, topK));
         }
-      }
-      var back = facePt(PI, 0.42, fem, 1.1), tieC = RED;
-      if (hs === 'bun' && !covered) {
-        var bn = facePt(PI, 0.95, fem, 1.2);
-        b.add(sculpt(sph(0.052, 16, 12), function (v) { var a = Math.atan2(v.x, v.z); var k = 1 + 0.07 * Math.sin(a * 3 + v.y * 60); v.x *= k; v.z *= k; v.y *= 0.86; }), { c: hairC, pbr: HAIR, p: [bn.x, bn.y + 0.02, bn.z - 0.012] });
-        b.add(tor(0.03, 0.0075, 6, 14), { c: tieC, pbr: FAB, p: [bn.x, bn.y - 0.006, bn.z - 0.008], r: [PI / 2 - 0.25, 0, 0] });
-      } else if (hs === 'bun') {
-        var bn2 = facePt(PI, -0.1, fem, 1.12);
-        b.add(sph(0.04, 12, 10), { c: hairC, pbr: HAIR, p: [bn2.x, bn2.y, bn2.z - 0.02] });
-      } else if (hs === 'ponytail') {
-        var pb = covered ? facePt(PI, 0.05, fem, 1.1) : back, pg = new T.Group(); pg.position.copy(pb);
-        var pbd = new Builder();
-        pbd.add(tor(0.022, 0.0085, 6, 14), { c: tieC, pbr: FAB, r: [0.5, 0, 0] });
-        tube(pbd, [[0, 0, 0], [0, -0.02, -0.055], [0, -0.1, -0.085], [0, -0.2, -0.075], [0, -0.275, -0.05]], function (t) { return 0.02 + 0.03 * Math.sin(PI * Math.pow(t, 0.7)) * (1 - 0.35 * t) + 0.004; }, { c: function (v, c) { c.copy(hc).multiplyScalar(0.84 + 0.25 * sstep(-0.28, 0, v.y)); }, pbr: HAIR }, 12, 18);
-        pg.add(pbd.mesh('pony')); sway.push({ o: pg, len: 0.24, k: 1 });
-      } else if (hs === 'braids') {
-        for (i = 0; i < 2; i++) {
-          sx = i ? -1 : 1;
-          var bb = facePt(sx * 2.25, -0.22, fem, 1.08), bg = new T.Group(); bg.position.copy(bb);
-          var bbd = new Builder(), n = 9, j;
+        if (fem && !covered && big) for (i = 0; i < 120; i++) { a0 = (0.42 + 0.58 * rr()) * PI * (i & 1 ? -1 : 1); var dn = rr(); curlLock(1.5, a0, 0.018 + 0.012 * rr(), 0.012 * (0.8 + 0.5 * rr()), 0.007, 5, 0.65 + 0.4 * rr(), new T.Vector3(0, -0.01 - 0.12 * dn, -0.02 * dn)); }
+      } else if (hs === 'short') {
+        if (!covered) for (i = 0; i < 74; i++) {           // arriba: mechones peinados hacia adelante y al costado
+          a0 = i * 2.39996; a0 = Math.atan2(Math.sin(a0), Math.cos(a0)); th = 0.1 + 0.74 * Math.sqrt((i + 0.5) / 74);
+          var fr1 = Math.max(0, Math.cos(a0)) * sstep(0.45, 0.8, th), dz = 0.15 + 0.2 * rr(), X0 = Math.sin(a0) * th, Z0 = Math.cos(a0) * th, sw = 0.13 + (rr() - 0.5) * 0.22, li = 0.013 + 0.009 * rr() + 0.008 * fr1;
+          var pol = function (x, z, al) { return scalp(Math.max(0.02, Math.sqrt(x * x + z * z)), Math.atan2(x, z), fem, al); };
+          if (fr1 > 0.2 && Z0 + dz > 0.86) dz = 0.86 - Z0 + 0.05 * rr();
+          L([pol(X0 - sw * 0.3, Z0 - 0.12, 0.006), pol(X0 + sw * 0.35, Z0 + dz * 0.45, li), pol(X0 + sw, Z0 + dz, li * (0.75 + 0.35 * rr()))], 0.0105 + 0.004 * rr(), 0.0065, 4, 5);
+        }
+        n = fade ? 22 : 58;
+        for (i = 0; i < n; i++) {      // costados y nuca: cortitos y pegados
+          var sd0 = i & 1 ? 1 : -1; a0 = (0.28 + 0.72 * (i + rr()) / n) * PI * sd0; var hl1 = Math.acos(clamp(hairline(a0, hs), -1, 1)), st1 = lerp(Math.max(covered ? 1.2 : 0.82, hl1 - 0.75), hl1 - 0.2, fade ? 0.1 * rr() : rr()); if (hl1 - st1 < 0.1) continue;
+          L([scalp(st1, a0, fem, 0.003), scalp(st1 + 0.14, a0 + 0.03 * sd0, fem, 0.0075), scalp(st1 + 0.27, a0 + 0.06 * sd0, fem, 0.0025)], 0.0078, 0.003, 3, 4);
+        }
+      } else if (hs === 'long' || hs === 'bob') {
+        var bob = hs === 'bob', yE = bob ? -0.105 : -0.235;
+        for (var ly = 0; ly < 2; ly++) for (i = 0; i < 2; i++) {
+          sx = i ? -1 : 1; n = ly ? 15 : 17;
           for (j = 0; j < n; j++) {
-            var tt = j / (n - 1), rr = 0.023 * (1 - 0.35 * tt);
-            bbd.add(ell(rr * 1.05, rr * 1.25, rr * 0.9, 10, 8), { c: shade(hc, 0.9 + 0.12 * (j & 1)), pbr: HAIR, p: [((j & 1) ? 1 : -1) * 0.0065, -0.012 - j * 0.03, -0.006 * tt * 3], r: [0, 0, ((j & 1) ? 1 : -1) * 0.35] });
+            f = clamp((j + (ly ? 0.5 : 0) + 0.3 * (rr() - 0.5)) / (n - 1), 0, 1);
+            var psi = lerp(bob ? 0.92 : 1.0, PI, f), thr = lerp(0.74, 0.04, sstep(0, 0.75, f)), az0 = 0.16 * (1 - f) + sx * 0.05, alt1 = (ly ? 0.017 : 0.011) + 0.004 * rr(), pts = [];
+            if (covered) pts.push(scalp(1.2, sx * psi, fem, 0.004)); else pts.push(scalp(thr, az0, fem, 0.004), scalp(lerp(thr, 1.5, 0.3), lerp(az0, sx * psi, 0.5), fem, alt1 + 0.004), scalp(lerp(thr, 1.5, 0.66), lerp(az0, sx * psi, 0.88), fem, alt1 + 0.001));
+            var q0 = scalp(1.55, sx * psi, fem, alt1 + (psi > 1.2 && psi < 2 ? 0.007 : 0)), back1 = sstep(1.5, 2.6, psi), yEnd = HCY + lerp(bob ? -0.1 : -0.165, yE, back1) + (rr() - 0.5) * 0.022;
+            pts.push(q0, new T.Vector3(q0.x * lerp(1.0, 1.02, back1), lerp(q0.y, yEnd, 0.5), q0.z - 0.004 - (bob ? 0 : 0.008 * back1)), new T.Vector3(q0.x * (bob ? 0.86 : lerp(0.98, 0.88, back1)), yEnd, q0.z + (bob ? 0.012 * back1 - 0.004 : -0.006 - 0.012 * (1 - back1))));
+            L(pts, lerp(0.013, 0.0185, back1) * (0.85 + 0.35 * rr()), 0.0075, covered ? 5 : 8, 5, { root: 0.7, prof: function (t) { return (0.5 + 0.5 * sstep(0, 0.3, t)) * (1 - 0.8 * Math.pow(t, 5)); } });
           }
-          bbd.add(tor(0.012, 0.006, 6, 10), { c: tieC, pbr: FAB, p: [0, -0.012 - n * 0.03 + 0.008, -0.018], r: [PI / 2, 0, 0] });
-          bbd.add(ell(0.012, 0.022, 0.012, 8, 6), { c: hc, pbr: HAIR, p: [0, -0.012 - n * 0.03 - 0.014, -0.018] });
-          bg.add(bbd.mesh('braid')); sway.push({ o: bg, len: 0.3, k: 0.8 });
         }
-      } else if (hs === 'long' || hs === 'bob' || (hs === 'curly' && fem && !covered)) {
-        // puntas: cortina que cae detrás de la nuca
-        var L = hs === 'long' ? (fem ? 0.2 : 0.17) : (hs === 'curly' ? 0.13 : 0.085), Rb = HR * (hs === 'curly' ? 1.12 : 1.02);
-        b.add(sculpt(lathe([[-L - 0.012, Rb * 0.7], [-L, Rb * (hs === 'long' ? 0.86 : 0.92)], [-L * 0.5, Rb * 1.0], [0, Rb * 1.03], [0.06, Rb * 1.0]], 20, 10, PI * 0.5 + 0.25, PI - 0.5), function (v) {
-          var a = Math.atan2(v.x, -v.z); v.z *= 0.9; v.x *= 0.76;
-          var k = 1 + (hs === 'curly' ? 0.07 * Math.sin(a * 11 + v.y * 70) * Math.sin(v.y * 55 + a * 3) : 0.02 * Math.sin(a * 9 + v.y * 30)); v.x *= k; v.z *= k;
-        }), { c: hairC, pbr: HAIR, p: [0, HCY - 0.07, HCZ - 0.006] });
+        if (bob && !covered) for (i = 0; i < 17; i++) { f = (i / 16 - 0.5) * 2; a0 = f * 0.72 + (rr() - 0.5) * 0.06; L([scalp(0.3, a0 * 0.7, fem, 0.011), scalp(0.68, a0, fem, 0.021), scalp(0.98, a0 * 1.04, fem, 0.0125), scalp(1.19 + 0.08 * Math.abs(f) + rr() * 0.04, a0 * 1.06, fem, 0.0085)], 0.0105, 0.0055, 6, 4, { root: 0.8 }); }
+        // cortina interior, para que no se vea el hueco
+        b.add(gridSurf(14, 4, function (u, v, o) { var a = lerp(1.55, TAU - 1.55, u), q = scalp(1.5, a, fem, 0.006), bk = -Math.cos(a); o.set(q.x * (1 - 0.1 * v), lerp(q.y, HCY + (bob ? -0.085 : -0.15 - 0.06 * Math.max(0, bk)), v), q.z - 0.004 * v); }, [0, 0, 1]), { c: shade(hc, 0.5), pbr: [0.8, 0], uv: R_STRAND });
+      } else if (hs === 'ponytail' || hs === 'bun' || hs === 'braids') {
+        var br = hs === 'braids', tT = covered ? 1.5 : (hs === 'bun' ? 0.62 : 1.05);
+        for (i = 0; i < 58; i++) {           // pelo tirante desde la frente y los costados hasta la atadura
+          var sd = i & 1 ? 1 : -1, w2 = (i >> 1) / 28; a0 = sd * (0.05 + w2 * (PI - 0.35)); th = Math.acos(clamp(hairline(a0, hs) + 0.015, -1, 1)); if (covered && th < 1.25) continue; if (th > 1.2 && Math.abs(a0) < 2.25 && Math.abs(a0) > (br ? 0.8 : 1.02)) continue;
+          var eP = br ? [1.85, sd * 2.15] : [tT, sd * PI], k1 = function (s, al) { var d = scalp(th, a0, fem, al).lerp(scalp(eP[0], eP[1], fem, al), s).sub(new T.Vector3(0, HCY, HCZ)).normalize(); return headPoint(d.x, d.y, d.z, fem, d, 1 + al / HR); };
+          if (br && w2 < 0.3 && !covered) { var bz = 0.9 - w2 * 3.4; L([scalp(Math.abs(bz), bz > 0 ? sd * 0.05 : PI - sd * 0.05, fem, 0.0075), scalp(0.8, sd * 1.5, fem, 0.0115), scalp(1.28, sd * 1.95, fem, 0.012), scalp(1.82, sd * 2.15, fem, 0.009)], 0.011, 0.005, 5, 4); continue; }
+          L([k1(0, 0.001), k1(0.12, 0.0065), k1(0.45, 0.0095 + 0.003 * rr()), k1(0.8, 0.01), k1(1, 0.008)], 0.0095 + 0.003 * rr(), 0.0042, 5, 4, { prof: function (t) { return 0.12 + 0.88 * sstep(0, 0.3, t) * (1 - 0.5 * sstep(0.6, 1, t)); } });
+        }
+        if (!br && !covered) for (i = 0; i < 10; i++) { var s3 = i & 1 ? 1 : -1; a0 = s3 * (0.15 + 0.12 * i); th = Math.acos(hairline(a0, hs)); L([scalp(th, a0, fem, 0.001), scalp(th + 0.03, a0 + 0.1 * s3, fem, 0.004), scalp(th + 0.1 , a0 + 0.12 * s3, fem, 0.0015)], 0.002, 0.0012, 3, 3); }   // pelitos sueltos
+        if (hs === 'bun') {
+          var bT = covered ? 1.85 : 0.62, bRX = covered ? -PI / 2 : -0.62, bn = scalp(bT, PI, fem, covered ? 0.02 : 0.03), Rn = covered ? 0.03 : 0.039, bx = new T.Matrix4().makeTranslation(bn.x, bn.y, bn.z).multiply(new T.Matrix4().makeRotationX(bRX));
+          b.add(ell(Rn * 0.8, Rn * 0.6, Rn * 0.8, 12, 8), { c: rootC, pbr: HP, m: bx, uv: R_STRAND });
+          for (i = 0; i < 16; i++) { var pr1 = []; for (j = 0; j < 5; j++) { var ba = i * 0.7 + j * 0.62, bh = (rr() - 0.5) * 0.008 + Rn * 0.42 * Math.sin(j * 0.5 + i), brd = Rn * (0.5 + 0.5 * Math.sin(PI * j / 4)) * Math.sqrt(Math.max(0.12, 1 - Math.pow(bh / (Rn * 0.85), 2))); pr1.push(new T.Vector3(Math.cos(ba) * brd, bh, Math.sin(ba) * brd).applyMatrix4(bx)); } L(pr1, 0.0105, 0.006, 6, 4, { cen: bn, prof: function (t) { return 0.35 + 0.65 * Math.sin(PI * t); } }); }
+          var tp = scalp(bT, PI, fem, 0.008); b.add(tor(Rn * 0.62, 0.005, 5, 14), { c: tieC, pbr: FAB, p: [tp.x, tp.y, tp.z], r: [PI / 2 + bRX, 0, 0] });
+        } else if (hs === 'ponytail') {
+          var pb = scalp(tT, PI, fem, 0.012), pg = new T.Group(); pg.position.copy(pb); b2 = new Builder();
+          b2.add(tor(0.016, 0.0065, 6, 14), { c: tieC, pbr: FAB, r: [0.5, 0, 0] });
+          tube(b2, [[0, 0, 0], [0, -0.02, -0.05], [0, -0.1, -0.076], [0, -0.2, -0.066]], function (t) { return 0.013 + 0.018 * Math.sin(PI * Math.pow(t, 0.7)) * (1 - 0.4 * t); }, { c: rootC, pbr: HP }, 7, 8);
+          for (i = 0; i < 26; i++) { var pa = i * 2.4, pr0 = 0.02 + 0.016 * rr(), pl = 0.8 + 0.3 * rr(); L([[0.2, 0, 0.006], [0.75, -0.018, -0.05], [1, -0.1 * pl, -0.078], [0.75, -0.2 * pl, -0.07], [0.35, -0.29 * pl, -0.046]].map(function (q) { return new T.Vector3(Math.cos(pa) * pr0 * q[0], q[1], q[2] + Math.sin(pa) * pr0 * q[0]); }), 0.0125, 0.007, 7, 4, { cen: new T.Vector3(0, -0.11, -0.05), prof: function (t) { return (0.5 + 0.5 * Math.sin(PI * Math.min(1, t + 0.1))) * (1 - 0.6 * t * t); } }); }
+          pg.add(b2.mesh('pony')); b2 = b; g0.push(pg); sway.push({ o: pg, len: 0.24, k: 1 });
+        } else for (i = 0; i < 2; i++) {           // trenza: tres cabos que se cruzan
+          sx = i ? -1 : 1; var bb = scalp(1.85, sx * 2.12, fem, 0.014), bg = new T.Group(), nb1 = 11; bg.position.copy(bb); b2 = new Builder();
+          for (j = 0; j < nb1; j++) [-1, 1].forEach(function (s2) {
+            var tt = j / (nb1 - 1), rb = 0.0175 * (1 - 0.35 * tt), M = new T.Matrix4().makeRotationZ(s2 * 0.72), fq = 0.88 + 0.22 * rr(); M.setPosition(s2 * rb * 0.42, -0.004 - (j + (s2 > 0 ? 0.5 : 0)) * 0.0245, -0.016 * tt);
+            b2.add(ell(rb * 0.62, rb * 1.3, rb * 0.66, 8, 6), { c: function (v, c, u, t) { c.copy(hc).multiplyScalar(fq * (0.72 + 0.4 * Math.sin(PI * t))); }, pbr: HP, uv: R_STRAND, m: M });
+          });
+          var yT1 = -0.012 - nb1 * 0.0245; b2.add(tor(0.0095, 0.004, 6, 10), { c: tieC, pbr: FAB, p: [0, yT1, -0.016], r: [PI / 2, 0, 0] });
+          for (j = 0; j < 6; j++) L([new T.Vector3(0, yT1, -0.016), new T.Vector3((rr() - 0.5) * 0.018, yT1 - 0.02, -0.016 + (rr() - 0.5) * 0.016), new T.Vector3((rr() - 0.5) * 0.014, yT1 - 0.04, -0.016)], 0.006, 0.004, 3, 4, { cen: new T.Vector3(0, -0.3, -0.05) });
+          bg.add(b2.mesh('braid')); b2 = b; g0.push(bg); sway.push({ o: bg, len: 0.3, k: 0.8 });
+        }
       }
     } else if (hasHair) {
       // con casco: pelo que asoma en la nuca
-      b.add(sculpt(sph(1, 20, 12), function (v) { var m = sstep(-0.05, -0.3, v.y) * sstep(0.35, -0.2, v.z); headPoint(v.x, v.y, v.z, fem, v, 0.96 + 0.075 * m); }), { c: hairC, pbr: HAIR });
+      b.add(hairShell('buzz', fem, true, true), { c: buzzC, pbr: HP, uv: R_CURL });
+      for (i = 0; i < 22; i++) { a0 = lerp(-1, 1, i / 21) * 0.9 + PI; L([scalp(1.6, a0, fem, 0.003), scalp(1.85, a0, fem, 0.008), scalp(2.12 + 0.06 * rr(), a0, fem, 0.0045)], 0.0085, 0.004, 3, 4); }
     }
 
     // ── gorros ──
     var hcol = col(ch.hatColor || '#111111');
     if (hat === 'cap') {
-      var Rc = HR * 1.085, y0 = HCY + 0.028, bk = !!ch.capBack, cm = new T.Matrix4().makeRotationY(bk ? PI : 0);
+      var Rc = HR * 1.085, y0 = HCY + 0.05, bk = !!ch.capBack, cm = new T.Matrix4().makeRotationY(bk ? PI : 0);
       var cb = new Builder();
-      cb.add(sculpt(lathe([[-0.012, Rc * 0.985], [0.0, Rc], [0.045, Rc * 0.985], [0.085, Rc * 0.84], [0.112, Rc * 0.55], [0.124, Rc * 0.2], [0.126, 0]], 28, 14), function (v) {
+      cb.add(sculpt(lathe([[-0.012, Rc * 0.985], [0.0, Rc], [0.045, Rc * 0.985], [0.076, Rc * 0.84], [0.101, Rc * 0.55], [0.112, Rc * 0.2], [0.114, 0]], 28, 14), function (v) {
         var a = Math.atan2(v.x, v.z); v.x *= 0.78; v.z *= 0.93; v.z -= 0.004;
         var seam = 1 - 0.012 * Math.pow(Math.abs(Math.sin(a * 3)), 12) * sstep(0.12, 0.02, v.y); v.x *= seam; v.z *= seam;   // gajos
         if (v.z > 0) v.y += 0.012 * sstep(0, 0.1, v.z) * sstep(0.12, 0.0, v.y);                                              // frente más alto
@@ -866,7 +986,7 @@
         v.x = Math.sin(a) * nr * 0.8; v.z = Math.cos(a) * nr * 0.96;
         v.y += -0.03 * t * t - 0.045 * Math.sin(a) * Math.sin(a) * t;
       }), { c: shade(hcol, 0.9), pbr: FAB, p: [0, 0.004, 0] });
-      cb.add(ell(0.011, 0.005, 0.011, 10, 6), { c: hcol, pbr: FAB, p: [0, 0.127, -0.003] });
+      cb.add(ell(0.011, 0.005, 0.011, 10, 6), { c: hcol, pbr: FAB, p: [0, 0.114, -0.003] });
       var lightCap = lum(hcol) > 0.35;
       var redCap = hcol.r > 0.5 && hcol.g < 0.12;
       cb.add(patch(prof([[0.022, Rc * 0.995], [0.045, Rc * 0.985], [0.068, Rc * 0.93]], 4), 4, 6, -0.4, 0.8, function (v) { v.x *= 0.78; v.z *= 0.93; v.z -= 0.004; if (v.z > 0) v.y += 0.012 * sstep(0, 0.1, v.z) * sstep(0.12, 0.0, v.y); }, 0.002),
@@ -876,13 +996,13 @@
       b.add(cg, { raw: true });
     } else if (hat === 'beanie') {
       var Rb2 = HR * 1.1;
-      b.add(sculpt(lathe([[-0.022, Rb2 * 0.99], [-0.018, Rb2 * 1.055], [0.0, Rb2 * 1.07], [0.026, Rb2 * 1.06], [0.034, Rb2 * 1.0], [0.07, Rb2 * 0.95], [0.115, Rb2 * 0.7], [0.142, Rb2 * 0.34], [0.15, 0]], 30, 18), function (v) {
+      b.add(sculpt(lathe([[-0.022, Rb2 * 0.99], [-0.018, Rb2 * 1.055], [0.0, Rb2 * 1.07], [0.026, Rb2 * 1.06], [0.034, Rb2 * 1.0], [0.066, Rb2 * 0.93], [0.1, Rb2 * 0.7], [0.121, Rb2 * 0.34], [0.127, 0]], 30, 18), function (v) {
         var a = Math.atan2(v.x, v.z), rib = v.y < 0.032 ? 0.011 * Math.sin(a * 34) : 0.004 * Math.sin(a * 34) * sstep(0.15, 0.04, v.y);
-        var k = 1 + rib; v.x *= 0.78 * k; v.z *= 0.93 * k;
-        v.z -= 0.02 * sstep(0.06, 0.15, v.y); v.y -= 0.01 * sstep(0.06, 0.15, v.y);                                     // caída hacia atrás
+        var k = 1 + rib; v.x *= 0.74 * k; v.z *= 0.9 * k;
+        v.z -= 0.02 * sstep(0.05, 0.127, v.y); v.y -= 0.01 * sstep(0.05, 0.127, v.y);                                     // caída hacia atrás
         v.y += 0.02 * sstep(-0.05, 0.12, v.z) * sstep(0.06, -0.02, v.y);                                                 // deja ver la frente
-      }), { c: function (v, c) { c.copy(hcol); if (v.y < HCY + 0.058 + 0.034) c.multiplyScalar(0.9); }, pbr: FAB, uv: R_FABRIC, p: [0, HCY + 0.058, HCZ - 0.004] });
-      b.add(rbox(0.03, 0.016, 0.003, 0.0014, 1), { c: RED, pbr: FAB, p: [HR * 0.52, HCY + 0.064, HCZ + HR * 0.86], r: [0, 0.55, 0] });
+      }), { c: function (v, c) { c.copy(hcol); if (v.y < HCY + 0.052 + 0.034) c.multiplyScalar(0.9); }, pbr: FAB, uv: R_FABRIC, p: [0, HCY + 0.052, HCZ - 0.004] });
+      b.add(rbox(0.03, 0.016, 0.003, 0.0014, 1), { c: RED, pbr: FAB, p: [Rb2 * 1.07 * 0.74 * Math.sin(0.5), HCY + 0.087, HCZ - 0.004 + Rb2 * 1.07 * 0.9 * Math.cos(0.5) + 0.0015], r: [0, 0.42, 0] });
     } else if (hat === 'bucket') {
       var hb = new Builder(), pr = prof([[-0.012, 0.134], [-0.02, 0.155], [-0.04, 0.19], [-0.038, 0.196], [-0.032, 0.188], [-0.008, 0.148], [0.004, 0.137], [0.025, 0.134], [0.05, 0.129], [0.066, 0.114], [0.073, 0.074], [0.075, 0.0]], 20), sI;
       for (sI = 0; sI < 3; sI++) hb.add(new T.LatheGeometry(pr, 12, sI * TAU / 3, TAU / 3), { c: '#8c8b88', pbr: FAB, uv: R_CHECK });
@@ -896,12 +1016,14 @@
         v.x *= 0.8; v.z *= 0.95;
         if (v.y < 0.05) { var yMin = lerp(-0.078, 0.034, sstep(-0.03, 0.095, v.z)); v.y = yMin + (v.y + 0.078) / 0.128 * (0.05 - yMin); }
       }), { c: hcol, pbr: GLOSS, p: [0, HCY + 0.012, HCZ - 0.006] });
+      // acolchado interior: llena el hueco entre la cabeza y el casco
+      b.add(gridSurf(20, 3, function (u, v, o) { var a = u * TAU, s = Math.sin(a), c = Math.cos(a), y = lerp(-0.052, 0.046, sstep(-0.1, 0.6, c)); o.set(s * lerp(Rh * 0.8, HR * 0.69, v), HCY + y + 0.02 * v, HCZ - 0.006 + c * lerp(Rh * 0.94, HR * 0.84, v)); }, [0, -1, 0]), { c: '#17171a', pbr: FAB });
       for (i = 0; i < 2; i++) {
         sx = i ? -1 : 1;
         for (var vI = 0; vI < 3; vI++) b.add(ell(0.008, 0.004, 0.019, 8, 6), { c: '#0b0b0c', pbr: RUB, p: [sx * (0.036 + vI * 0.002), HCY + 0.012 + 0.131 - vI * 0.003 - Math.abs(vI - 1) * 0.004, HCZ - 0.05 + vI * 0.052], r: [0.0, 0, sx * -0.3] });
         // correas
         var s1 = [sx * Rh * 0.74, HCY - 0.03, HCZ + 0.03], s2 = [sx * Rh * 0.72, HCY - 0.035, HCZ - 0.05], ch0 = facePt(sx * 0.5, -1.05, fem, 1.03);
-        tube(b, [s1, [sx * HR * 0.66, HCY - 0.085, HCZ + 0.025], [ch0.x, ch0.y, ch0.z]], 0.0042, { c: '#141414', pbr: FAB }, 5, 8, false);
+        tube(b, [s1, [sx * HR * 0.65, HCY - 0.08, HCZ + 0.02], [ch0.x, ch0.y, ch0.z]], 0.0042, { c: '#141414', pbr: FAB }, 5, 8, false);
         tube(b, [s2, [sx * HR * 0.68, HCY - 0.08, HCZ + 0.0], [ch0.x, ch0.y, ch0.z]], 0.0042, { c: '#141414', pbr: FAB }, 5, 8, false);
         b.add(patch(prof([[-0.035, Rh * 1.028], [-0.005, Rh * 1.026], [0.02, Rh * 1.0]], 4), 4, 6, sx * PI / 2 - 0.42 + 0.25 * sx, 0.84, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.0018),
           { c: hcol, pbr: GLOSS, uv: lum(hcol) > 0.35 ? R_VANSK : R_VANSW, p: [0, HCY + 0.012, HCZ - 0.006] });
@@ -914,57 +1036,60 @@
     }
     var g = new T.Group(); g.name = 'head';
     g.add(b.mesh('headMesh'));
-    var face = buildFace(ch, fem, { eyeR: eyeR, skin: skin, lip: lipC, dark: dark, brow: browC, hc: hc });
-    g.add(face);
+    var face = buildFace(ch, fem, { skin: skin, lip: lipC, dark: dark, brow: browC, ao: aoC, blush: blush });
+    g.add(face); for (i = 0; i < g0.length; i++) g.add(g0[i]);
     return { group: g, sway: sway, face: face };
   }
 
   /* ───────────────────────── cara animable: párpados, cejas y boca con morphs ───────────────────────── */
-  // E: {blink, up, down, open, smile}  → misma topología para cada expresión
+  // X: {blink, up, down, open, smile}  → misma topología para cada expresión
   var FACE_KEYS = ['blink', 'up', 'down', 'open', 'smile'];
-  function faceBuilder(ch, fem, C, E) {
-    var b = new Builder(), i, sx, eyeR = C.eyeR, j;
-    var style = ch.brow || 'soft', bw = fem ? 0.0026 : 0.0046 * (style === 'thick' ? 1.25 : 1), arch = fem ? 0.06 : (style === 'arched' ? 0.045 : (style === 'straight' ? 0.008 : 0.028));
-    for (i = 0; i < 2; i++) {
-      sx = i ? -1 : 1;
-      var e = eyeCenter(sx, fem, eyeR);
-      var M = new T.Matrix4().makeTranslation(e.x, e.y, e.z).multiply(new T.Matrix4().makeScale(1, 1.0, 0.86));
-      var squint = Math.max(0.55 * E.smile, 0.5 * E.down);
-      var half = lerp(fem ? 0.66 : 0.74, 1.5, Math.max(E.blink, squint * 0.3)) - 0.18 * E.up, tilt = lerp(0.34, 0.5, E.blink);
-      var RX = new T.Matrix4().makeRotationX(tilt);
-      b.add(new T.SphereGeometry(eyeR * 1.07, 14, 5, 0, TAU, 0, half), { c: shade(C.skin, 0.94), pbr: SKIN, m: M.clone().multiply(RX) });
-      var lash = tor(eyeR * 1.075 * Math.sin(half), fem ? 0.0022 : 0.0011, 4, 10, PI); lash.rotateX(PI / 2); lash.translate(0, eyeR * 1.075 * Math.cos(half), 0);
-      b.add(lash, { c: '#1a1210', pbr: HAIR, m: M.clone().multiply(RX) });
-      if (fem) b.add(ell(0.005, 0.0015, 0.002, 6, 4), { c: '#1a1210', pbr: HAIR, m: M.clone().multiply(RX).multiply(new T.Matrix4().makeTranslation(sx * eyeR * 1.075 * Math.sin(half) * 1.12, eyeR * 1.075 * Math.cos(half) + 0.002, 0.004)).multiply(new T.Matrix4().makeRotationZ(sx * 0.5)) });
-      // párpado de abajo (sube al sonreír o apretar los ojos)
-      var lh = lerp(0.72, 1.05, Math.max(E.blink * 0.75, squint));
-      b.add(new T.SphereGeometry(eyeR * 1.06, 14, 4, 0, TAU, PI - lh, lh), { c: shade(C.skin, 0.97), pbr: SKIN, m: M.clone().multiply(new T.Matrix4().makeRotationX(-0.42)) });
-      // ceja
-      var bp = [], by0 = (fem ? 0.345 : 0.33) + 0.075 * E.up;
-      for (j = 0; j < 4; j++) { var bt = j / 3; bp.push(facePt(sx * (0.13 + 0.42 * bt), by0 + arch * Math.sin(PI * Math.pow(bt, 0.8)) + (fem ? 0.05 : 0.035) * (1 - bt) + 0.03 * E.up * (1 - bt) - E.down * (0.085 * (1 - bt) - 0.02 * bt), fem, 1.014)); }
-      tube(b, bp, function (t) { return bw * 0.55 * (1 - 0.6 * t); }, { c: C.brow, pbr: HAIR }, 5, 8);
-      // pelitos de la ceja, en capas, peinados hacia afuera
-      for (j = 0; j < 9; j++) {
-        var st = j / 8, ci = Math.min(2, Math.floor(st * 3)), ca2 = bp[ci], cb2 = bp[ci + 1], ft = st * 3 - ci, base = ca2.clone().lerp(cb2, ft);
-        var dirv = cb2.clone().sub(ca2).normalize(), tip = base.clone().addScaledVector(dirv, 0.0075 + 0.003 * (1 - st)); tip.y += (0.0035 - 0.003 * st) * (1 + 0.4 * (j & 1)); base.y -= bw * 0.5 * (1 - st); tip.z += 0.0008;
-        tube(b, [base, tip], function (t) { return bw * (0.34 - 0.2 * t); }, { c: C.brow, pbr: HAIR }, 4, 2, false);
+  function faceBuilder(ch, fem, C, X) {
+    var b = new Builder(), style = ch.brow || 'soft', br = rng(hashStr(String(ch.id || 'b')));
+    var bw = (fem ? 0.0024 : 0.0033) * (style === 'thick' ? 1.3 : 1), arch = style === 'arched' ? 0.0065 : (style === 'straight' ? 0.0012 : (fem ? 0.0048 : 0.0032));
+    [1, -1].forEach(function (sx) {
+      var j, E = eyeInfo(sx, fem), sq = Math.max(0.5 * X.smile, 0.35 * X.down), loE = -E.lo * (1 - 0.5 * sq), upE = lerp(E.up * (1 + 0.18 * X.up - 0.16 * X.down - 0.1 * X.smile), loE + 0.0006, X.blink);
+      var cur = function (t, h, up) { return h * Math.pow(Math.max(0, 1 - t * t), 0.72) * (1 + (up ? -0.14 : 0.2) * t) + E.tilt * t; };
+      var lid = function (up) {           // del borde (pestañas) hacia la órbita
+        var out = up ? 0.0118 : 0.0096, eN = up ? [0, 0.085, 0.22, 0.45, 0.6, 0.8, 1] : [0, 0.05, 0.25, 0.55, 1], nv = eN.length - 1;
+        b.add(gridSurf(12, nv, function (u, v, o) {
+          var t = u * 2 - 1, k = eN[Math.round(v * nv)], y0 = cur(t, up ? upE : loE, up), y1 = (up ? 1 : -1) * out * (0.3 + 0.7 * Math.sqrt(1 - t * t * 0.95)) + E.tilt * t, y = lerp(y0, y1, k), dx = sx * t * E.w * lerp(1, 1.22, k);
+          var zs = faceAt(E.x + dx, E.y + y - HCY, fem, 0).z, z;
+          if (k === 0) z = ballZ(E, dx, y, 0.0003); else { z = lerp(Math.max(ballZ(E, dx, y, 0.0014), zs + 0.0003), zs + 0.0001, sstep(up ? 0.35 : 0.3, 1, k)); if (up && k === 0.6) z -= 0.0011 * (1 - t * t); }
+          o.set(E.x + dx, E.y + y, z);
+        }, [0, 0, 1]), { pbr: SKIN, c: function (v, c, u, vv) { var k = eN[Math.round(vv * nv)], e = Math.pow(Math.abs(u * 2 - 1), 3); c.copy(C.skin); if (up) { c.lerp(C.ao, k < 0.5 ? 0.26 : (k === 0.6 ? 0.55 : 0.3 * (1 - k))); if (k < 0.1) c.set(fem ? '#140c0a' : '#2a1812'); } else { c.lerp(C.blush, 0.4 * (1 - k)); if (k < 0.1) c.lerp(_c2.set('#7a3c34'), fem ? 0.55 : 0.4); else c.lerp(C.ao, 0.22 * (1 - k)); } c.lerp(C.ao, 0.3 * e * (1 - k)); } });
+      };
+      lid(true); lid(false);
+      // pestañas
+      var nl = fem ? 13 : 9, lP = [], lI = [], lN = [];
+      for (j = 0; j < nl; j++) { var t = lerp(-0.75, 0.97, j / (nl - 1)), y = cur(t, upE, true), dx = sx * t * E.w, z = ballZ(E, dx, y, 0.0014), ln = (fem ? 0.0037 : 0.0024) * (0.7 + 0.45 * (t + 0.75) / 1.7), dn = lerp(1, -0.5, X.blink), w = 0.0008, q = lP.length / 3; lP.push(E.x + dx - w, E.y + y, z, E.x + dx + w, E.y + y, z, E.x + dx + sx * t * ln * 0.75, E.y + y + ln * 0.62 * dn, z + ln * 0.72); lN.push(0, 0.5, 0.86, 0, 0.5, 0.86, 0, 0.5, 0.86); lI.push(q, q + 1, q + 2, q + 1, q, q + 2); }
+      var lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(lP, 3)); lg.setAttribute('normal', new T.Float32BufferAttribute(lN, 3)); lg.setIndex(lI);
+      b.add(lg, { c: '#120a08', pbr: [0.9, 0] });
+      // ceja: base difusa sobre la piel + pelos cortos peinados hacia afuera
+      var bY = function (t) { return 0.0178 + arch * Math.sin(PI * Math.pow(t, 1.25)) + (fem ? 0.0015 : 0.0008) * t - 0.0025 * t * t * t + 0.007 * X.up * (1 - 0.25 * t) - X.down * (0.0062 * (1 - t) - 0.001 * t); };
+      var bX = function (t) { return lerp(0.0125, 0.0515, t) - 0.0015 * X.down * (1 - t); }, bW = function (t) { return bw * (0.75 + 0.35 * Math.sin(PI * Math.min(1, t + 0.22))) * (1 - 0.72 * Math.pow(t, 2.2)); };
+      b.add(gridSurf(10, 4, function (u, v, o) { var f = v * 2 - 1; o.copy(faceAt(sx * bX(u), bY(u) + f * bW(u) * 1.9, fem, 0.0009 * (1 - f * f) - 0.0003)); }, [0, 0, 1]), { pbr: [0.85, 0], c: function (v, c, u, vv) { var f = 1 - Math.abs(vv * 2 - 1); c.copy(C.skin).lerp(C.brow, (fem ? 0.5 : 0.62) * sstep(0, 0.9, f) * sstep(-0.02, 0.16, u) * sstep(1.05, 0.8, u)); } });
+      var hP = [], hN = [], hI = [], nh = fem ? 34 : 46;
+      for (j = 0; j < nh; j++) {
+        var ht = j / nh * 0.97, f1 = (br() * 2 - 1) * 0.9, an = lerp(1.15, -0.25, Math.pow(ht, 0.6)) - f1 * 0.35, hl = (0.0052 + 0.0022 * br()) * (1 - 0.25 * ht), hx = bX(ht), hy = bY(ht) + f1 * bW(ht), p0 = faceAt(sx * hx, hy, fem, 0.0007), p1 = faceAt(sx * (hx + Math.cos(an) * hl), hy + Math.sin(an) * hl, fem, 0.0015), wx = -Math.sin(an) * 0.00055, wy = Math.cos(an) * 0.00055, hq = hP.length / 3;
+        hP.push(p0.x + sx * wx, p0.y + wy, p0.z, p0.x - sx * wx, p0.y - wy, p0.z, p1.x, p1.y, p1.z); hN.push(sx * 0.2, 0.1, 0.97, sx * 0.2, 0.1, 0.97, sx * 0.2, 0.1, 0.97); hI.push(hq, sx > 0 ? hq + 1 : hq + 2, sx > 0 ? hq + 2 : hq + 1);
       }
-    }
-    // boca: labios + interior + dientes
-    var mEl = -0.47, w = 0.3 + 0.09 * E.smile - 0.04 * E.open, sm = 0.35 + 0.9 * E.smile - 0.5 * E.down;
-    var cEl = mEl + 0.055 * sm, upC = mEl + 0.004 + 0.02 * E.open, loC = mEl - 0.012 - 0.2 * E.open - 0.03 * E.smile, N = 8;
-    var up = [], lo = [], upI = [], loI = [];
-    for (j = 0; j <= N; j++) {
-      var t = j / N, bell = 1 - Math.pow(2 * t - 1, 2), yw = (t - 0.5) * 2 * w;
-      up.push(facePt(yw, lerp(cEl, upC, bell), fem, 1.004)); lo.push(facePt(yw, lerp(cEl, loC, bell), fem, 1.003));
-      upI.push(facePt(yw, lerp(cEl, upC, bell), fem, 1.003)); loI.push(facePt(yw, lerp(cEl, loC, bell), fem, 1.002));
-    }
-    var strip = function (A, B) { return gridSurf(N, 1, function (u, v, o) { var k = Math.round(u * N); o.copy(A[k]).lerp(B[k], v); }, [0, 0, 1]); };
-    b.add(strip(upI, loI), { c: '#35100f', pbr: [0.6, 0] });
-    var tI = upI.map(function (p, k) { return p.clone().lerp(loI[k], 0.42).add(new T.Vector3(0, 0, 0.0012)); });
-    b.add(strip(upI.map(function (p) { return p.clone().add(new T.Vector3(0, 0, 0.0012)); }), tI), { c: '#f4f1ea', pbr: [0.3, 0] });
-    tube(b, up, function (t) { return (fem ? 0.0034 : 0.0024) * (0.4 + 0.6 * Math.sin(PI * t)); }, { c: fem ? C.lip : C.dark, pbr: [0.45, 0] }, 6, 12);
-    tube(b, lo, function (t) { return (fem ? 0.0046 : 0.0038) * (0.3 + 0.7 * Math.sin(PI * t)); }, { c: C.lip, pbr: [0.42, 0] }, 6, 12);
+      var hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(hP, 3)); hg.setAttribute('normal', new T.Float32BufferAttribute(hN, 3)); hg.setIndex(hI);
+      b.add(hg, { c: shade(C.brow, 0.8), pbr: [0.85, 0] });
+    });
+    // boca: dos labios con volumen, interior y dientes
+    var W = (fem ? 0.0222 : 0.0243) + 0.0045 * X.smile - 0.003 * X.open, hU = fem ? 0.0082 : 0.0062, hL = fem ? 0.0102 : 0.0088, cy = MOUTH_Y + 0.0036 + 0.0062 * X.smile - 0.003 * X.down;
+    var seam = function (t) { var q = 1 - t * t; return lerp(cy, MOUTH_Y - 0.0015 * X.smile, q) - 0.0007 * Math.cos(t * 7) * q; }, bell = function (t) { return Math.pow(Math.max(0, 1 - t * t), 0.75); };
+    [1, 0].forEach(function (up) {
+      b.add(gridSurf(16, 6, function (u, v, o) {
+        var t = u * 2 - 1, q = bell(t), s0 = seam(t) + (up ? 0.0012 * X.open : -0.0155 * X.open - 0.0005 * X.smile) * q, bow = up ? 1 - 0.16 * Math.exp(-t * t / 0.012) + 0.1 * Math.exp(-Math.pow(Math.abs(t) - 0.24, 2) / 0.02) : 1 - 0.12 * Math.pow(Math.abs(t), 1.5);
+        var h = (up ? hU * (1 - 0.18 * X.smile) * Math.max(0, 1 - Math.pow(Math.abs(t), 1.25)) : -hL * (1 - 0.15 * X.smile) * q) * bow;
+        var pr = (up ? 0.0027 : 0.0042) * Math.pow(Math.max(0, Math.sin(PI * Math.pow(v, up ? 0.75 : 0.62))), 0.8) * (0.25 + 0.75 * q) + (v < 0.01 ? -0.0012 * q : 0);
+        o.copy(faceAt(t * W, s0 + h * v + (up ? 0.0002 : -0.0002), fem, pr + (v > 0.99 ? -0.0004 : 0.0005) - (Math.abs(t) > 0.99 ? 0.0006 : 0)));
+      }, [0, 0, 1]), { pbr: [fem ? 0.5 : 0.66, 0], c: function (v, c, u, vv) { var e = sstep(0.78, 1, vv), t = Math.abs(u * 2 - 1); c.copy(C.lip); if (up) c.multiplyScalar(0.86); else c.lerp(_c2.set('#ffd9cc'), 0.07 * Math.sin(PI * vv)); c.lerp(C.skin, e * 0.8); c.lerp(C.dark, 0.85 * sstep(0.3, 0, vv) + 0.3 * sstep(0.85, 1, t) * (1 - e)); } });
+    });
+    var inner = function (f0, f1, dz, c, pbr) { b.add(gridSurf(8, 1, function (u, v, o) { var t = (u * 2 - 1) * 0.9, q = bell(t); o.copy(faceAt(t * W, lerp(seam(t) + 0.0016 * X.open * q, seam(t) - 0.0165 * X.open * q - 0.0003, lerp(f0, f1, v)), fem, dz)); }, [0, 0, 1]), { c: c, pbr: pbr }); };
+    inner(0, 1, 0.0001, '#260b0a', [0.7, 0]); inner(0, 0.42, 0.0005, '#e9e3d6', [0.35, 0]);
     return b.build();
   }
   function buildFace(ch, fem, C) {
@@ -1140,7 +1265,7 @@
   function newShoe(model, platform, o) {
     var S0 = global.VS_Shoe, fn = NEWSH[model]; if (!S0 || !fn || o.legacy || typeof S0[fn] !== 'function' || lum(o.color || '#151515') > 0.03) return null;
     try {
-      var g = S0[fn]({ detail: o.detail === 'high' ? 'high' : TOUCH ? 'low' : 'mid', foot: o.foot === 'L' ? 'L' : 'R', platform: !!platform, accent: model === 'sk8-hi' ? o.accent : undefined }), grp = new T.Group(), sp = SHOE_SPEC[model];
+      var g = S0[fn]({ detail: o.detail === 'high' ? 'high' : TOUCH || o.detail === 'low' ? 'low' : 'mid', foot: o.foot === 'L' ? 'L' : 'R', platform: !!platform, accent: model === 'sk8-hi' ? o.accent : undefined }), grp = new T.Group(), sp = SHOE_SPEC[model];
       g.traverse(function (m) { m.userData.shared = true; });
       g.position.set(0, SOLE_Y - sp.ts - (platform ? 0.03 : 0), 0.04); grp.name = 'shoe-' + model; grp.add(g); return grp;
     } catch (e) { return null; }
