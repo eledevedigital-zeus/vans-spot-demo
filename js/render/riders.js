@@ -99,7 +99,7 @@
       img.onerror = function () { i++; if (i < urls.length) img.src = BASE + urls[i]; };
       img.src = BASE + urls[0];
     }
-    get(['assets/brand/vans-off-the-wall-blanco.png', 'assets/brand/vans-off-the-wall-blanco.svg'], 'w');
+    get(['assets/brand/vans-off-the-wall-blanco.svg', 'assets/brand/vans-off-the-wall-blanco.png'], 'w');
     get(['assets/brand/vans-off-the-wall-negro.svg', 'assets/brand/vans-logo-negro.png'], 'k');
   }
   function rect(x, y, w, h, pad) { pad = pad || 0; return [(x + pad) / AW, 1 - (y + h - pad) / AH, (x + w - pad) / AW, 1 - (y + pad) / AH]; }
@@ -307,7 +307,7 @@
   /* ───────────────────────── material único ───────────────────────── */
   // aPbr = (rugosidad, metal) por vértice. El atlas se compone por alfa sobre el color del vértice
   // (alfa 0 = color liso; alfa 1 = textura), así un mismo material sirve para tela, piel, goma, metal y logos.
-  var FAB = [0.92, 0], SKIN = [0.6, -1], RUB = [0.74, 0], HAIR = [0.46, 0], GLOSS = [0.26, 0.06], METAL = [0.3, 0.42], PAINT = [0.3, 0.2], SUEDE = [0.98, 0], EYE = [0.08, 0];
+  var FAB = [0.92, 0], SKIN = [0.6, -1], RUB = [0.74, 0], HAIR = [0.46, 0], GLOSS = [0.26, 0.06], METAL = [0.3, 0.42], PAINT = [0.3, 0.2], SUEDE = [0.98, 0], EYE = [0.08, 0], DECAL = [0.26, 2.06], DECALF = [0.92, 2];
   var MAT = null, RIM = { value: new T.Color('#ffe2b8') }, RIMK = { value: 0.55 };
   function material() {
     if (MAT) return MAT;
@@ -318,16 +318,16 @@
       var f = 'varying vec2 vPbr;\nuniform vec3 uRim;\nuniform float uRimK;\n' + sh.fragmentShader;
       var uvName = (T.ShaderChunk && T.ShaderChunk.map_fragment && T.ShaderChunk.map_fragment.indexOf('vMapUv') >= 0) ? 'vMapUv' : 'vUv';
       f = f.replace('#include <map_fragment>', '');
-      f = f.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_MAP\n vec4 txl = texture2D( map, ' + uvName + ' );\n diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - txl.a ) + txl.rgb;\n#endif');
+      f = f.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_MAP\n vec4 txl = texture2D( map, ' + uvName + ' );\n if ( vPbr.y > 1.5 && txl.a < 0.12 ) discard; diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - txl.a ) + txl.rgb;\n#endif');
       f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp( vPbr.x, 0.04, 1.0 );');
-      f = f.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max( vPbr.y, 0.0 );');
+      f = f.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = max( vPbr.y > 1.5 ? vPbr.y - 2.0 : vPbr.y, 0.0 );');
       var line = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
       if (f.indexOf(line) >= 0) {
         f = f.replace(line, line + '\n float rimF = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );\n rimF = rimF * rimF * rimF * ( 0.35 + 0.65 * clamp( normal.y * 0.5 + 0.5, 0.0, 1.0 ) );\n outgoingLight += uRim * ( 0.3 + 0.7 * diffuseColor.rgb ) * rimF * uRimK;\n float skF = step( vPbr.y, -0.5 );\n outgoingLight += skF * diffuseColor.rgb * vec3( 0.235, 0.078, 0.042 ) * ( 0.75 + 0.6 * ( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ) ) );');
       }
       sh.fragmentShader = f;
     };
-    m.customProgramCacheKey = function () { return 'vs-rider-v2'; };
+    m.customProgramCacheKey = function () { return 'vs-rider-v3'; };
     MAT = m;
     return m;
   }
@@ -996,13 +996,13 @@
       b.add(cg, { raw: true });
     } else if (hat === 'beanie') {
       var Rb2 = HR * 1.1;
-      b.add(sculpt(lathe([[-0.022, Rb2 * 0.99], [-0.018, Rb2 * 1.055], [0.0, Rb2 * 1.07], [0.026, Rb2 * 1.06], [0.034, Rb2 * 1.0], [0.066, Rb2 * 0.93], [0.1, Rb2 * 0.7], [0.121, Rb2 * 0.34], [0.127, 0]], 30, 18), function (v) {
+      b.add(sculpt(lathe([[-0.006, Rb2 * 0.8], [-0.02, Rb2 * 0.92], [-0.018, Rb2 * 1.0], [0.0, Rb2 * 1.02], [0.026, Rb2 * 1.015], [0.034, Rb2 * 0.97], [0.066, Rb2 * 0.93], [0.1, Rb2 * 0.7], [0.121, Rb2 * 0.34], [0.127, 0]], 30, 18), function (v) {
         var a = Math.atan2(v.x, v.z), rib = v.y < 0.032 ? 0.011 * Math.sin(a * 34) : 0.004 * Math.sin(a * 34) * sstep(0.15, 0.04, v.y);
         var k = 1 + rib; v.x *= 0.74 * k; v.z *= 0.9 * k;
         v.z -= 0.02 * sstep(0.05, 0.127, v.y); v.y -= 0.01 * sstep(0.05, 0.127, v.y);                                     // caída hacia atrás
         v.y += 0.02 * sstep(-0.05, 0.12, v.z) * sstep(0.06, -0.02, v.y);                                                 // deja ver la frente
       }), { c: function (v, c) { c.copy(hcol); if (v.y < HCY + 0.052 + 0.034) c.multiplyScalar(0.9); }, pbr: FAB, uv: R_FABRIC, p: [0, HCY + 0.052, HCZ - 0.004] });
-      b.add(rbox(0.03, 0.016, 0.003, 0.0014, 1), { c: RED, pbr: FAB, p: [Rb2 * 1.07 * 0.74 * Math.sin(0.5), HCY + 0.087, HCZ - 0.004 + Rb2 * 1.07 * 0.9 * Math.cos(0.5) + 0.0015], r: [0, 0.42, 0] });
+      b.add(rbox(0.03, 0.016, 0.003, 0.0014, 1), { c: RED, pbr: FAB, p: [Rb2 * 1.02 * 0.74 * Math.sin(0.5), HCY + 0.087, HCZ - 0.004 + Rb2 * 1.02 * 0.9 * Math.cos(0.5) + 0.0015], r: [0, 0.42, 0] });
     } else if (hat === 'bucket') {
       var hb = new Builder(), pr = prof([[-0.012, 0.134], [-0.02, 0.155], [-0.04, 0.19], [-0.038, 0.196], [-0.032, 0.188], [-0.008, 0.148], [0.004, 0.137], [0.025, 0.134], [0.05, 0.129], [0.066, 0.114], [0.073, 0.074], [0.075, 0.0]], 20), sI;
       for (sI = 0; sI < 3; sI++) hb.add(new T.LatheGeometry(pr, 12, sI * TAU / 3, TAU / 3), { c: '#8c8b88', pbr: FAB, uv: R_CHECK });
@@ -1026,10 +1026,10 @@
         tube(b, [s1, [sx * HR * 0.65, HCY - 0.08, HCZ + 0.02], [ch0.x, ch0.y, ch0.z]], 0.0042, { c: '#141414', pbr: FAB }, 5, 8, false);
         tube(b, [s2, [sx * HR * 0.68, HCY - 0.08, HCZ + 0.0], [ch0.x, ch0.y, ch0.z]], 0.0042, { c: '#141414', pbr: FAB }, 5, 8, false);
         b.add(patch(prof([[-0.035, Rh * 1.028], [-0.005, Rh * 1.026], [0.02, Rh * 1.0]], 4), 4, 6, sx * PI / 2 - 0.42 + 0.25 * sx, 0.84, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.0018),
-          { c: hcol, pbr: GLOSS, uv: lum(hcol) > 0.35 ? R_VANSK : R_VANSW, p: [0, HCY + 0.012, HCZ - 0.006] });
+          { c: hcol, pbr: DECAL, uv: lum(hcol) > 0.35 ? R_VANSK : R_VANSW, p: [0, HCY + 0.012, HCZ - 0.006] });
       }
-      b.add(patch(prof([[0.055, Rh * 0.95], [0.08, Rh * 0.87], [0.105, Rh * 0.7]], 4), 4, 6, 0.12, 0.74, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.002), { c: hcol, pbr: GLOSS, uv: lum(hcol) > 0.35 ? R_VANSK : R_VANSW, p: [0, HCY + 0.012, HCZ - 0.006] });
-      b.add(patch(prof([[-0.03, Rh * 1.03], [0.01, Rh * 1.02], [0.045, Rh * 0.975]], 4), 4, 6, PI - 0.27, 0.54, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.002), { c: hcol, pbr: GLOSS, uv: R_MLOGO, p: [0, HCY + 0.012, HCZ - 0.006] });
+      b.add(patch(prof([[0.055, Rh * 0.95], [0.08, Rh * 0.87], [0.105, Rh * 0.7]], 4), 4, 6, 0.12, 0.74, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.002), { c: hcol, pbr: DECAL, uv: lum(hcol) > 0.35 ? R_VANSK : R_VANSW, p: [0, HCY + 0.012, HCZ - 0.006] });
+      b.add(patch(prof([[-0.03, Rh * 1.03], [0.01, Rh * 1.02], [0.045, Rh * 0.975]], 4), 4, 6, PI - 0.27, 0.54, function (v) { v.x *= 0.8; v.z *= 0.95; }, 0.002), { c: hcol, pbr: DECAL, uv: R_MLOGO, p: [0, HCY + 0.012, HCZ - 0.006] });
       var cq = facePt(0, -1.12, fem, 1.03);
       tube(b, [facePt(0.5, -1.05, fem, 1.03), cq, facePt(-0.5, -1.05, fem, 1.03)], 0.0045, { c: '#141414', pbr: FAB }, 5, 8, false);
       b.add(rbox(0.02, 0.012, 0.01, 0.003, 1), { c: '#2a2a2e', pbr: GLOSS, p: [cq.x + 0.03, cq.y + 0.004, cq.z - 0.012] });
@@ -1824,7 +1824,7 @@
       c.multiplyScalar(kf);
     });
     var nG = b.n, nI = b.I.length;
-    var P = function (rc, cy, h, back, xo, nx, ny, off, w, c) { top.print(b, rc, cy, h, back, xo || 0, nx, ny, off || 0.003, { c: c || shirt }, w); };
+    var P = function (rc, cy, h, back, xo, nx, ny, off, w, c) { top.print(b, rc, cy, h, back, xo || 0, nx, ny, off || 0.003, { c: c || shirt, pbr: DECALF }, w); };
     var ink = redShirt || !lightShirt ? R_VANSW : R_VANSK;
     var backPrint = function () {
       var dsg = ch.design || 'logo';
@@ -1841,14 +1841,14 @@
     // cuello
     if (hoodie) {
       b.add(sculpt(sph(1, 18, 12), function (v) {          // capucha con espesor, apoyada en la espalda
-        var y = v.y, z = v.z; v.x *= 0.122 * (1 - 0.25 * (y < 0 ? -y : 0)); v.y = y * 0.078; v.z = z * 0.07;
+        var y = v.y, z = v.z; v.x *= 0.112 * (1 - 0.35 * (y < 0 ? -y : 0)); v.y = y * 0.088; v.z = z * 0.042;
         v.y -= 0.03 * z * z; if (z > 0.2) v.y -= 0.022 * sstep(0.2, 1, z);
-      }), { c: shirt, pbr: FAB, uv: R_FABRIC, p: [0, D.neckY - 0.03, -0.092], r: [-0.42, 0, 0] });
+      }), { c: shirt, pbr: FAB, uv: R_FABRIC, p: [0, D.neckY - 0.075, -0.088], r: [-0.12, 0, 0] });
       b.add(sculpt(tor(1, 0.3, 7, 20), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * (nk + 0.022); v.z = y * (nk + 0.015) - 0.01; v.y = z * 0.075 - 0.022 * sstep(0.2, 1, y); }), { c: shirtD, pbr: FAB, p: [0, D.neckY - 0.008, 0] });
     } else {
       b.add(sculpt(tor(1, 0.15, 6, 22), function (v) { var x = v.x, y = -v.y, z = v.z; v.x = x * (nk + 0.017); v.z = y * (nk + 0.012) - 0.01; v.y = z * 0.07 - 0.012 * sstep(0.2, 1, y); }), { c: jersey ? accent : shirtD, pbr: FAB, p: [0, D.neckY + 0.002, 0] });
     }
-    b.add(lathe([[D.neckY - 0.02, nk + 0.015], [D.neckY + 0.004, nk + 0.004], [D.neckY + 0.02, nk * 0.96], [D.neckY + 0.032, nk * 0.7]], 14, 4), { c: skin, pbr: SKIN, p: [0, 0, -0.01] });          // base del cuello, fija al pecho
+    b.add(lathe([[D.neckY - 0.034, nk + 0.004], [D.neckY - 0.018, nk + 0.013], [D.neckY + 0.002, nk + 0.011], [D.neckY + 0.02, nk * 0.96], [D.neckY + 0.032, nk * 0.7]], 14, 4), { c: skin, pbr: SKIN, p: [0, 0, -0.01] });          // base del cuello, fija al pecho
     var prA = b.n;
     // estampas
     if (jersey) { P(R_MAL, 0.265, 0.06, 0, 0, 8, 4); P(R_MAL, 0.315, 0.065, 1, 0, 8, 4); P(R_NUM, 0.15, 0.14, 1, 0, 6, 6); }
