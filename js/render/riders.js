@@ -1368,7 +1368,30 @@
     }
     // costuras de los hombros
     if (!hoodie) for (i = 0; i < 2; i++) { sx = i ? -1 : 1; tube(b, [[sx * 0.07, D.neckY - 0.006, -0.012], [sx * D.shX * 0.72, D.shY + 0.052, -0.012], [sx * (D.shX + 0.005), D.shY + 0.03, -0.01]], 0.0022, { c: shirtD, pbr: FAB }, 4, 6, false); }
-    torso.add(b.mesh('torso'));
+    var teeMesh = b.mesh('torso'); torso.add(teeMesh);
+    // la parte baja de la remera acompaña a la cadera y la de arriba al pecho: el torso se dobla sin que la tela atraviese el pantalón
+    (function () {
+      var ga = teeMesh.geometry, pa = ga.attributes.position, na = ga.attributes.normal, n = pa.count, k, L = 12;
+      var rest = pa.array.slice(), restN = na.array.slice(), idx = [], lv = [];
+      for (k = 0; k < n; k++) { var yy = rest[k * 3 + 1], uu = sstep(-0.03, 0.18, yy); if (uu < 0.999) { idx.push(k); lv.push(Math.round(uu * (L - 1))); } }
+      var mats = [], eu = new T.Euler(), dm = new T.Object3D();
+      for (k = 0; k < L; k++) mats.push(new T.Matrix4());
+      H.tee = { sway: dm, last: [9, 9, 9, 9, 9], apply: function (pi, tw, tr, sx, sz) {
+        var l = this.last;
+        if (Math.abs(l[0] - pi) + Math.abs(l[1] - tw) + Math.abs(l[2] - tr) + Math.abs(l[3] - sx) + Math.abs(l[4] - sz) < 0.002) return;
+        l[0] = pi; l[1] = tw; l[2] = tr; l[3] = sx; l[4] = sz;
+        var j, v = new T.Vector3(), nv = new T.Vector3();
+        for (j = 0; j < L; j++) { var f = 1 - j / (L - 1); eu.set(-pi * f + sx * f, -tw * f, -tr * f + sz * f, 'ZXY'); mats[j].makeRotationFromEuler(eu); }
+        var pr = pa.array, nr = na.array;
+        for (j = 0; j < idx.length; j++) {
+          var i3 = idx[j] * 3, M = mats[lv[j]];
+          v.set(rest[i3], rest[i3 + 1], rest[i3 + 2]).applyMatrix4(M); pr[i3] = v.x; pr[i3 + 1] = v.y; pr[i3 + 2] = v.z;
+          nv.set(restN[i3], restN[i3 + 1], restN[i3 + 2]).transformDirection(M); nr[i3] = nv.x; nr[i3 + 1] = nv.y; nr[i3 + 2] = nv.z;
+        }
+        pa.needsUpdate = true; na.needsUpdate = true;
+      } };
+      H.sway.push({ o: dm, len: 0.1, k: 0.9, torso: true });
+    })();
     if (ch.chain) {       // cadenita dorada: cuelga del cuello y se balancea sola
       var gold = { c: '#e2b64e', pbr: [0.28, 0.55] }, cg = new T.Group(), cbd = new Builder();
       cg.position.set(0, D.neckY + 0.002, -0.02);
@@ -2428,6 +2451,7 @@
       var hyaw = clamp(look, -1.25, 1.25) + P.headY * (1 - wB);
       head.rotation.set((isB ? -pi * 0.72 : -pi * 0.6) * (1 - wB) + hdP, hyaw, -tr * 0.6, 'YXZ');
       torso.updateMatrix();
+      if (human.tee) human.tee.apply(pi, tw, tr, clamp(human.tee.sway.rotation.x + 0.9 * P.pitch, -0.5, 0.5) * 0.2, clamp(human.tee.sway.rotation.z, -0.6, 0.6) * 0.18);
       S.bodyYaw = bodyYaw;
 
       // ── piernas (IK en espacio de la cadera) ──

@@ -133,7 +133,7 @@ window.VS_LEVELS['cdmx'] = (function () {
 
   var sidewalkZ = [-98, -84, -70, -56, -42, -28, 28, 42, 56, 70, 84, 98];
   var trees = [];
-  sidewalkZ.forEach(function (z) { trees.push({ x: -45.5, z: z, kind: 'jacaranda' }, { x: 45.5, z: z, kind: 'jacaranda' }); });
+  sidewalkZ.forEach(function (z, i) { var K = ['fresno', 'jacaranda', 'ahuehuete', 'fresno', 'jacaranda']; trees.push({ x: -45.5, z: z, kind: K[i % 5] }, { x: 45.5, z: z, kind: K[(i + 2) % 5] }); });
   var camKinds = ['fresno', 'jacaranda', 'ahuehuete', 'jacaranda'];
   [40, 54, 68, 82].forEach(function (z, i) {
     [[-23, z], [23, z], [-23, -z], [23, -z]].forEach(function (p, j) { trees.push({ x: p[0], z: p[1], kind: camKinds[(i + j) % 4] }); });

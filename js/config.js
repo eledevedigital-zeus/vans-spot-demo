@@ -125,7 +125,7 @@
     }
   };
   var PHOTOS = {
-    'old-skool': 'assets/ads/modelo-old-skool.jpg',
+    'old-skool': 'assets/ads/vistas/old-skool-lado.jpg',
     'slip-on-checker': 'assets/ads/slip-on-checker-lateral.png',
     'sk8-hi': 'assets/ads/modelo-sk8-hi.jpg',
     'knu-skool': 'assets/ads/modelo-knu-skool.jpg'
@@ -135,7 +135,7 @@
   // Vistas extra (recortadas en assets/ads/vistas/) para proyectar sobre el modelo 3D:
   // arriba, suela y atrás. m = versión estándar, f = plataforma (stackform / knu-stack donde hay foto).
   var VIEWS = {
-    'old-skool': null,
+    'old-skool': { m: { top: 'old-skool-arriba', sole: 'old-skool-suela', back: 'old-skool-atras' } },
     'slip-on-checker': { m: { top: 'slip-on-checker-arriba', sole: 'slip-on-checker-suela', back: 'slip-on-checker-atras' } },
     'sk8-hi': {
       m: { top: 'sk8-hi-arriba', sole: 'sk8-hi-suela', back: 'sk8-hi-atras' },

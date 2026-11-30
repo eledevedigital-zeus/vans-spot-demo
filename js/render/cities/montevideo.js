@@ -110,16 +110,16 @@
   // Palmera de la plaza (Phoenix): tronco con anillos, corona y 11 hojas arqueadas.
   W.models.palma = function (c, k) {
     var sb = c.b('solid'), rnd = c.rng(hashStr('palma' + k.x + ':' + k.z)), H = 7.4 + rnd() * 1.4, lean = (rnd() - 0.5) * 0.5, la = rnd() * 6.28;
-    var N = 7, prev = [k.x, 0, k.z];
-    c.cyl(sb, null, k.x, 0.25, k.z, 0.5, 0.5, '#9a8a70', c.G.cyl);
+    var N = 4, prev = [k.x, 0, k.z], C6 = c.G.cyl6 || c.G.cyl;   // LOD bajo: troncos de 6 lados (hay ~33 palmeras)
+    c.cyl(sb, null, k.x, 0.25, k.z, 0.5, 0.5, '#9a8a70', C6);
     for (var i = 1; i <= N; i++) {
       var t = i / N, p = [k.x + Math.cos(la) * lean * t * t * 2.2, H * t, k.z + Math.sin(la) * lean * t * t * 2.2];
-      c.rod(sb, null, prev, p, lerp(0.36, 0.22, t), i % 2 ? '#8d7b62' : '#7c6b55');
+      c.rod(sb, null, prev, p, lerp(0.36, 0.22, t), i % 2 ? '#8d7b62' : '#7c6b55', C6);
       prev = p;
     }
     var top = prev, cr = c.rod, g = [k.x, 0, k.z];
-    cr(sb, null, [top[0], top[1] - 0.2, top[2]], [top[0], top[1] + 0.9, top[2]], 0.27, '#7a9a45');
-    var greens = ['#4f7a3a', '#5a8a42', '#487335', '#5f8f45'], nF = 11;
+    cr(sb, null, [top[0], top[1] - 0.2, top[2]], [top[0], top[1] + 0.9, top[2]], 0.27, '#7a9a45', C6);
+    var greens = ['#4f7a3a', '#5a8a42', '#487335', '#5f8f45'], nF = 9;
     for (var f = 0; f < nF; f++) {
       var a = f / nF * Math.PI * 2 + rnd() * 0.3, ca = Math.cos(a), sa = Math.sin(a), len = 3.2 + rnd() * 0.8, base = top[1] + 0.8;
       var pts = [[0, 0], [0.55 * len, 0.5], [0.8 * len, 0.18], [1.0 * len, -0.75]];
@@ -130,7 +130,6 @@
         var px = -sa, pz = ca, q1 = [A[0] + px * wA, A[1], A[2] + pz * wA], q2 = [B[0] + px * wB, B[1], B[2] + pz * wB], q3 = [B[0] - px * wB, B[1], B[2] - pz * wB], q4 = [A[0] - px * wA, A[1], A[2] - pz * wA];
         sb.quad(q4, q3, q2, q1, colr); sb.quad(q1, q2, q3, q4, colr);
       }
-      cr(sb, null, P[0], P[1], 0.03, '#6b8a3a'); cr(sb, null, P[1], P[2], 0.025, '#6b8a3a'); cr(sb, null, P[2], P[3], 0.02, '#6b8a3a');
     }
     void g;
   };

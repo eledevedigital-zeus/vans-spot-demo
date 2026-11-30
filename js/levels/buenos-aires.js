@@ -59,6 +59,17 @@ window.VS_LEVELS['buenos-aires'] = {
     { kind: 'box', x: 43, z: 30, w: 2.4, d: 2.2, h: 2.6, rot: -Math.PI / 2, model: 'kiosco' },
     { kind: 'circle', x: 0, z: 34, r: 0.25, h: 1.0, model: 'bolardo' },
     { kind: 'circle', x: 0, z: -34, r: 0.25, h: 1.0, model: 'bolardo' },
+    // utileria de calle (la dibuja world.js; model 'none' = sin modelo propio)
+    { kind: 'circle', x: 46.4, z: 22, r: 0.4, h: 1.05, model: 'none' },
+    { kind: 'circle', x: -46.4, z: 34, r: 0.4, h: 1.05, model: 'none' },
+    { kind: 'circle', x: 46.4, z: -50, r: 0.4, h: 1.05, model: 'none' },
+    { kind: 'circle', x: -46.4, z: -50, r: 0.4, h: 1.05, model: 'none' },
+    { kind: 'circle', x: 46.2, z: 49, r: 0.75, h: 0.6, model: 'none' },
+    { kind: 'circle', x: -46.2, z: 49, r: 0.75, h: 0.6, model: 'none' },
+    { kind: 'circle', x: 46.2, z: -36, r: 0.75, h: 0.6, model: 'none' },
+    { kind: 'circle', x: -46.2, z: -36, r: 0.75, h: 0.6, model: 'none' },
+    { kind: 'circle', x: 46.3, z: 77, r: 0.9, h: 0.85, model: 'none' },
+    { kind: 'circle', x: -46.3, z: 77, r: 0.9, h: 0.85, model: 'none' },
     // sólidos que dibuja world.js por su cuenta (semáforos y poste del cartel Knu Skool)
     { kind: 'circle', x: -40.8, z: 11.4, r: 0.15, h: 4.2, model: 'none' },
     { kind: 'circle', x: 40.8, z: -16.6, r: 0.15, h: 4.2, model: 'none' },
@@ -129,7 +140,8 @@ window.VS_LEVELS['buenos-aires'] = {
     { x: -4, y: 1.1, z: 47 },
     { x: -4, y: 3.6, z: 38.7 },
     { x: -45.5, y: 0.9, z: 14 },
-    { x: -37, y: 1.1, z: 15.1 },
+    { x: -38.4, y: 0.9, z: 18.9 },
+    { x: -35.1, y: 0.9, z: 26.8 },
     { x: 45.5, y: 0.9, z: -14 },
     { x: 37, y: 1.1, z: -14 },
     { x: 28.7, y: 3.4, z: -14 },
@@ -203,7 +215,7 @@ window.VS_LEVELS['buenos-aires'] = {
     // jacarandas en las veredas de la 9 de Julio (florecen en noviembre)
     trees: [
       -98, -84, -70, -56, -42, -28, 28, 42, 56, 70, 84, 98,
-    ].flatMap(z => [{ x: -44, z, kind: 'jacaranda' }, { x: 44, z, kind: 'jacaranda' }])
+    ].flatMap((z, i) => { const K = ['jacaranda', 'tipa', 'lapacho', 'jacaranda', 'palo-borracho', 'default']; return [{ x: -44, z, kind: K[i % 6] }, { x: 44, z, kind: K[(i + 3) % 6] }]; })
       .concat([{ x: -22, z: 80, kind: 'tipa' }, { x: 22, z: -80, kind: 'tipa' }, { x: -22, z: -90, kind: 'tipa' }, { x: 22, z: 90, kind: 'tipa' }]),
     lamps: [-90, -60, -30, 30, 60, 90].flatMap(z => [{ x: -20, z }, { x: 20, z }]),
     billboards: [

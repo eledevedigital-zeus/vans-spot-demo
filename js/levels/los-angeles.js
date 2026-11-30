@@ -10,16 +10,16 @@ window.VS_LEVELS = window.VS_LEVELS || {};
 
   // Palmeras altas (las dibuja el landmark 'venice-beach'; acá se arman también sus colliders)
   const palms = [];
-  for (let z = -90; z <= 96; z += 14) palms.push({ x: -52.5, z: z + ((z / 14) % 2 ? 2 : 0), h: 11 + ((z / 14 + 9) % 4) * 1.3 });
-  for (let x = -12; x <= 72; x += 18) { if (!(x > 50 && x < 70)) palms.push({ x, z: 21.8, h: 12 + (x % 5 + 5) % 3 }); palms.push({ x: x + 6, z: 38.2, h: 10.5 + (x % 4 + 4) % 3 }); }
-  for (let x = -12; x <= 60; x += 24) { palms.push({ x: x + 4, z: -38.2, h: 11.5 }); if (!(x + 10 > 50 && x + 10 < 70)) palms.push({ x: x + 10, z: -21.8, h: 12.5 }); }
+  for (let z = -90; z <= 96; z += 28) palms.push({ x: -52.5, z: z + ((z / 14) % 2 ? 2 : 0), h: 11 + ((z / 14 + 9) % 4) * 1.3 });
+  for (let x = -12; x <= 72; x += 36) { if (!(x > 50 && x < 70)) palms.push({ x, z: 19, h: 12 + (x % 5 + 5) % 3 }); palms.push({ x: x + 6, z: 41, h: 10.5 + (x % 4 + 4) % 3 }); }
+  for (let x = -12; x <= 60; x += 48) { palms.push({ x: x + 4, z: -41, h: 11.5 }); if (!(x + 10 > 50 && x + 10 < 70)) palms.push({ x: x + 10, z: -19, h: 12.5 }); }
   const palmColliders = palms.map(p => ({ kind: 'circle', x: p.x, z: p.z, r: 0.34, h: 14, model: 'none' }));
 
   // Farolas "cobra" de Venice (las dibuja el landmark 'venice-beach'; sólidas y finas)
   const poles = [];
-  for (let z = -84; z <= 90; z += 28) poles.push({ x: -29.2, z });
-  for (let x = 6; x <= 94; x += 29) { poles.push({ x, z: 38.6 }); poles.push({ x, z: -38.6 }); }
-  poles.push({ x: -57, z: -20 }, { x: -57, z: 22 }, { x: -57, z: 64 });
+  for (let z = -84; z <= 90; z += 56) poles.push({ x: -29.2, z });
+  for (let x = 6; x <= 94; x += 58) { poles.push({ x, z: 41.2 }); poles.push({ x, z: -41.2 }); }
+  poles.push({ x: -57, z: -20 }, { x: -57, z: 64 });
   const poleColliders = poles.map(p => ({ kind: 'circle', x: p.x, z: p.z, r: 0.2, h: 8, model: 'none' }));
 
   window.VS_LEVELS['los-angeles'] = {
@@ -46,9 +46,9 @@ window.VS_LEVELS = window.VS_LEVELS || {};
 
     playArea: [
       { x1: -95, z1: -105, x2: -26, z2: 105 },   // playa + skatepark + bici-senda + Ocean Front Walk
-      { x1: -26, z1: 21, x2: 100, z2: 39 },      // Windward Ave
-      { x1: -26, z1: -39, x2: 100, z2: -21 },    // Market St
-      { x1: 52, z1: -21, x2: 68, z2: 21 },       // Main St (une las dos)
+      { x1: -26, z1: 18, x2: 100, z2: 42 },      // Windward Ave
+      { x1: -26, z1: -42, x2: 100, z2: -18 },    // Market St
+      { x1: 52, z1: -18, x2: 68, z2: 18 },       // Main St (une las dos)
     ],
 
     surfaces: [
@@ -56,28 +56,28 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { type: 'concrete', rect: { x1: -92, z1: -96, x2: -62, z2: -44 } },           // Venice Skatepark
       { type: 'bikepath', rect: { x1: -60, z1: -340, x2: -54, z2: 340 } },
       { type: 'boardwalk', rect: { x1: -54, z1: -340, x2: -26, z2: 340 } },         // Ocean Front Walk
-      { type: 'asphalt', rect: { x1: -26, z1: 23, x2: 100, z2: 37 } },              // Windward
-      { type: 'sidewalk', rect: { x1: -26, z1: 21, x2: 100, z2: 23 } },
-      { type: 'sidewalk', rect: { x1: -26, z1: 37, x2: 100, z2: 39 } },
-      { type: 'asphalt', rect: { x1: -26, z1: -37, x2: 100, z2: -23 } },            // Market
-      { type: 'sidewalk', rect: { x1: -26, z1: -23, x2: 100, z2: -21 } },
-      { type: 'sidewalk', rect: { x1: -26, z1: -39, x2: 100, z2: -37 } },
-      { type: 'asphalt', rect: { x1: 54, z1: -23, x2: 66, z2: 23 } },               // Main St
-      { type: 'sidewalk', rect: { x1: 52, z1: -21, x2: 54, z2: 21 } },
-      { type: 'sidewalk', rect: { x1: 66, z1: -21, x2: 68, z2: 21 } },
-      { type: 'crosswalk', rect: { x1: 54, z1: 24, x2: 66, z2: 28 } },
-      { type: 'crosswalk', rect: { x1: 54, z1: -28, x2: 66, z2: -24 } },
-      { type: 'crosswalk', rect: { x1: -22, z1: 23, x2: -18, z2: 37 } },
+      { type: 'asphalt', rect: { x1: -26, z1: 20, x2: 100, z2: 40 } },              // Windward
+      { type: 'sidewalk', rect: { x1: -26, z1: 18, x2: 100, z2: 20 } },
+      { type: 'sidewalk', rect: { x1: -26, z1: 40, x2: 100, z2: 42 } },
+      { type: 'asphalt', rect: { x1: -26, z1: -40, x2: 100, z2: -20 } },            // Market
+      { type: 'sidewalk', rect: { x1: -26, z1: -20, x2: 100, z2: -18 } },
+      { type: 'sidewalk', rect: { x1: -26, z1: -42, x2: 100, z2: -40 } },
+      { type: 'asphalt', rect: { x1: 54, z1: -20, x2: 66, z2: 20 } },               // Main St
+      { type: 'sidewalk', rect: { x1: 52, z1: -18, x2: 54, z2: 18 } },
+      { type: 'sidewalk', rect: { x1: 66, z1: -18, x2: 68, z2: 18 } },
+      { type: 'crosswalk', rect: { x1: 54, z1: 22, x2: 66, z2: 26 } },
+      { type: 'crosswalk', rect: { x1: 54, z1: -26, x2: 66, z2: -22 } },
+      { type: 'crosswalk', rect: { x1: -22, z1: 20, x2: -18, z2: 40 } },
     ],
 
     // manzanas: casitas de colores de 2-3 pisos frente al Ocean Front Walk y a las calles. 'sea' = el mar (no dibuja nada)
     blocks: [
-      { x1: -26, z1: 39, x2: 60, z2: 330, h: 12, style: 'venice' },
-      { x1: 60, z1: 39, x2: 100, z2: 330, h: 12, style: 'venice' },
-      { x1: -26, z1: -21, x2: 52, z2: 21, h: 13, style: 'venice' },
-      { x1: 68, z1: -21, x2: 100, z2: 21, h: 12, style: 'venice' },
-      { x1: -26, z1: -330, x2: 60, z2: -39, h: 12, style: 'venice' },
-      { x1: 60, z1: -330, x2: 100, z2: -39, h: 12, style: 'venice' },
+      { x1: -26, z1: 42, x2: 60, z2: 330, h: 12, style: 'venice' },
+      { x1: 60, z1: 42, x2: 100, z2: 330, h: 12, style: 'venice' },
+      { x1: -26, z1: -18, x2: 52, z2: 18, h: 13, style: 'venice' },
+      { x1: 68, z1: -18, x2: 100, z2: 18, h: 12, style: 'venice' },
+      { x1: -26, z1: -330, x2: 60, z2: -42, h: 12, style: 'venice' },
+      { x1: 60, z1: -330, x2: 100, z2: -42, h: 12, style: 'venice' },
       { x1: -140, z1: -330, x2: -94.5, z2: 330, h: 0.04, style: 'sea' },
     ],
 
@@ -104,12 +104,12 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       // letrero "VENICE SKATE PARK" (postes) y postes del arco VENICE
       { kind: 'circle', x: -61, z: -47.6, r: 0.15, h: 3.2, model: 'none' },
       { kind: 'circle', x: -53, z: -47.6, r: 0.15, h: 3.2, model: 'none' },
-      { kind: 'circle', x: -18, z: 22, r: 0.55, h: 12, model: 'none' },
-      { kind: 'circle', x: -18, z: 38, r: 0.55, h: 12, model: 'none' },
+      { kind: 'circle', x: -18, z: 19, r: 0.55, h: 12, model: 'none' },
+      { kind: 'circle', x: -18, z: 41, r: 0.55, h: 12, model: 'none' },
       // carteles de calle (Ocean Front Walk / Windward Ave / Market St)
-      { kind: 'circle', x: -27.5, z: 20.4, r: 0.12, h: 3.4, model: 'none' },
-      { kind: 'circle', x: -27.5, z: -20.4, r: 0.12, h: 3.4, model: 'none' },
-      { kind: 'circle', x: 50.8, z: -20.4, r: 0.12, h: 3.4, model: 'none' },
+      { kind: 'circle', x: -27.5, z: 17.4, r: 0.12, h: 3.4, model: 'none' },
+      { kind: 'circle', x: -27.5, z: -17.4, r: 0.12, h: 3.4, model: 'none' },
+      { kind: 'circle', x: 50.8, z: -17.4, r: 0.12, h: 3.4, model: 'none' },
       // tachos
       { kind: 'circle', x: -48, z: 30, r: 0.35, h: 0.95, model: 'trash' },
       { kind: 'circle', x: -48, z: -30, r: 0.35, h: 0.95, model: 'trash' },
@@ -123,10 +123,7 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { type: 'ramp', id: 'B-park-norte', x: -77, z: -50, rot: PI, w: 18, len: 5, h: 2.2 },          // pared del frente (sube hacia el sur)
       { type: 'ramp', id: 'K-park-a', x: -83, z: -68, rot: PI, w: 5, len: 3, h: 1.0 },
       { type: 'ramp', id: 'K-park-b', x: -71, z: -76, rot: 0, w: 5, len: 3, h: 1.0 },
-      { type: 'ramp', id: 'K-park-w', x: -89, z: -62, rot: PI / 2, w: 6, len: 3, h: 0.9 },
-      { type: 'ledge', id: 'L-snake-1', x1: -86, z1: -74, x2: -76, z2: -74, h: 0.5, w: 0.6 },
       { type: 'ledge', id: 'L-snake-2', x1: -68, z1: -73, x2: -68, z2: -65, h: 0.8, w: 0.7 },
-      { type: 'rail', id: 'R-park-1', x1: -86, z1: -81, x2: -78, z2: -81, h: 0.9 },
       { type: 'rail', id: 'R-park-2', x1: -76, z1: -73, x2: -76, z2: -65, h: 0.8 },
       // ---------- bancos de madera y canteros del Ocean Front Walk ----------
       { type: 'ledge', id: 'L-banco-1', x1: -50, z1: -16, x2: -50, z2: -4, h: 0.45, w: 0.6, style: 'bench' },
@@ -146,17 +143,16 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { type: 'ramp', id: 'B-bw-norte', x: -44, z: 95, rot: PI, w: 20, len: 6, h: 2.4 },
       { type: 'ramp', id: 'B-bw-sur', x: -44, z: -95, rot: 0, w: 20, len: 6, h: 2.4 },
       // ---------- Windward Ave ----------
-      { type: 'rail', id: 'R-windward-n', x1: 4, z1: 37.7, x2: 22, z2: 37.7, h: 0.85 },
-      { type: 'ledge', id: 'L-windward-s', x1: 30, z1: 22.3, x2: 44, z2: 22.3, h: 0.5, w: 0.7 },
+      { type: 'rail', id: 'R-windward-n', x1: 4, z1: 40.8, x2: 22, z2: 40.8, h: 0.85 },
+      { type: 'ledge', id: 'L-windward-s', x1: 30, z1: 19.2, x2: 44, z2: 19.2, h: 0.5, w: 0.7 },
       { type: 'ramp', id: 'K-windward', x: 12, z: 28, rot: 0, w: 4, len: 3, h: 1.1 },
-      { type: 'ramp', id: 'B-windward-este', x: 88, z: 30, rot: -PI / 2, w: 10, len: 5, h: 2.4 },
+      { type: 'ramp', id: 'B-windward-este', x: 88, z: 30, rot: -PI / 2, w: 12, len: 5, h: 2.4 },
       // ---------- Main St ----------
       { type: 'ledge', id: 'L-main', x1: 67.2, z1: -12, x2: 67.2, z2: 4, h: 0.5, w: 0.6 },
-      { type: 'ramp', id: 'K-main', x: 60, z: 8, rot: PI, w: 5, len: 3, h: 1.1 },
       // ---------- Market St ----------
-      { type: 'rail', id: 'R-market', x1: 14, z1: -22.2, x2: 32, z2: -22.2, h: 0.8 },
-      { type: 'ledge', id: 'L-market', x1: -12, z1: -37.8, x2: 2, z2: -37.8, h: 0.5, w: 0.6 },
-      { type: 'ramp', id: 'B-market-este', x: 88, z: -30, rot: -PI / 2, w: 10, len: 5, h: 2.6 },
+      { type: 'rail', id: 'R-market', x1: 14, z1: -19.2, x2: 32, z2: -19.2, h: 0.8 },
+      { type: 'ledge', id: 'L-market', x1: -12, z1: -40.8, x2: 2, z2: -40.8, h: 0.5, w: 0.6 },
+      { type: 'ramp', id: 'B-market-este', x: 88, z: -30, rot: -PI / 2, w: 12, len: 5, h: 2.6 },
     ],
 
     // <checkers>
@@ -173,7 +169,7 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { x: -66, y: 0.9, z: -80 }, { x: -66, y: 0.9, z: -92 }, { x: -73, y: 0.9, z: -95.5 },
       { x: -77, y: 1.1, z: -90.2 }, { x: -77, y: 2.6, z: -87.6 }, { x: -77, y: 4.5, z: -82 }, { x: -77, y: 3.4, z: -77 },
       // K-park-b y rails del skatepark
-      { x: -71, y: 1.0, z: -78 }, { x: -71, y: 2.0, z: -73.2 }, { x: -78, y: 1.9, z: -81 }, { x: -86, y: 1.9, z: -81 },
+      { x: -71, y: 1.0, z: -78 }, { x: -71, y: 2.0, z: -73.2 },
       // pared del frente B-park-norte (se entra desde el Boardwalk bajando al sur)
       { x: -77, y: 0.9, z: -32 }, { x: -77, y: 0.9, z: -42 }, { x: -77, y: 1.0, z: -47 }, { x: -77, y: 2.3, z: -50 }, { x: -77, y: 4.2, z: -56 },
       // Boardwalk hacia el norte: bancos, kickers K-bw
@@ -185,9 +181,9 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       { x: -45, y: 2.0, z: 46 }, { x: -45, y: 2.0, z: 52 }, { x: -45, y: 2.0, z: 57 }, { x: -42, y: 2.1, z: 46 }, { x: -42, y: 2.1, z: 57 },
       // Windward Ave hacia el este, Main St al sur y Market St de vuelta
       { x: -10, y: 0.9, z: 28 }, { x: 4, y: 0.9, z: 33 }, { x: 14, y: 2.9, z: 31 }, { x: 28, y: 0.9, z: 30 },
-      { x: 46, y: 0.9, z: 30 }, { x: 60, y: 0.9, z: 18 }, { x: 60, y: 0.9, z: 0 }, { x: 60, y: 2.6, z: 14 },
+      { x: 46, y: 0.9, z: 30 }, { x: 60, y: 0.9, z: 14 }, { x: 60, y: 0.9, z: 0 }, 
       { x: 60, y: 0.9, z: -16 }, { x: 70, y: 0.9, z: -30 }, { x: 84, y: 0.9, z: 30 },
-      { x: 20, y: 1.8, z: -22.2 }, { x: 14, y: 0.9, z: -30 }, { x: -6, y: 1.4, z: -37.8 },
+      { x: 20, y: 1.8, z: -19.2 }, { x: 14, y: 0.9, z: -30 }, { x: -6, y: 1.4, z: -40.8 },
       // dorados: tramos difíciles o escondidos
       { x: -77, y: 5.2, z: -70, gold: true }, { x: -83, y: 4.6, z: -79, gold: true }, { x: -44, y: 5.4, z: 86, gold: true },
       { x: 82, y: 5.2, z: 30, gold: true }, { x: 82, y: 5.6, z: -30, gold: true },
@@ -218,17 +214,17 @@ window.VS_LEVELS = window.VS_LEVELS || {};
       poles,                                   // idem (farolas)
       // las palmeras altas son propias; acá van árboles bajos de vereda (fichus y palmeras abanico)
       trees: [
-        { x: -12, z: -22, kind: 'ficus' }, { x: 30, z: -22, kind: 'ficus' }, { x: 80, z: 22, kind: 'ficus' }, { x: 80, z: -22, kind: 'ficus' },
-        { x: 40, z: 38, kind: 'jacaranda' }, { x: 58, z: -38, kind: 'jacaranda' }, { x: 10, z: -38.2, kind: 'jacaranda' },
-        { x: -52.8, z: -60, kind: 'palm-fan' }, { x: -52.8, z: 30, kind: 'palm-fan' }, { x: -28.4, z: -64, kind: 'palm-fan' }, { x: -28.4, z: 90, kind: 'palm-fan' },
+        { x: 30, z: -19, kind: 'ficus' }, { x: 80, z: 19, kind: 'ficus' },
+        
+        { x: -28.4, z: -64, kind: 'palm-fan' }, { x: -28.4, z: 90, kind: 'palm-fan' },
       ],
       lamps: [],
       billboards: [
-        { x: 40, y: 7, z: 38.9, rot: PI, w: 12, h: 3.8, text: 'VANS · OFF THE WALL', image: 'assets/ads/modelo-old-skool.jpg' },
-        { x: 80, y: 7, z: -38.9, rot: 0, w: 12, h: 3.8, text: 'VANS x VENICE', image: 'assets/ads/modelo-slip-on.jpg' },
+        { x: 40, y: 7, z: 41.9, rot: PI, w: 12, h: 3.8, text: 'VANS · OFF THE WALL', image: 'assets/ads/modelo-old-skool.jpg' },
+        { x: 80, y: 7, z: -41.9, rot: 0, w: 12, h: 3.8, text: 'VANS x VENICE', image: 'assets/ads/modelo-slip-on.jpg' },
         { x: -26.1, y: 7, z: 60, rot: -PI / 2, w: 12, h: 3.8, text: 'WELCOME TO VENICE · VANS', image: 'assets/ads/modelo-sk8-hi.jpg' },
         { x: -26.1, y: 7, z: -64, rot: -PI / 2, w: 12, h: 3.8, text: 'SKATE VENICE · VANS', image: 'assets/ads/modelo-knu-skool.jpg' },
-        { x: 20, y: 7, z: 21.1, rot: 0, w: 12, h: 3.8, text: 'OFF THE WALL SINCE 1966', image: 'assets/ads/modelo-authentic.jpg' },
+        { x: 20, y: 7, z: 18.1, rot: 0, w: 12, h: 3.8, text: 'OFF THE WALL SINCE 1966', image: 'assets/ads/modelo-authentic.jpg' },
       ],
     },
   };

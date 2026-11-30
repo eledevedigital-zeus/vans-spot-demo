@@ -543,3 +543,15 @@ kbd.wide { min-width: 130px; }
 .cheer { margin: 4px 0 10px; text-align: center; font: 700 15px var(--head); letter-spacing: .02em; color: #fff; }
 .foot .foot-site { display: block; }
 .foot .foot-author { display: block; margin-top: 2px; font: 600 9.5px var(--body); letter-spacing: .04em; color: rgba(255, 255, 255, .7); }
+
+/* ================= muletillas y cola de popups ================= */
+.pop em { display: block; font: 400 clamp(16px, 3.6vw, 22px)/1.1 var(--display); font-style: normal; letter-spacing: .05em; color: #fff; opacity: .92; margin-top: 2px; }
+.pop.cheer b { color: #fff; }
+.pops-b { position: absolute; left: 0; right: 0; top: 60%; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+/* en pantallas bajas (celular horizontal) el pie solo va en la primera pantalla: en las demás tapaba el texto */
+@media (max-height: 520px) { #ui:not(:has([data-screen="lang"]:not([hidden]))) .foot { display: none; } }
+/* celular horizontal: el botón principal siempre a la vista */
+@media (max-height: 520px) { .startbtn, [data-screen="rider"] .btn.primary.big { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 5; } }
+@media (max-height: 520px) { .panel { overflow: clip; } }
+@media (max-height: 520px) { [data-screen="brief"] #start-btn { position: sticky !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 5; } }
+@media (max-height: 520px) { [data-screen="brief"] .stack:has(> #start-btn) { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 5; } [data-screen="brief"] .stack:has(> #start-btn) > :not(#start-btn) { display: none; } }

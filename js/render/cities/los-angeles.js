@@ -23,7 +23,7 @@
     boardwalk: { tex: 'plaza', tile: 2.8, color: '#c4beb2' },
   });
   W.trees.ficus = { trunk: '#7a6a58', canopy: ['#2f6b34', '#3d7d3c', '#2a5e30', '#4a8a41'], height: 3.8, spread: 3.1 };
-  W.trees['palm-fan'] = { trunk: '#8a7660', canopy: ['#3f7f35', '#4d8f3a', '#356f2f'], height: 6.4, spread: 1.5 };
+  W.trees['palm-fan'] = { trunk: '#8a7660', canopy: ['#3f7f35', '#4d8f3a', '#356f2f'], height: 7.5, spread: 1.3 };
 
   // ------------------------------------------------------------------ utilidades locales
   const _v = new T.Vector3();
@@ -284,7 +284,7 @@
   // ------------------------------------------------------------------ landmark: arco / cartel VENICE sobre Windward
   W.landmarks['venice-sign'] = safe('venice-sign', function (c, lm) {
     const x = lm.x, zc = lm.z, F = c.frameAt(x, zc, 0), sb = c.b('solid'), mb = c.b('metal'), gb = c.b('glow');
-    const Bw = 14.4, Bh = 4.6, y0 = 8.2, zN = 38, zS = 22;
+    const Bw = 14.4, Bh = 4.6, y0 = 8.2, zN = 41, zS = 19;
     for (const z of [zS, zN]) {
       c.box(sb, null, x, 6.1, z, 0.95, 12.2, 0.95, '#f4f1e8'); c.box(sb, null, x, 0.35, z, 1.5, 0.7, 1.5, '#cfc9bc'); c.box(sb, null, x, 12.3, z, 1.25, 0.3, 1.25, '#2f6f86');
       for (let y = 1.6; y < 11.5; y += 1.4) c.box(sb, null, x, y, z, 1.05, 0.12, 1.05, '#2f6f86');
@@ -440,7 +440,7 @@
   function palms(c, lv) {
     const list = (lv.decor && lv.decor.palms) || []; if (!list.length) return;
     const n = list.length, rnd = c.rng(777);
-    const tg = new T.CylinderGeometry(0.17, 0.3, 1, 7, 10); tg.translate(0, 0.5, 0);
+    const tg = new T.CylinderGeometry(0.1, 0.2, 1, 6, 8); tg.translate(0, 0.5, 0);
     const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3);
     for (let i = 0; i < tp.count; i++) { const t = tp.getY(i); tp.setX(i, tp.getX(i) + 0.9 * t * t); const sh = Math.floor(t * 34) % 2 ? 0.86 : 1.0; tc[i * 3] = sh; tc[i * 3 + 1] = sh; tc[i * 3 + 2] = sh; }
     tg.setAttribute('color', new T.BufferAttribute(tc, 3)); tg.computeVertexNormals();
@@ -511,7 +511,7 @@
     P.floor(-51, 41, -38, 62.5, 0.028, '#4a4e56');
     // placas de calle con su poste (los colliders están en el nivel)
     const S = A.street, mb = c.b('metal');
-    const blades = [[-27.5, 20.4, [[0, 0], [1, 1]]], [-27.5, -20.4, [[0, 0], [2, 1]]], [50.8, -20.4, [[2, 1], [3, 0]]]];
+    const blades = [[-27.5, 17.4, [[0, 0], [1, 1]]], [-27.5, -17.4, [[0, 0], [2, 1]]], [50.8, -17.4, [[2, 1], [3, 0]]]];
     for (const [px, pz, bl] of blades) {
       mb.addGeo(c.G.cyl6, c.place(null, px, 1.7, pz, 0.1, 3.4, 0.1), '#3a3f43');
       for (const [row, alongX] of bl) {                             // alongX 1 = la placa se extiende a lo largo de X

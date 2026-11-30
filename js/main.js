@@ -10,6 +10,34 @@
   var worldOK = false;
   var sim = null, rider = null, cam = null, level = null, lastSel = null;
   var acc = 0, lastT = 0, showT = 0, endShown = false, runId = null;
+  // interpolación de render: snapshots de la sim a 60 Hz (objetos reutilizados, sin basura)
+  var snapPrev = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, speed: 0, spin: 0, vy: 0 };
+  var snapCur = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, speed: 0, spin: 0, vy: 0 };
+  var view = {};
+  var MAX_STEPS = 5;
+
+  function snap(o, s) {
+    o.x = s.x; o.y = s.y; o.z = s.z; o.heading = s.heading; o.pitch = s.pitch; o.lean = s.lean; o.speed = s.speed; o.spin = s.spin; o.vy = s.vy;
+  }
+  function wrapAng(a) { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; }
+  // estado de render: copia (por referencia) el estado de la sim e interpola lo continuo entre el paso anterior y el actual
+  function makeView(alpha) {
+    for (var k in sim) view[k] = sim[k];
+    var a = snapPrev, b = snapCur;
+    var dx = b.x - a.x, dz = b.z - a.z;
+    if (dx * dx + dz * dz > 6.25 || !(alpha > 0)) alpha = alpha > 0 ? 1 : 0; // teletransporte (relocate): sin interpolar
+    if (alpha >= 1) { snap(view, snapCur); view.heading = b.heading; return view; }
+    view.x = a.x + dx * alpha;
+    view.y = a.y + (b.y - a.y) * alpha;
+    view.z = a.z + dz * alpha;
+    view.heading = a.heading + wrapAng(b.heading - a.heading) * alpha;
+    view.pitch = a.pitch + (b.pitch - a.pitch) * alpha;
+    view.lean = a.lean + (b.lean - a.lean) * alpha;
+    view.speed = a.speed + (b.speed - a.speed) * alpha;
+    view.spin = a.spin + (b.spin - a.spin) * alpha;
+    view.vy = a.vy + (b.vy - a.vy) * alpha;
+    return view;
+  }
 
   /* ---------- input de teclado ---------- */
   var keys = {};
@@ -116,6 +144,7 @@
     }
     sim = VS_Sim.create(level, { vehicle: vehicle });
     if (cam && cam.reset) cam.reset(sim);
+    snap(snapPrev, sim); snap(snapCur, sim);
     if (rider && rider.update) rider.update(sim, 0);
     keys = {}; paused = false; acc = 0; lastT = 0; endShown = false;
     if (window.VS_UI && VS_UI.resetTouch) VS_UI.resetTouch();
@@ -170,6 +199,7 @@
   /* ---------- loop ---------- */
   function frame(now) {
     requestAnimationFrame(frame);
+    now = performance.now();
     var dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
     lastT = now;
     var W = worldOK ? window.VS_World : null;
@@ -178,8 +208,10 @@
       if (!paused) {
         acc += dt;
         var guard = 0;
-        while (acc >= STEP && guard++ < 8) {
+        while (acc >= STEP && guard++ < MAX_STEPS) {
+          snap(snapPrev, sim);
           VS_Sim.step(sim, readInput(), STEP);
+          snap(snapCur, sim);
           for (var i = 0; i < sim.events.length; i++) {
             var ev = sim.events[i];
             if (window.VS_UI) VS_UI.event(ev);
@@ -192,11 +224,12 @@
           acc -= STEP;
           if (sim.done) break;
         }
-        if (acc > STEP * 8) acc = 0;
-        if (rider && rider.update) rider.update(sim, dt);
-        if (cam && cam.update) cam.update(sim, dt);
+        if (acc >= STEP) acc = 0; // se atrasó demasiado: no acumular pasos
+        var rs = sim.done ? makeView(1) : makeView(acc / STEP);
+        if (rider && rider.update) rider.update(rs, dt);
+        if (cam && cam.update) cam.update(rs, dt);
         if (W && W.setMission && sim.mission) W.setMission(sim.mission);
-        if (W && W.update) W.update(dt, sim);
+        if (W && W.update) W.update(dt, rs);
         if (window.VS_Audio) VS_Audio.update(sim, dt, camHeading());
         if (window.VS_UI) VS_UI.hud(sim, { nextTier: nextTierFor(sim.score) });
         if (sim.done) finishRun();

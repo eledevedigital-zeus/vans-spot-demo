@@ -30,6 +30,7 @@
     turnLow: 3.0,          // rad/s a velocidad baja
     turnHigh: 1.9,         // rad/s a velocidad máxima
     radius: 0.35,
+    capHalf: { skate: 0.25, bmx: 0.6 },   // semilargo del segmento de la cápsula (largo total = 2·semilargo + 2·radio: skate 1.2 m, BMX 1.9 m)
     corner: 0.15,          // esquinas redondeadas de cajas
     maxStepDist: 0.12,     // subpasos: máximo desplazamiento por subpaso (m)
     boostSpeed: 0.35, boostAccel: 2, boostTime: 4,
@@ -132,6 +133,18 @@
         P.obbs.push({ cx: c.x, cz: c.z, ax: cs, az: -sn, bx: sn, bz: cs, hx: c.w / 2, hy: c.d / 2, h: c.h, id: null });
       }
     }
+    // utilería pegada al borde del área: se prolonga como caja hasta la pared (sin huecos donde quedar encajado)
+    var nc = P.circles.length;
+    for (i = 0; i < nc; i++) {
+      var pc = P.circles[i], rect = null, ai;
+      for (ai = 0; ai < P.areas.length; ai++) { var ar = P.areas[ai]; if (pc.x >= ar.x1 && pc.x <= ar.x2 && pc.z >= ar.z1 && pc.z <= ar.z2) { rect = ar; break; } }
+      if (!rect) continue;
+      var gap = 2 * tuning.radius + 0.6, ext = 1.0;
+      if (rect.x2 - pc.x < pc.r + gap) P.obbs.push(aabb({ x1: pc.x, z1: pc.z - pc.r, x2: rect.x2 + ext, z2: pc.z + pc.r }, pc.h));
+      if (pc.x - rect.x1 < pc.r + gap) P.obbs.push(aabb({ x1: rect.x1 - ext, z1: pc.z - pc.r, x2: pc.x, z2: pc.z + pc.r }, pc.h));
+      if (rect.z2 - pc.z < pc.r + gap) P.obbs.push(aabb({ x1: pc.x - pc.r, z1: pc.z, x2: pc.x + pc.r, z2: rect.z2 + ext }, pc.h));
+      if (pc.z - rect.z1 < pc.r + gap) P.obbs.push(aabb({ x1: pc.x - pc.r, z1: rect.z1 - ext, x2: pc.x + pc.r, z2: pc.z }, pc.h));
+    }
     var tr = (level.decor && level.decor.trees) || [];
     for (i = 0; i < tr.length; i++) P.circles.push({ x: tr[i].x, z: tr[i].z, r: 0.4, h: 12 });
     var lm = (level.decor && level.decor.lamps) || [];
@@ -189,7 +202,7 @@
       // internos
       dir: sp.heading || 0, sup: null, grind: null,
       _P: build(level), _air: null, _pj: false, _pt: false, _p1: false, _p2: false, _p3: false, _th: false, _th1: false, _jh: false, _rep: {}, _bucket: 800,
-      _jb: 0, _tq: 0, _tqKey: 'kickflip', _st: 0, _dT: 0, _coyote: 0, _bailT: 0, _grindCd: 0, _fakieT: 0, _manT: 0, _comboT: 0, _lastKey: '', _time: 0,
+      _hit: false, _nsx: 0, _nsz: 1, _blockT: 0, _jb: 0, _tq: 0, _tqKey: 'kickflip', _st: 0, _dT: 0, _coyote: 0, _bailT: 0, _grindCd: 0, _fakieT: 0, _manT: 0, _comboT: 0, _lastKey: '', _time: 0,
       _picked: {}
     };
     for (var ci = 0; ci < s.checkersTotal; ci++) s.checkerTaken.push(false);
@@ -250,22 +263,84 @@
     return s.y < o.h - 0.03;
   }
 
-  // Penetración máxima del rider (en x,z a la altura actual) contra sólidos (cajas redondeadas y círculos).
+  /* Huella del rider = cápsula orientada al heading (segmento de semilargo capHalf, radio R). */
+  var _cn = { x: 0, z: 0, pen: 0 };
+
+  function segHitsRect(a1, b1, a2, b2, hx, hy) {
+    var t0 = 0, t1 = 1, da = a2 - a1, db = b2 - b1, tn, tf, tmp;
+    if (Math.abs(da) < 1e-9) { if (a1 < -hx || a1 > hx) return false; }
+    else { tn = (-hx - a1) / da; tf = (hx - a1) / da; if (tn > tf) { tmp = tn; tn = tf; tf = tmp; } if (tn > t0) t0 = tn; if (tf < t1) t1 = tf; if (t0 > t1) return false; }
+    if (Math.abs(db) < 1e-9) { if (b1 < -hy || b1 > hy) return false; }
+    else { tn = (-hy - b1) / db; tf = (hy - b1) / db; if (tn > tf) { tmp = tn; tn = tf; tf = tmp; } if (tn > t0) t0 = tn; if (tf < t1) t1 = tf; if (t0 > t1) return false; }
+    return true;
+  }
+
+  // cápsula (p1-p2) contra caja redondeada: devuelve true y deja normal/penetración en _cn
+  function capVsObb(o, p1x, p1z, p2x, p2z, R) {
+    var rc = Math.min(tuning.corner, o.hx, o.hy), hx = o.hx - rc, hy = o.hy - rc, Rr = R + rc;
+    var d1x = p1x - o.cx, d1z = p1z - o.cz, d2x = p2x - o.cx, d2z = p2z - o.cz;
+    var a1 = d1x * o.ax + d1z * o.az, b1 = d1x * o.bx + d1z * o.bz;
+    var a2 = d2x * o.ax + d2z * o.az, b2 = d2x * o.bx + d2z * o.bz;
+    if (Math.min(a1, a2) > hx + Rr || Math.max(a1, a2) < -hx - Rr || Math.min(b1, b2) > hy + Rr || Math.max(b1, b2) < -hy - Rr) return false;
+    var best = 1e18, bqa = 0, bqb = 0, bra = 0, brb = 0, i;
+    // ¿el segmento cruza la caja? (p.ej. rail finito atravesado en diagonal) -> traslación mínima por ejes
+    if (segHitsRect(a1, b1, a2, b2, hx + 1e-6, hy + 1e-6)) {
+      var tbp = hy + Rr - Math.min(b1, b2), tbn = hy + Rr + Math.max(b1, b2), tap = hx + Rr - Math.min(a1, a2), tan = hx + Rr + Math.max(a1, a2);
+      var mn = Math.min(tbp, tbn, tap, tan), na = 0, nb = 0;
+      if (mn === tbp) nb = 1; else if (mn === tbn) nb = -1; else if (mn === tap) na = 1; else na = -1;
+      _cn.x = na * o.ax + nb * o.bx; _cn.z = na * o.az + nb * o.bz; _cn.pen = mn;
+      return true;
+    }
+    // extremos del segmento -> caja
+    for (i = 0; i < 2; i++) {
+      var qa = i ? a2 : a1, qb = i ? b2 : b1, ra = clamp(qa, -hx, hx), rb = clamp(qb, -hy, hy);
+      var dd = (qa - ra) * (qa - ra) + (qb - rb) * (qb - rb);
+      if (dd < best) { best = dd; bqa = qa; bqb = qb; bra = ra; brb = rb; }
+    }
+    // vértices de la caja -> segmento
+    var sa = a2 - a1, sb = b2 - b1, len2 = sa * sa + sb * sb;
+    for (i = 0; i < 4; i++) {
+      var ca = (i & 1) ? hx : -hx, cb = (i & 2) ? hy : -hy;
+      var tt = len2 > 1e-12 ? clamp(((ca - a1) * sa + (cb - b1) * sb) / len2, 0, 1) : 0;
+      var qa2 = a1 + tt * sa, qb2 = b1 + tt * sb, dd2 = (qa2 - ca) * (qa2 - ca) + (qb2 - cb) * (qb2 - cb);
+      if (dd2 < best) { best = dd2; bqa = qa2; bqb = qb2; bra = ca; brb = cb; }
+    }
+    if (best >= Rr * Rr) return false;
+    var nA, nB, pen;
+    if (best > 1e-10) { var d = Math.sqrt(best); nA = (bqa - bra) / d; nB = (bqb - brb) / d; pen = Rr - d; }
+    else {
+      var ma = (a1 + a2) / 2, mb = (b1 + b2) / 2, pa = hx - Math.abs(ma), pb = hy - Math.abs(mb);
+      if (pa < pb) { nA = ma >= 0 ? 1 : -1; nB = 0; pen = pa + Rr; } else { nA = 0; nB = mb >= 0 ? 1 : -1; pen = pb + Rr; }
+    }
+    _cn.x = nA * o.ax + nB * o.bx; _cn.z = nA * o.az + nB * o.bz; _cn.pen = pen;
+    return true;
+  }
+
+  function capVsCircle(c, p1x, p1z, p2x, p2z, R, dirx, dirz) {
+    var sx = p2x - p1x, sz = p2z - p1z, len2 = sx * sx + sz * sz;
+    var tt = len2 > 1e-12 ? clamp(((c.x - p1x) * sx + (c.z - p1z) * sz) / len2, 0, 1) : 0;
+    var qx = p1x + tt * sx, qz = p1z + tt * sz, dx = qx - c.x, dz = qz - c.z, rr = c.r + R, dd = dx * dx + dz * dz;
+    if (dd >= rr * rr) return false;
+    var d = Math.sqrt(dd);
+    if (d > 1e-6) { _cn.x = dx / d; _cn.z = dz / d; } else { _cn.x = -dirx; _cn.z = -dirz; d = 0; }
+    _cn.pen = rr - d;
+    return true;
+  }
+
+  // Penetración máxima de la cápsula (en x,z, con el heading actual) contra sólidos.
   function maxPen(s, x, z) {
-    var P = s._P, R = tuning.radius, w = 0, i;
+    var P = s._P, R = tuning.radius, hs = tuning.capHalf[s.vehicle], w = 0, i;
+    var ax = Math.sin(s.heading) * hs, az = Math.cos(s.heading) * hs;
+    var p1x = x - ax, p1z = z - az, p2x = x + ax, p2z = z + az;
     for (i = 0; i < P.obbs.length; i++) {
       var o = P.obbs[i];
       if (!solidFor(s, o)) continue;
-      var rc = Math.min(tuning.corner, o.hx, o.hy), hx = o.hx - rc, hy = o.hy - rc, Rr = R + rc;
-      var dx = x - o.cx, dz = z - o.cz, a = dx * o.ax + dz * o.az, b = dx * o.bx + dz * o.bz;
-      var d = Math.hypot(Math.max(Math.abs(a) - hx, 0), Math.max(Math.abs(b) - hy, 0));
-      if (Rr - d > w) w = Rr - d;
+      if (capVsObb(o, p1x, p1z, p2x, p2z, R) && _cn.pen > w) w = _cn.pen;
     }
     for (i = 0; i < P.circles.length; i++) {
       var c = P.circles[i];
       if (s.y >= c.h - 0.03) continue;
-      var pen = c.r + R - Math.hypot(x - c.x, z - c.z);
-      if (pen > w) w = pen;
+      if (capVsCircle(c, p1x, p1z, p2x, p2z, R, 0, 1) && _cn.pen > w) w = _cn.pen;
     }
     return w;
   }
@@ -288,48 +363,39 @@
     return false;
   }
 
-  // Colisión: cajas con esquinas redondeadas (r≈0.15) y círculos. Empuja por el vector de separación mínimo,
-  // desliza (quita sólo la componente normal) y rebota apenas en choques fuertes. Devuelve el impacto normal máximo.
+  // Colisión de la cápsula orientada (heading) contra cajas con esquinas redondeadas y círculos. Empuja por el vector
+  // de separación mínimo, desliza (quita sólo la componente normal) y rebota apenas en choques fuertes.
+  // Devuelve el impacto normal máximo (m/s).
   function resolveObstacles(s) {
-    var P = s._P, R = tuning.radius, imp = 0, it, i, any = false;
+    var P = s._P, R = tuning.radius, hs = tuning.capHalf[s.vehicle], imp = 0, it, i, any = false;
     var vx = Math.sin(s.dir) * s.speed, vz = Math.cos(s.dir) * s.speed, changed = false;
-    for (it = 0; it < 4; it++) {
+    var hx = Math.sin(s.heading), hz = Math.cos(s.heading), sumx = 0, sumz = 0;
+    for (it = 0; it < 5; it++) {
       any = false;
+      var p1x = s.x - hx * hs, p1z = s.z - hz * hs, p2x = s.x + hx * hs, p2z = s.z + hz * hs;
       for (i = 0; i < P.obbs.length; i++) {
         var o = P.obbs[i];
-        var rc = Math.min(tuning.corner, o.hx, o.hy), hx = o.hx - rc, hy = o.hy - rc, Rr = R + rc;
-        var dx = s.x - o.cx, dz = s.z - o.cz;
-        var a = dx * o.ax + dz * o.az, b = dx * o.bx + dz * o.bz;
-        if (Math.abs(a) > hx + Rr || Math.abs(b) > hy + Rr) continue;
         if (!solidFor(s, o)) continue;
-        var ca = clamp(a, -hx, hx), cb = clamp(b, -hy, hy);
-        var ea = a - ca, eb = b - cb, d2 = ea * ea + eb * eb, nx, nz, pen;
-        if (d2 >= Rr * Rr) continue;
-        if (d2 > 1e-10) {
-          var d = Math.sqrt(d2); pen = Rr - d;
-          nx = (ea / d) * o.ax + (eb / d) * o.bx; nz = (ea / d) * o.az + (eb / d) * o.bz;
-        } else {
-          var pa = hx - Math.abs(a), pb = hy - Math.abs(b);
-          if (pa < pb) { var sa = a >= 0 ? 1 : -1; nx = sa * o.ax; nz = sa * o.az; pen = pa + Rr; }
-          else { var sb = b >= 0 ? 1 : -1; nx = sb * o.bx; nz = sb * o.bz; pen = pb + Rr; }
-        }
-        s.x += nx * (pen + 1e-4); s.z += nz * (pen + 1e-4); any = true;
+        if (!capVsObb(o, p1x, p1z, p2x, p2z, R)) continue;
+        var nx = _cn.x, nz = _cn.z, pen = _cn.pen + 1e-4;
+        sumx += nx; sumz += nz;
+        s.x += nx * pen; s.z += nz * pen; p1x += nx * pen; p1z += nz * pen; p2x += nx * pen; p2z += nz * pen; any = true;
         var vn = vx * nx + vz * nz;
         if (vn < 0) { var k1 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k1 * vn * nx; vz -= k1 * vn * nz; if (-vn > imp) imp = -vn; changed = true; }
       }
       for (i = 0; i < P.circles.length; i++) {
         var c = P.circles[i];
         if (s.y >= c.h - 0.03) continue;
-        var cx = s.x - c.x, cz = s.z - c.z, rr = c.r + R, dd = cx * cx + cz * cz;
-        if (dd >= rr * rr) continue;
-        var dl = Math.sqrt(dd), cnx, cnz;
-        if (dl > 1e-6) { cnx = cx / dl; cnz = cz / dl; } else { cnx = -Math.sin(s.dir); cnz = -Math.cos(s.dir); dl = 0; }
-        s.x += cnx * (rr - dl + 1e-4); s.z += cnz * (rr - dl + 1e-4); any = true;
+        if (!capVsCircle(c, p1x, p1z, p2x, p2z, R, Math.sin(s.dir), Math.cos(s.dir))) continue;
+        var cnx = _cn.x, cnz = _cn.z, cpen = _cn.pen + 1e-4;
+        sumx += cnx; sumz += cnz;
+        s.x += cnx * cpen; s.z += cnz * cpen; p1x += cnx * cpen; p1z += cnz * cpen; p2x += cnx * cpen; p2z += cnz * cpen; any = true;
         var cvn = vx * cnx + vz * cnz;
         if (cvn < 0) { var k2 = (-cvn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k2 * cvn * cnx; vz -= k2 * cvn * cnz; if (-cvn > imp) imp = -cvn; changed = true; }
       }
       if (!any) break;
     }
+    if (sumx !== 0 || sumz !== 0) { s._hit = true; var sl = Math.hypot(sumx, sumz) || 1; s._nsx = sumx / sl; s._nsz = sumz / sl; }
     if (changed) setVel(s, vx, vz);
     if (any && maxPen(s, s.x, s.z) > 0.02) { if (relocate(s)) { s.speed = 0; } }
     return imp;
@@ -348,10 +414,13 @@
       var r = P.ramps[i];
       if (s.sup === r) continue;
       var p = rampLocal(r, s.x, s.z);
-      var R0 = tuning.radius;
-      if (p.u < -r.hl || p.u > r.hl + R0 || Math.abs(p.v) > r.hw + R0) continue;
+      var R0 = tuning.radius, hs0 = tuning.capHalf[s.vehicle];
+      var hdx = Math.sin(s.heading), hdz = Math.cos(s.heading);
+      var Mu = R0 + hs0 * Math.abs(hdx * r.fx + hdz * r.fz), Mv = R0 + hs0 * Math.abs(hdx * r.lx + hdz * r.lz);
+      if (p.u < -r.hl || p.u > r.hl + Mu || Math.abs(p.v) > r.hw + Mv) continue;
       var H = rampH(r, p.u);
-      if (s.y >= H - 0.05) continue;
+      var Hc = rampH(r, Math.min(r.hl, p.u + hs0 * Math.abs(hdx * r.fx + hdz * r.fz)));
+      if (s.y >= Math.max(H, !(p.u <= -r.hl + tuning.rampEntryLen && Math.abs(p.v) <= r.hw - 0.05) ? Hc : H) - 0.05) continue;
       if (s.grounded) {
         var fwd = (Math.sin(s.dir) * r.fx + Math.cos(s.dir) * r.fz) * (s.speed >= 0 ? 1 : -1);
         if (p.u <= r.hl && p.u <= -r.hl + tuning.rampEntryLen && Math.abs(p.v) <= r.hw - 0.05 && fwd > 0.3 && s.speed > 0) {
@@ -364,6 +433,12 @@
       else { nx = r.fx; nz = r.fz; }
       var mx = s.x - x0, mz = s.z - z0, dn = mx * nx + mz * nz;
       if (dn < 0) { s.x -= dn * nx; s.z -= dn * nz; }
+      // sacar del margen (la cápsula puede entrar al girar el heading): empuje mínimo por la cara elegida
+      var pp = rampLocal(r, s.x, s.z), push = 0;
+      if (Math.abs(q.v) > r.hw) { var sg = q.v >= 0 ? 1 : -1; push = Math.max(0, r.hw + Mv - sg * pp.v); }
+      else if (q.u < -r.hl) push = Math.max(0, pp.u + r.hl);
+      else push = Math.max(0, r.hl + Mu - pp.u);
+      if (push > 0) { s.x += nx * (push + 1e-3); s.z += nz * (push + 1e-3); }
       var vx = Math.sin(s.dir) * s.speed, vz = Math.cos(s.dir) * s.speed, vn = vx * nx + vz * nz;
       if (vn < 0) { var k3 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; if (-vn > imp) imp = -vn; setVel(s, vx - k3 * vn * nx, vz - k3 * vn * nz); }
     }
@@ -716,6 +791,12 @@
       if (along > 0) s.speed = Math.max(0, s.speed - T.gravity * Math.tan(s.sup.angle) * T.rampSlopeDecel * dt);
     }
 
+    // rumbo visual (antes de mover: la cápsula usa el heading final del paso)
+    var tgt = s._fakieT > 0 ? s.dir + PI : s.dir;
+    var oldH = s.heading;
+    s.heading = approachAngle(s.heading, wrap(tgt), T.headEase * dt);
+    if (s.heading !== oldH && maxPen(s, s.x, s.z) > 0.01) s.heading = oldH; // no girar la cápsula hacia adentro de un sólido
+
     // movimiento (subpasos para no atravesar nada a alta velocidad)
     var nsub = Math.min(8, Math.max(1, Math.ceil(Math.abs(s.speed) * dt / T.maxStepDist)));
     var imp = 0;
@@ -730,6 +811,14 @@
       if (im2 > imp) imp = im2;
     }
     if (imp > T.bailImpact && !bailing) bailOut(s);
+    // ayuda anti-atasco: empujando contra algo casi sin avanzar -> el rider gira para salir (primero por la tangente, luego hacia afuera)
+    if (!bailing && s._hit && drive > 0.3 && s.speed < 1.5) s._blockT += dt; else s._blockT = Math.max(0, s._blockT - 2 * dt);
+    if (s._blockT > 0.4) {
+      var nxs = s._nsx, nzs = s._nsz, dxs = Math.sin(s.dir), dzs = Math.cos(s.dir), tx = -nzs, tz = nxs;
+      if (tx * dxs + tz * dzs < 0) { tx = -tx; tz = -tz; }
+      if (s._blockT < 0.9) s.dir = approachAngle(s.dir, Math.atan2(tx, tz), 4 * dt);
+      else { s.dir = Math.atan2(nxs, nzs); s.speed = Math.max(s.speed, 2.2); s._blockT = 0.5; } // callejón sin salida: se da vuelta y sale por donde pueda
+    }
 
     // apoyo
     if (s.sup) {
@@ -745,9 +834,6 @@
       } else s.y = r.h;
     } else s.y = 0;
 
-    // rumbo visual
-    var tgt = s._fakieT > 0 ? s.dir + PI : s.dir;
-    s.heading = approachAngle(s.heading, wrap(tgt), T.headEase * dt);
   }
 
   function airStep(s, steer, dt) {
@@ -792,7 +878,7 @@
       if (s._th && s._grindCd <= 0 && !bailing && tryGrind(s)) return;
 
       var sp = supportAt(s, prevY);
-      if (s.vy <= 0 && s.y <= sp.h) { landOn(s, sp); return; }
+      if (s.vy <= 0 && s.y <= sp.h) { landOn(s, sp); clampArea(s); resolveObstacles(s); return; }
       if (s.vy > 0 && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h) {
         s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref; s.trick = null; s.spin = 0; s._air = null; s.grabbing = false;
         return;
@@ -803,7 +889,7 @@
       var aimp2 = resolveObstacles(s);
       if (aimp2 > aimp) aimp = aimp2;
       if (aimp > T.bailImpact) s._crash = true;
-      if (s.y < 0) { s.y = 0; landOn(s, { h: 0, ref: null }); return; }
+      if (s.y < 0) { s.y = 0; landOn(s, { h: 0, ref: null }); clampArea(s); resolveObstacles(s); return; }
     }
   }
 
@@ -843,6 +929,7 @@
       if (s._bailT >= T.bailTime) { s._bailT = 0; s.bail = 0; } else s.bail = s._bailT / T.bailTime;
     }
 
+    s._hit = false;
     if (s.grind) grindStep(s, jp, dt);
     else if (s.grounded) groundStep(s, steer, drive, dt);
     else airStep(s, steer, dt);

@@ -123,6 +123,20 @@
     };
   }
 
+  /* ---------- muletillas locales (sin repetir seguido) ---------- */
+  var cheerLast = '', cheerT = 0;
+  function cheer(kind, gap) {
+    var now = Date.now();
+    if (gap && now - cheerT < gap) return '';
+    var list = I.cheers(S.locale || S.lang, kind || 'pop');
+    if (!list || !list.length) return '';
+    var pick = list[Math.floor(Math.random() * list.length)], tries = 0;
+    while (pick === cheerLast && list.length > 1 && tries++ < 8) pick = list[Math.floor(Math.random() * list.length)];
+    cheerLast = pick;
+    if (gap) cheerT = now;
+    return pick;
+  }
+
   /* ---------- beneficios y carrera (VS_API) ---------- */
   /* Sitio vigente: el del nivel (level.site) si lo define; si no, el del país elegido. */
   function curSite() {
@@ -884,11 +898,11 @@
     }, 1000);
   }
   R.brief = function () {
-    var site = curSite().site, cheer = levelCheer();
+    var site = curSite().site, cheerTxt = levelCheer() || cheer('pop');
     return '<div class="panel center narrow">' + backBtn('rider') + brand(true) +
       '<h1 class="h1" tabindex="-1">' + h(t('mission.title')) + '</h1>' +
       slotsHtml('big on-all') +
-      (cheer ? '<p class="cheer">' + h(cheer) + '</p>' : '') +
+      (cheerTxt ? '<p class="cheer">' + h(cheerTxt) + '</p>' : '') +
       '<p class="intro mission-txt">' + h(t('mission.body')) + '</p>' +
       '<ol class="msteps"><li>' + h(t('mission.step1')) + '</li><li>' + h(t('mission.step2')) + '</li><li>' + h(t('mission.step3')) + '</li></ol>' +
       '<p class="note center-t">' + h(t('mission.looks', { site: site })) + '</p>' +
@@ -971,7 +985,7 @@
     var mis = e.time != null;
     var html = '<div class="panel center mid">' + brand(true) +
       '<h1 class="h1" tabindex="-1">' + h(mis ? t(e.completed ? 'end.missionDone' : 'end.missionFail') : t('end.title')) + '</h1>' +
-      (levelCheer() ? '<p class="cheer">' + h(levelCheer()) + '</p>' : '');
+      (levelCheer() || e.cheer ? '<p class="cheer">' + h(levelCheer() || e.cheer) + '</p>' : '');
     if (mis) {
       html += '<p class="intro">' + h(t(e.completed ? 'end.missionDoneSub' : 'end.missionFailSub', { time: fmtTimeD(e.time) })) + '</p>' +
         '<div class="scoreline"><div><span class="lbl">' + h(t('end.time')) + '</span><b class="big-n">' + fmtTimeD(e.time) + '</b></div>' +
@@ -1048,8 +1062,9 @@
   function shareText() {
     var city = C.findCity(S.cityId);
     var score = cur === 'end' && S.end ? S.end.score : S.lastScore;
-    if (cur === 'brief' || (cur !== 'end' && !score)) return t('share.invite', { city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
-    return t('share.text', { score: fmt(score), city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
+    var pre = cheer('pop');
+    if (cur === 'brief' || (cur !== 'end' && !score)) return (pre ? pre + ' ' : '') + t('share.invite', { city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
+    return (pre ? pre + ' ' : '') + t('share.text', { score: fmt(score), city: city ? loc(city.name) : '', site: curSite().site }).replace(/\s{2,}/g, ' ').trim();
   }
   function doShare() {
     var url = shareUrl(), text = shareText();
@@ -1272,6 +1287,7 @@
       '<div class="tier"><div class="tier-bar"><i id="h-fill"></i></div><div class="tier-lbl" id="h-tier"></div></div>' +
       '<div class="live" id="h-live" aria-hidden="true"></div>' +
       '<div class="pops" id="h-pops" aria-live="polite"></div>' +
+      '<div class="pops-b" id="h-bonus" aria-hidden="true"></div>' +
       '<div class="legend" id="h-legend" hidden aria-hidden="true"><span data-t="legend.move"></span><span data-t="legend.jump"></span><span data-t="legend.trick"></span><span data-t="legend.mute"></span></div>' +
       '<div class="tut" id="tut" hidden role="status" aria-live="polite"><div class="tut-card"><b id="tut-t"></b><p id="tut-p"></p><div class="tut-dots" id="tut-d"><i></i><i></i><i></i></div></div><button type="button" class="tut-skip" data-act="tutSkip" data-t="tut.skip"></button></div>' +
       '</div>';
@@ -1285,7 +1301,7 @@
     return h1 + tc + '<div id="flash" class="flash" aria-hidden="true"></div>';
   }
   function cacheHud() {
-    ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-fill', 'h-tier', 'h-live', 'h-pops', 'hud', 'touch', 'flash', 't-zone', 't-joy', 't-knob', 't-jump', 't-trick', 'h-pause', 'h-chk', 'h-chkn', 'h-comp', 'h-arr', 'h-compl', 'h-dist', 'h-legend', 't-t1', 't-t2', 't-t3', 't-h1', 't-h2', 't-h3', 'tut', 'tut-t', 'tut-p', 'tut-d', 'h-boost', 'h-boostbar'].forEach(function (id) {
+    ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-fill', 'h-tier', 'h-live', 'h-pops', 'hud', 'touch', 'flash', 't-zone', 't-joy', 't-knob', 't-jump', 't-trick', 'h-pause', 'h-chk', 'h-chkn', 'h-comp', 'h-arr', 'h-compl', 'h-dist', 'h-legend', 't-t1', 't-t2', 't-t3', 't-h1', 't-h2', 't-h3', 'tut', 'tut-t', 'tut-p', 'tut-d', 'h-boost', 'h-boostbar', 'h-bonus'].forEach(function (id) {
       hud[id] = document.getElementById(id);
     });
   }
@@ -1410,27 +1426,54 @@
     }
   }
 
-  function pop(cls, main, sub) {
+  /* Cola de popups: de a uno por vez para que no se pisen. Los de tiempo ganado (bonus) van en su propio carril. */
+  var popQ = [], popBusy = false, popTimer = null;
+  function popShow() {
     var box = hud['h-pops'];
     if (!box) return;
+    if (!popQ.length) { popBusy = false; return; }
+    popBusy = true;
+    var it = popQ.shift();
+    box.innerHTML = '';
     var d = document.createElement('div');
-    d.className = 'pop ' + cls;
-    d.innerHTML = '<b>' + h(main) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '');
+    d.className = 'pop ' + it.cls;
+    d.style.animationDuration = it.dur + 'ms';
+    d.innerHTML = '<b>' + h(it.main) + '</b>' + (it.sub ? '<span>' + h(it.sub) + '</span>' : '') + (it.extra ? '<em>' + h(it.extra) + '</em>' : '');
     box.appendChild(d);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1400);
+    popTimer = setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); popShow(); }, it.dur);
+  }
+  function pop(cls, main, sub, extra) {
+    var box = hud['h-pops'];
+    if (!box) return;
+    if (cls === 'bonus') {
+      var lane = hud['h-bonus'];
+      var bd = document.createElement('div');
+      bd.className = 'pop bonus'; bd.innerHTML = '<b>' + h(main) + '</b>';
+      lane.appendChild(bd);
+      while (lane.children.length > 2) lane.removeChild(lane.firstChild);
+      setTimeout(function () { if (bd.parentNode) bd.parentNode.removeChild(bd); }, 1000);
+      return;
+    }
+    var dur = cls === 'trick' ? 950 : (cls === 'combo' ? 1150 : (cls === 'cheer' ? 1100 : 1300));
+    var item = { cls: cls, main: main, sub: sub, extra: extra, dur: dur };
+    if (cls === 'bail' || cls === 'vans') {            // prioridad: corta lo que se esté mostrando
+      popQ = [item]; clearTimeout(popTimer); popShow(); return;
+    }
+    popQ.push(item);
+    while (popQ.length > 3) popQ.shift();
+    if (!popBusy) popShow();
   }
 
   function hudEvent(ev) {
     if (!initialized || !ev) return;
     switch (ev.type) {
-      case 'trick': pop('trick', I.trick(S.lang, ev.name), ev.points ? '+' + fmt(ev.points) : ''); break;
-      case 'combo': pop('combo', t('ev.combo', { mult: ev.multiplier || 1 }), ev.points ? '+' + fmt(ev.points) : ''); break;
+      case 'trick': pop('trick', I.trick(S.lang, ev.name), ev.points ? '+' + fmt(ev.points) : '', cheer('pop', 3000)); break;
+      case 'combo': pop('combo', t('ev.combo', { mult: ev.multiplier || 1 }), ev.points ? '+' + fmt(ev.points) : '', cheer('pop', 3000)); break;
       case 'bail':
         pop('bail', t('ev.bail'));
         hud.flash.classList.remove('on'); void hud.flash.offsetWidth; hud.flash.classList.add('on');
         break;
-      case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), ev.points ? '+' + fmt(ev.points) : ''); break;
+      case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), ev.points ? '+' + fmt(ev.points) : '', cheer('pop')); break;
       case 'letterNext': pop('letter', t('ev.nextLetter', { letter: ev.letter || '' })); break;
       case 'boost': pop('boost', t('ev.boost')); break;
       case 'checker':
@@ -1647,10 +1690,12 @@
       hud['h-legend'].hidden = isTouch;
       if (name === 'play') { hintKey = null; S.simHints = false; trickHint(); }
       if (name !== 'play') resetTouch();
-      if (name === 'play' && prev !== 'pause') { applyStaticText(); hud['h-pops'].innerHTML = ''; hud['h-live'].classList.remove('show'); cache = {}; }
+      if (name === 'play' && prev !== 'pause') { applyStaticText(); hud['h-pops'].innerHTML = ''; hud['h-bonus'].innerHTML = ''; popQ = []; popBusy = false; clearTimeout(popTimer); hud['h-live'].classList.remove('show'); cache = {};
+        setTimeout(function () { if (cur === 'play') { var c0 = cheer('pop'); if (c0) pop('cheer', c0); } }, 450); }
       var tog = document.getElementById('langtog');
       tog.hidden = !(menu && name !== 'pause' && name !== 'lang');
       document.getElementById('foot').hidden = !menu;
+      try { document.querySelector('#foot .foot-site').textContent = curSite().site; } catch (e) { /* nada */ }
       document.getElementById('mutetog').hidden = !menu;
       updateMute();
       if (name !== 'play') { if (name !== 'pause') tutEnd(); else if (hud.tut) hud.tut.hidden = true; }
@@ -1667,8 +1712,9 @@
       var e = S.end = {
         score: data.score || 0, best: data.best || 0,
         time: data.time != null ? data.time : null, completed: !!data.completed,
-        eligible: null, picked: null, coupon: null, claiming: false, err: '', loading: true
+        eligible: null, picked: null, coupon: null, claiming: false, err: '', loading: true, cheer: ''
       };
+      e.cheer = cheer(e.completed ? 'pop' : 'retry');
       api.screen('end');
       var API = window.VS_API;
       var local = function () {

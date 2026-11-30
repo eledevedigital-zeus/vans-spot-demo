@@ -532,6 +532,32 @@
     'share.invite': 'Join Vans Spot {city}! Skate, land tricks and win rewards. All the looks at {site}'
   };
 
+  /* Muletillas locales por país (amistosas, sin groserías). Fáciles de editar:
+     pop = para trucos, combos, letras, inicio y compartir · retry = para cuando no se completó la misión.
+     Claves: es (Argentina), es-UY, es-MX, en (genérico), en-US. */
+  var cheers = {
+    es: {
+      pop: ['¡Dale!', '¡Qué crack!', '¡Genial, che!', '¡Re bien!', '¡De diez!', '¡Una locura!', '¡Vamos todavía!', '¡Espectacular!', '¡Te pasaste!', '¡Ahí va!', '¡Qué nivel!', '¡Impecable!', '¡Buenísimo!', '¡Qué groso!'],
+      retry: ['¡Dale que se puede!', '¡La próxima sale!', '¡Casi, casi!', '¡Vamos todavía!', '¡Seguí intentando!']
+    },
+    'es-UY': {
+      pop: ['¡Vamo arriba!', '¡Bo, qué bueno!', '¡Ta, impecable!', '¡De más!', '¡Qué bárbaro!', '¡Alta calidad!', '¡Tremendo!', '¡Divino!', '¡Eso, bo!', '¡Ta bueno!', '¡Mandale!', '¡Qué lindo!', '¡Joya!', '¡Bárbaro!'],
+      retry: ['¡Dale que se puede!', '¡Vamo arriba, otra vez!', '¡Ta cerca, bo!', '¡Mandale de nuevo!', '¡Seguí intentando!']
+    },
+    'es-MX': {
+      pop: ['¡Órale!', '¡Qué padre!', '¡Ándale!', '¡Está chido!', '¡Qué chido!', '¡Sale!', '¡Eso!', '¡Qué buena onda!', '¡Está padrísimo!', '¡Vas con todo!', '¡Échale ganas!', '¡Qué increíble!', '¡Muy bien!', '¡Vamos!'],
+      retry: ['¡Échale ganas!', '¡Ya casi!', '¡Inténtalo otra vez!', '¡Tú puedes!', '¡La próxima sale!']
+    },
+    en: {
+      pop: ['Nice!', 'Great!', 'Awesome!', "Let's go!", 'Well done!', 'Smooth!', 'Amazing!', 'Wow!', 'Sweet!', 'Cool!', 'Perfect!', 'Brilliant!', 'Love it!', 'Yes!'],
+      retry: ['So close!', 'Try again!', 'You can do it!', 'One more run!', 'Almost there!']
+    },
+    'en-US': {
+      pop: ['Sick!', "Let's go!", 'Dope!', 'Gnarly!', 'So clean!', 'Nice one!', 'Yeah!', 'Stoked!', 'Too good!', 'Smooth!', 'Rad!', 'Killer!', 'Legit!', 'Clean!'],
+      retry: ['So close!', 'Run it back!', 'You got this!', 'One more!', 'Almost had it!']
+    }
+  };
+
   var dict = { es: es, en: en, 'es-UY': esUY, 'es-MX': esMX, 'en-US': enUS };
 
   function fill(str, vars) {
@@ -555,6 +581,12 @@
       return fill(s, vars);
     },
     t: function (key, vars) { return api.get(api.lang, key, vars); },
+    // lista de muletillas de la variante (con caída a la lengua base): kind = 'pop' | 'retry'
+    cheers: function (locale, kind) {
+      var base = String(locale || 'es').split('-')[0];
+      var c = cheers[locale] || cheers[base] || cheers.es;
+      return (c && c[kind || 'pop']) || [];
+    },
     trick: function (lang, name) {
       if (!name) return '';
       var k = String(name).toLowerCase();
