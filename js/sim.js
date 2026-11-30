@@ -30,14 +30,17 @@
     turnLow: 3.0,          // rad/s a velocidad baja
     turnHigh: 1.9,         // rad/s a velocidad máxima
     radius: 0.35,
+    corner: 0.15,          // esquinas redondeadas de cajas
+    maxStepDist: 0.12,     // subpasos: máximo desplazamiento por subpaso (m)
+    boostSpeed: 0.35, boostAccel: 2, boostTime: 4,
     blockInflate: 0.3,     // fachadas: pilares/toldos/zócalos que sobresalen
     bounce: 0.18,          // rebote sobre el componente normal en choques > bounceMin
-    bounceMin: 2.5,
+    bounceMin: 3.5,
     lampRadius: 0.22, lampHeight: 8.5, postRadius: 0.08, postHeight: 3.6, postHalfWidth: 3.3, postSpacing: 7,
     headEase: 16,          // rad/s con que el heading alcanza al dir
     // aire
     gravity: 22,
-    jump: { skate: 7.2, bmx: 6.9 },
+    jump: { skate: 7.6, bmx: 7.3 },
     jumpBuffer: 0.15,
     trickBuffer: 0.15,
     coyote: 0.10,
@@ -81,7 +84,7 @@
     checkerRadius: 0.9, checkerPoints: 10, checkerBonusEvery: 25, checkerBonus: 250, checkerCenter: 0.9,
     letterPoints: 250,
     // misión
-    missionCap: 90, comboTimeMax: 3, comboTimeDiv: 400, checkersPerSecond: 10, completeBonus: 1500, timeBonusPerSec: 30, pickupRadius: 1.8, pickupVTol: 1.4, pickupCenter: 0.9
+    missionCap: 90, comboTimeMax: 3, comboTimeDiv: 400, checkersPerSecond: 10, completeBonus: 1500, timeBonusPerSec: 30, pickupRadius: 2.4, pickupVTol: 2.0, pickupCenter: 0.9
   };
 
   /* ---------- utilidades ---------- */
@@ -161,7 +164,7 @@
       }
     }
     var ck = level.checkers || [];
-    for (i = 0; i < ck.length; i++) P.checkers.push({ x: ck[i].x, y: ck[i].y, z: ck[i].z });
+    for (i = 0; i < ck.length; i++) P.checkers.push({ x: ck[i].x, y: ck[i].y, z: ck[i].z, gold: !!ck[i].gold });
     var pk = level.pickups || [];
     for (i = 0; i < pk.length; i++) P.pickups.push({ x: pk[i].x, y: pk[i].y, z: pk[i].z, letter: pk[i].letter });
     return P;
@@ -180,7 +183,7 @@
       timeLeft: 90, done: false,
       mission: { next: 'V', elapsed: 0, bonusTime: 0, time: 0, completed: false },
       trickHint: 'kickflip', trickHints: { t1: 'Kickflip', t2: 'Heelflip', t3: 'Pop Shove-it' }, grabbing: false,
-      stats: { tricks: 0, bails: 0, maxCombo: 0, landings: 0 },
+      stats: { tricks: 0, bails: 0, maxCombo: 0, landings: 0 }, boost: 0, _lastSlot: 1, _p1: false,
       letters: '', events: [], fakie: false,
       checkers: 0, checkersTotal: ((level.checkers || []).length), checkerTaken: [],
       // internos
@@ -191,6 +194,7 @@
     };
     for (var ci = 0; ci < s.checkersTotal; ci++) s.checkerTaken.push(false);
     s.surface = surfaceAt(s, s.x, s.z);
+    if (maxPen(s, s.x, s.z) > 0.001) relocate(s);
     return s;
   }
 
@@ -246,30 +250,70 @@
     return s.y < o.h - 0.03;
   }
 
-  // Devuelve el impacto normal máximo (m/s) y ajusta posición y velocidad.
+  // Penetración máxima del rider (en x,z a la altura actual) contra sólidos (cajas redondeadas y círculos).
+  function maxPen(s, x, z) {
+    var P = s._P, R = tuning.radius, w = 0, i;
+    for (i = 0; i < P.obbs.length; i++) {
+      var o = P.obbs[i];
+      if (!solidFor(s, o)) continue;
+      var rc = Math.min(tuning.corner, o.hx, o.hy), hx = o.hx - rc, hy = o.hy - rc, Rr = R + rc;
+      var dx = x - o.cx, dz = z - o.cz, a = dx * o.ax + dz * o.az, b = dx * o.bx + dz * o.bz;
+      var d = Math.hypot(Math.max(Math.abs(a) - hx, 0), Math.max(Math.abs(b) - hy, 0));
+      if (Rr - d > w) w = Rr - d;
+    }
+    for (i = 0; i < P.circles.length; i++) {
+      var c = P.circles[i];
+      if (s.y >= c.h - 0.03) continue;
+      var pen = c.r + R - Math.hypot(x - c.x, z - c.z);
+      if (pen > w) w = pen;
+    }
+    return w;
+  }
+
+  function inArea(s, x, z) {
+    var A = s._P.areas;
+    if (!A.length) return true;
+    for (var i = 0; i < A.length; i++) if (x >= A[i].x1 && x <= A[i].x2 && z >= A[i].z1 && z <= A[i].z2) return true;
+    return false;
+  }
+
+  // Si quedó atrapado dentro de sólidos, va al punto libre más cercano.
+  function relocate(s) {
+    for (var r = 0.25; r <= 10; r += 0.25) {
+      for (var k = 0; k < 16; k++) {
+        var ang = k * PI / 8, x = s.x + Math.sin(ang) * r, z = s.z + Math.cos(ang) * r;
+        if (inArea(s, x, z) && maxPen(s, x, z) <= 0.001) { s.x = x; s.z = z; return true; }
+      }
+    }
+    return false;
+  }
+
+  // Colisión: cajas con esquinas redondeadas (r≈0.15) y círculos. Empuja por el vector de separación mínimo,
+  // desliza (quita sólo la componente normal) y rebota apenas en choques fuertes. Devuelve el impacto normal máximo.
   function resolveObstacles(s) {
-    var P = s._P, R = tuning.radius, imp = 0, it, i;
+    var P = s._P, R = tuning.radius, imp = 0, it, i, any = false;
     var vx = Math.sin(s.dir) * s.speed, vz = Math.cos(s.dir) * s.speed, changed = false;
-    for (it = 0; it < 3; it++) {
-      var any = false;
+    for (it = 0; it < 4; it++) {
+      any = false;
       for (i = 0; i < P.obbs.length; i++) {
         var o = P.obbs[i];
+        var rc = Math.min(tuning.corner, o.hx, o.hy), hx = o.hx - rc, hy = o.hy - rc, Rr = R + rc;
         var dx = s.x - o.cx, dz = s.z - o.cz;
         var a = dx * o.ax + dz * o.az, b = dx * o.bx + dz * o.bz;
-        if (Math.abs(a) > o.hx + R || Math.abs(b) > o.hy + R) continue;
+        if (Math.abs(a) > hx + Rr || Math.abs(b) > hy + Rr) continue;
         if (!solidFor(s, o)) continue;
-        var ca = clamp(a, -o.hx, o.hx), cb = clamp(b, -o.hy, o.hy);
+        var ca = clamp(a, -hx, hx), cb = clamp(b, -hy, hy);
         var ea = a - ca, eb = b - cb, d2 = ea * ea + eb * eb, nx, nz, pen;
-        if (d2 >= R * R) continue;
+        if (d2 >= Rr * Rr) continue;
         if (d2 > 1e-10) {
-          var d = Math.sqrt(d2); pen = R - d;
+          var d = Math.sqrt(d2); pen = Rr - d;
           nx = (ea / d) * o.ax + (eb / d) * o.bx; nz = (ea / d) * o.az + (eb / d) * o.bz;
         } else {
-          var pa = o.hx - Math.abs(a), pb = o.hy - Math.abs(b);
-          if (pa < pb) { var sa = a >= 0 ? 1 : -1; nx = sa * o.ax; nz = sa * o.az; pen = pa + R; }
-          else { var sb = b >= 0 ? 1 : -1; nx = sb * o.bx; nz = sb * o.bz; pen = pb + R; }
+          var pa = hx - Math.abs(a), pb = hy - Math.abs(b);
+          if (pa < pb) { var sa = a >= 0 ? 1 : -1; nx = sa * o.ax; nz = sa * o.az; pen = pa + Rr; }
+          else { var sb = b >= 0 ? 1 : -1; nx = sb * o.bx; nz = sb * o.bz; pen = pb + Rr; }
         }
-        s.x += nx * pen; s.z += nz * pen; any = true;
+        s.x += nx * (pen + 1e-4); s.z += nz * (pen + 1e-4); any = true;
         var vn = vx * nx + vz * nz;
         if (vn < 0) { var k1 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k1 * vn * nx; vz -= k1 * vn * nz; if (-vn > imp) imp = -vn; changed = true; }
       }
@@ -280,13 +324,14 @@
         if (dd >= rr * rr) continue;
         var dl = Math.sqrt(dd), cnx, cnz;
         if (dl > 1e-6) { cnx = cx / dl; cnz = cz / dl; } else { cnx = -Math.sin(s.dir); cnz = -Math.cos(s.dir); dl = 0; }
-        s.x += cnx * (rr - dl); s.z += cnz * (rr - dl); any = true;
+        s.x += cnx * (rr - dl + 1e-4); s.z += cnz * (rr - dl + 1e-4); any = true;
         var cvn = vx * cnx + vz * cnz;
         if (cvn < 0) { var k2 = (-cvn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k2 * cvn * cnx; vz -= k2 * cvn * cnz; if (-cvn > imp) imp = -cvn; changed = true; }
       }
       if (!any) break;
     }
     if (changed) setVel(s, vx, vz);
+    if (any && maxPen(s, s.x, s.z) > 0.02) { if (relocate(s)) { s.speed = 0; } }
     return imp;
   }
 
@@ -525,6 +570,11 @@
   }
 
   /* ---------- grind ---------- */
+  var GRINDS = {
+    skate: { 1: ['5050', '50-50', 'grind5050', 1.0], 2: ['boardslide', 'Boardslide', 'grindslide', 1.25], 3: ['50', '5-0 Grind', 'grind50', 1.15] },
+    bmx: { 1: ['pegs', 'Double Peg Grind', 'grindpegs', 1.0], 2: ['feeble', 'Feeble Grind', 'grindfeeble', 1.25], 3: ['icepick', 'Icepick', 'grindicepick', 1.35] }
+  };
+
   function tryGrind(s) {
     var P = s._P, T = tuning, best = null, bl = 1e9;
     for (var i = 0; i < P.grinds.length; i++) {
@@ -545,17 +595,14 @@
     var sa2 = clamp(best.sa, 0, g2.len);
     var along = Math.sin(s.dir) * g2.ux + Math.cos(s.dir) * g2.uz;
     var sgn = along > 0.05 ? 1 : along < -0.05 ? -1 : (sa2 < g2.len / 2 ? 1 : -1);
-    var name, key;
-    if (s.vehicle === 'bmx') { name = 'Peg Grind'; key = 'grindpeg'; }
-    else if (flipped) { name = 'Boardslide'; key = 'grindslide'; }
-    else { name = '50-50'; key = 'grind50'; }
-    s.grind = { id: g2.id, f: g2, pos: sa2, sgn: sgn, pts: 0, time: 0, name: name, key: key,
-      mult: key === 'grindslide' ? T.grindSlideBonus : 1 };
-    s.grinding = { featureId: g2.id, t: sa2 / g2.len };
+    var slot = (s._lastSlot === 1 && s._p1) || (s._lastSlot === 2 && s._p2) || (s._lastSlot === 3 && s._p3) ? s._lastSlot : (s._p1 ? 1 : s._p2 ? 2 : 3);
+    var gdef = GRINDS[s.vehicle][slot], name = gdef[1], key = gdef[2];
+    s.grind = { id: g2.id, f: g2, pos: sa2, sgn: sgn, pts: 0, time: 0, name: name, key: key, type: gdef[0], mult: gdef[3] };
+    s.grinding = { featureId: g2.id, t: sa2 / g2.len, grindType: gdef[0] };
     s.speed = Math.max(T.grindMin, s.speed * Math.max(Math.abs(along), 0.7));
     s.x = g2.x1 + g2.ux * sa2; s.z = g2.z1 + g2.uz * sa2; s.y = g2.h; s.vy = 0;
     s.dir = Math.atan2(sgn * g2.ux, sgn * g2.uz);
-    s.trick = { name: name, kind: 'grind', key: key, t: 0, el: 0, dur: 0.25, done: false, doneT: 0 };
+    s.trick = { name: name, kind: 'grind', key: key, grindType: gdef[0], t: 0, el: 0, dur: 0.25, done: false, doneT: 0 };
     s._air = null; s.spin = 0; s.grounded = false; s.sup = null; s.grabbing = false; s._tq = 0;
     return true;
   }
@@ -621,6 +668,8 @@
     var vmax = T.maxSpeed[v];
     var surf = surfaceAt(s, s.x, s.z); s.surface = surf;
     var vmaxE = surf === 'grass' ? vmax * T.grassFactor : vmax;
+    var accMul = 1;
+    if (s.boost > 0) { vmaxE *= 1 + T.boostSpeed * Math.min(1, s.boost / 0.12); accMul = T.boostAccel; }
 
     if (!bailing) {
       // salto
@@ -647,7 +696,7 @@
         if (s.speed < 0) s.speed = Math.min(0, s.speed + T.brake * drive * dt);
         else if (s.speed < vmaxE) {
           var q = s.speed / vmax, a = Math.max(T.accel[v] * (1 - T.accelTaper * q * q), T.accelMin);
-          s.speed = Math.min(vmaxE, s.speed + a * drive * dt);
+          s.speed = Math.min(vmaxE, s.speed + a * accMul * drive * dt);
         }
       } else if (drive < -0.05) {
         if (s.speed > 0.2) s.speed = Math.max(0, s.speed - T.brake * -drive * dt);
@@ -660,21 +709,26 @@
       var bd = T.bailDecel * dt;
       s.speed = Math.abs(s.speed) <= bd ? 0 : s.speed - Math.sign(s.speed) * bd;
     }
-    if (s.speed > vmaxE) s.speed = Math.max(vmaxE, s.speed - T.overSpeedDecel * dt);
+    if (s.speed > vmaxE) s.speed = Math.max(vmaxE, s.speed - (s.boost > 0 ? 3 : T.overSpeedDecel) * dt);
     if (surf === 'grass' && Math.abs(s.speed) > 0.1) s.speed -= Math.sign(s.speed) * T.grassDrag * dt;
     if (s.sup && s.sup.kind === 'ramp') {
       var along = (Math.sin(s.dir) * s.sup.fx + Math.cos(s.dir) * s.sup.fz) * s.speed;
       if (along > 0) s.speed = Math.max(0, s.speed - T.gravity * Math.tan(s.sup.angle) * T.rampSlopeDecel * dt);
     }
 
-    // movimiento
-    var x0 = s.x, z0 = s.z;
-    s.x += Math.sin(s.dir) * s.speed * dt;
-    s.z += Math.cos(s.dir) * s.speed * dt;
-    var imp = rampCollide(s, x0, z0);
-    var imp2 = resolveObstacles(s);
-    if (imp2 > imp) imp = imp2;
-    clampArea(s);
+    // movimiento (subpasos para no atravesar nada a alta velocidad)
+    var nsub = Math.min(8, Math.max(1, Math.ceil(Math.abs(s.speed) * dt / T.maxStepDist)));
+    var imp = 0;
+    for (var ks = 0; ks < nsub; ks++) {
+      var x0 = s.x, z0 = s.z;
+      s.x += Math.sin(s.dir) * s.speed * dt / nsub;
+      s.z += Math.cos(s.dir) * s.speed * dt / nsub;
+      var im1 = rampCollide(s, x0, z0);
+      clampArea(s);
+      var im2 = resolveObstacles(s);
+      if (im1 > imp) imp = im1;
+      if (im2 > imp) imp = im2;
+    }
     if (imp > T.bailImpact && !bailing) bailOut(s);
 
     // apoyo
@@ -726,26 +780,31 @@
       }
     }
     trickUpdate(s, dt);
-    var prevY = s.y;
-    s.vy -= T.gravity * dt; s.y += s.vy * dt;
-    var x0 = s.x, z0 = s.z;
-    s.x += Math.sin(s.dir) * s.speed * dt; s.z += Math.cos(s.dir) * s.speed * dt;
-    if (s.y > air.maxY) air.maxY = s.y;
+    var nsub = Math.min(8, Math.max(1, Math.ceil(Math.max(Math.abs(s.speed), Math.abs(s.vy)) * dt / T.maxStepDist)));
+    var sdt = dt / nsub;
+    for (var ks = 0; ks < nsub; ks++) {
+      var prevY = s.y;
+      s.vy -= T.gravity * sdt; s.y += s.vy * sdt;
+      var x0 = s.x, z0 = s.z;
+      s.x += Math.sin(s.dir) * s.speed * sdt; s.z += Math.cos(s.dir) * s.speed * sdt;
+      if (s.y > air.maxY) air.maxY = s.y;
 
-    if (s._th && s._grindCd <= 0 && !bailing && tryGrind(s)) return;
+      if (s._th && s._grindCd <= 0 && !bailing && tryGrind(s)) return;
 
-    var sp = supportAt(s, prevY);
-    if (s.vy <= 0 && s.y <= sp.h) { landOn(s, sp); return; }
-    if (s.vy > 0 && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h) {
-      s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref; s.trick = null; s.spin = 0; s._air = null; s.grabbing = false;
-      return;
+      var sp = supportAt(s, prevY);
+      if (s.vy <= 0 && s.y <= sp.h) { landOn(s, sp); return; }
+      if (s.vy > 0 && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h) {
+        s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref; s.trick = null; s.spin = 0; s._air = null; s.grabbing = false;
+        return;
+      }
+
+      var aimp = rampCollide(s, x0, z0);
+      clampArea(s);
+      var aimp2 = resolveObstacles(s);
+      if (aimp2 > aimp) aimp = aimp2;
+      if (aimp > T.bailImpact) s._crash = true;
+      if (s.y < 0) { s.y = 0; landOn(s, { h: 0, ref: null }); return; }
     }
-
-    var aimp = rampCollide(s, x0, z0), aimp2 = resolveObstacles(s);
-    if (aimp2 > aimp) aimp = aimp2;
-    if (aimp > T.bailImpact) s._crash = true;
-    clampArea(s);
-    if (s.y < 0) { s.y = 0; landOn(s, { h: 0, ref: null }); }
   }
 
   /* ---------- paso principal ---------- */
@@ -759,6 +818,7 @@
     var h1 = !!(input.trick1Held || input.trickHeld), h2 = !!input.trick2Held, h3 = !!input.trick3Held;
     var jp = jh && !s._pj;
     var pr1 = h1 && !s._p1, pr2 = h2 && !s._p2, pr3 = h3 && !s._p3;
+    if (pr3) s._lastSlot = 3; else if (pr2) s._lastSlot = 2; else if (pr1) s._lastSlot = 1;
     s._pj = jh; s._p1 = h1; s._p2 = h2; s._p3 = h3; s._th1 = h1; s._th = h1 || h2 || h3; s._jh = jh;
     // "flick" vertical: sólo cuenta arriba/abajo si se acaba de empujar
     if (Math.abs(drive) < 0.45) s._dT = 0; else s._dT += dt;
@@ -772,6 +832,7 @@
     else s._tq = Math.max(0, s._tq - dt);
     s._jb = jp ? T.jumpBuffer : Math.max(0, s._jb - dt);
     s._time += dt;
+    if (s.boost > 0) s.boost = Math.max(0, s.boost - dt / T.boostTime);
     s._bucket = Math.min(T.bucketCap, s._bucket + T.bucketRate * dt);
     for (var rk in s._rep) if (s._rep[rk] < 1) s._rep[rk] = Math.min(1, s._rep[rk] + T.repRecover * dt);
     if (s._grindCd > 0) s._grindCd -= dt;
@@ -821,7 +882,8 @@
         if (cb0.count > 0 && (!s.grounded || s.grind)) {
           cb0.count++; cb0.multiplier = multFor(cb0.count); s._comboT = T.comboWindow; cb0.window = 1;
         }
-        emit(s, { type: 'checker', count: s.checkers });
+        emit(s, { type: 'checker', count: s.checkers, gold: !!kc.gold });
+        if (kc.gold) { s.boost = 1; emit(s, { type: 'boost' }); }
         if (s.checkers % T.checkersPerSecond === 0) giveTime(s, 1, 'checkers');
         if (s.checkers % T.checkerBonusEvery === 0) { s.score += T.checkerBonus; emit(s, { type: 'checkerBonus', count: s.checkers, points: T.checkerBonus }); }
       }

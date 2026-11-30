@@ -681,7 +681,7 @@ window.VS_World = (() => {
       root.traverse(o => { if (o.geometry && !sharedGeos.has(o.geometry)) o.geometry.dispose(); if (o.dispose && o.isInstancedMesh) o.dispose(); });
     }
     disposables.forEach(d => { try { d.dispose(); } catch (e) { /* ya liberado */ } });
-    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; flagSpots = []; life = null; buses = []; jacarandas = [];
+    disposables = []; updaters = []; pickups = []; halos = []; root = null; ctx = null; neon = null; beacon = null; checkers = null; streaks = null; kioscoCount = 0; mission = null; crowd = null; nameTex = null; shopCount = 0; shoeSpots = []; shoeLOD = []; flagSpots = []; life = null; buses = []; jacarandas = [];
     redrawOnFonts.length = 0;
   }
 
@@ -1020,7 +1020,7 @@ window.VS_World = (() => {
         for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) shoeSpots.push({ model: SHOE_MODELS[Math.floor(rnd() * 4)], M: place(F, x, y + 0.016, 0.27, 1, 1, 1, Math.PI / 2 + (rnd() - 0.5) * 0.3) });
       }
       // torsos con remeras / buzos Vans
-      for (const tx of [x0 + 0.55, x1 - 0.55]) {
+      for (const tx of [x0 + 1.55, x1 - 1.95]) {
         const tee = rnd() < 0.5 ? '#111111' : '#f4f1ea';
         rod(c.b('metal'), F, [tx, 0.15, 0.32], [tx, 1.0, 0.32], 0.02, '#8d9396');
         box(sb, F, tx, 1.25, 0.32, 0.42, 0.52, 0.22, tee); box(sb, F, tx, 1.53, 0.32, 0.5, 0.08, 0.22, tee);
@@ -1032,6 +1032,7 @@ window.VS_World = (() => {
         box(sb, F, dx, 2.55, 0.15, 0.21, 0.82, 0.03, col1); box(sb, F, dx, 2.55, 0.17, 0.21, 0.12, 0.01, (k % 2) ? '#f4f1ea' : '#111');
       }
       fquad(vb, F, -1.1, 2.35, 1.1, 2.82, 0.5, '#fff', vinUV('logo'));                      // vinilo con el logo
+      shopDetails(c, F, x0, x1, type, rnd);
       fquad(vb, F, x1 - 1.3, 0.35, x1 - 0.2, 0.83, 0.5, '#fff', vinUV('hours'));
       // toldo negro con faldón impreso
       box(sb, F, 0, 3.35, 0.75, L * 0.88, 0.08, 1.4, '#111111', 0, 0.28);
@@ -1058,6 +1059,43 @@ window.VS_World = (() => {
     box(sb, F, 0, 0.12, 0.5, Wd + 0.1, 0.12, 0.1, '#1b1f22'); box(sb, F, 0, 3.12, 0.5, Wd + 0.1, 0.08, 0.1, '#1b1f22');
     fquad(vb, F, x0, 0.18, x1, 3.08, 0.53, '#fff', vinUV('streak'));                       // reflejo del vidrio
     return true;
+  }
+  // Detalle extra de las vidrieras Vans / skate: pared del fondo con afiches y tablas, pilas de cajas,
+  // gorras, mochilas y medias, etiquetas de precio, mostrador, puerta con manija y cartel ABIERTO, vinilos.
+  function shopDetails(c, F, x0, x1, type, rnd) {
+    const sb = c.b('solid'), mb = c.b('metal'), sh = c.b('shows'), pb = c.b('promo'), gb = c.b('glow');
+    // fondo: dos afiches de producto y tablas colgadas
+    fquad(pb, F, x0 + 0.9, 2.3, x0 + 1.6, 3.0, 0.095, '#fff', promoUV('poster', Math.floor(rnd() * 4)));
+    fquad(pb, F, x1 - 2.4, 2.3, x1 - 1.7, 3.0, 0.095, '#fff', promoUV('poster', Math.floor(rnd() * 4)));
+    for (let k = 0; k < 4; k++) { const dx = (k - 1.5) * 0.3; box(sb, F, dx, 2.62, 0.11, 0.22, 0.78, 0.025, ['#111', '#D3202F', '#f4f1ea', '#2b3a55'][k]); box(sb, F, dx, 2.4, 0.125, 0.22, 0.14, 0.01, k % 2 ? '#111' : '#f4f1ea'); }
+    // pilas de cajas de zapatillas (negras con banda blanca y tapa roja)
+    for (const bx of (x1 - x0 >= 7.5 ? [x0 + 2.75] : [])) for (let r = 0; r < 4; r++) for (let k = 0; k <= 3 - r; k++) {
+      const x = bx + (k - (3 - r) / 2) * 0.36, y = 0.21 + r * 0.13;
+      box(sb, F, x, y, 0.36, 0.34, 0.12, 0.22, '#141414'); box(sb, F, x, y + 0.05, 0.36, 0.345, 0.02, 0.225, '#D3202F'); box(sb, F, x, y - 0.01, 0.472, 0.2, 0.03, 0.005, '#f4f1ea');
+    }
+    // estante bajo: gorras, mochilas y medias
+    box(sb, F, 0, 0.98, 0.27, x1 - x0 - 0.5, 0.03, 0.3, '#d9c7a6');
+    for (let x = x0 + 0.5, k = 0; x < x1 - 0.4; x += 0.42, k++) {
+      const kind = k % 3, cc = pick(rnd, ['#111111', '#f4f1ea', '#D3202F', '#2b3a55']);
+      if (kind === 0) { sb.addGeo(G.dome, place(F, x, 1.0, 0.27, 0.22, 0.14, 0.24), cc); box(sb, F, x, 1.0, 0.41, 0.2, 0.015, 0.1, cc); }
+      else if (kind === 1) { bevelBox(sb, F, x, 1.17, 0.27, 0.26, 0.34, 0.14, 0.04, cc); box(sb, F, x, 1.12, 0.345, 0.16, 0.12, 0.01, '#D3202F'); }
+      else for (const dx of [-0.05, 0.05]) { box(sb, F, x + dx, 1.08, 0.3, 0.07, 0.2, 0.02, cc); box(sb, F, x + dx, 0.99, 0.31, 0.09, 0.04, 0.02, cc); }
+      box(sb, F, x, 0.955, 0.43, 0.07, 0.04, 0.005, '#ffffff');                                    // etiqueta de precio
+    }
+    for (const y of [1.45, 2.15]) for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.95) box(sb, F, x, y - 0.03, 0.44, 0.08, 0.04, 0.005, '#ffffff');
+    // mostrador con logo
+    box(sb, F, x1 - 0.75, 0.55, 0.2, 1.1, 0.9, 0.22, '#1b1b1b'); box(sb, F, x1 - 0.75, 1.02, 0.22, 1.16, 0.05, 0.28, '#d9c7a6');
+    fquad(c.b('vinyl'), F, x1 - 1.15, 0.5, x1 - 0.35, 0.5 + 0.8 * LOGO_AR, 0.315, '#fff', vinUV('logo'));
+    // puerta: hoja con manija y cartel ABIERTO (en el primer tramo de la vidriera)
+    const dx0 = x0 + 0.05, dx1 = x0 + 1.05;
+    box(mb, F, dx0 + 0.04, 1.6, 0.52, 0.05, 2.9, 0.05, '#1b1f22'); box(mb, F, dx1 - 0.04, 1.6, 0.52, 0.05, 2.9, 0.05, '#1b1f22');
+    rod(mb, F, [dx1 - 0.16, 0.9, 0.58], [dx1 - 0.16, 1.6, 0.58], 0.018, '#c9ced1');
+    fquad(sh, F, dx0 + 0.18, 1.85, dx1 - 0.18, 2.12, 0.535, '#fff', showsUV('abierto'));
+    // vinilos del vidrio
+    fquad(sh, F, x0 + 1.2, 2.86, x0 + 1.2 + 1.75, 3.06, 0.535, '#fff', showsUV(type === 'skate' ? 'skate' : 'nueva'));
+    // luz cálida del interior
+    for (const lx of [x0 + 1.2, x1 - 1.2]) { const p = lp(F, lx, 2.95, 0.35); c.halo(p[0], p[1], p[2], '#ffe0a8'); }
+    box(gb, F, 0, 0.17, 0.2, x1 - x0 - 0.2, 0.02, 0.2, '#fff1d0');
   }
   // Una malla instanciada por modelo de zapatilla (detalle alto de VS_Riders si está disponible).
   function shoeGeometry(c, model) {
@@ -1207,6 +1245,9 @@ window.VS_World = (() => {
     if (kind === 'poster') return r(i * 170, 0, i * 170 + 170, 256);
     if (kind === 'plaque') return r(0, 256, 512, 384);
     if (kind === 'map') return r(0, 384, 512, 512);
+    if (kind === 'abierto') return r(512, 320, 768, 384);
+    if (kind === 'nueva') return r(512, 384, 1024, 448);
+    if (kind === 'skate') return r(512, 448, 1024, 512);
     return r(512, 256, 1024, 320);                                                     // baranda
   }
   function showsAtlas() {
@@ -1228,6 +1269,9 @@ window.VS_World = (() => {
       g.fillStyle = '#16181a'; g.fillRect(512, 256, 512, 8); g.fillRect(512, 312, 512, 8);
       for (let x = 512; x < 1024; x += 16) g.fillRect(x + 6, 256, 4, 64);
       for (let x = 512; x < 1024; x += 64) { g.beginPath(); g.ellipse(x + 32, 288, 14, 18, 0, 0, 7); g.lineWidth = 4; g.strokeStyle = '#16181a'; g.stroke(); }
+      g.fillStyle = '#c0392b'; g.fillRect(516, 324, 248, 56); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(522, 330, 236, 44);
+      g.fillStyle = '#fff'; g.font = 'bold 34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ABIERTO', 640, 353, 220);
+      g.font = `52px ${FONT}`; g.fillStyle = '#ffffff'; g.fillText('NUEVA COLECCIÓN', 768, 417, 500); g.fillText('SKATEBOARDING', 768, 481, 500);
       // plano de recorrido del Metrobus (genérico)
       g.fillStyle = '#f4f4f0'; g.fillRect(0, 384, 512, 128); g.fillStyle = '#c8322d'; g.fillRect(0, 384, 512, 26);
       g.fillStyle = '#fff'; g.font = 'bold 18px Arial, sans-serif'; g.fillText('METROBUS · RECORRIDO', 256, 398, 480);
@@ -2024,6 +2068,31 @@ window.VS_World = (() => {
     if (beacon) beacon.material.opacity = (time * 0.75) % 1 > 0.72 ? 1 : 0.08;
     for (const fn of updaters) fn(dt, time, s);
   }
+  let boostExt = 0, streaks = null;
+  W.boostFx = function (v) { boostExt = clamp(+v || 0, 0, 1); };
+  function stepStreaks(dt, s) {
+    const v = Math.max(boostExt, s && s.boost > 0 ? Math.min(1, s.boost > 1 ? 1 : s.boost) : 0);
+    if (!root) return;
+    if (!streaks) {
+      const N = 36, pos = new Float32Array(N * 6), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+      g.attributes.position.setUsage(T.DynamicDrawUsage);
+      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+      m.frustumCulled = false; m.renderOrder = 13; root.add(m); disposables.push(g, m.material);
+      streaks = { m, g, N, p: Array.from({ length: N }, () => ({ t: Math.random(), ox: 0, oy: 0, oz: 0 })) };
+    }
+    const st = streaks; st.m.visible = v > 0.01 && !!s;
+    if (!st.m.visible) return;
+    st.m.material.opacity = 0.55 * v;
+    const h = s.heading || 0, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx, a = st.g.attributes.position.array;
+    st.p.forEach((p, i) => {
+      p.t += dt * 3.2;
+      if (p.t > 1) { p.t = 0; const ang = Math.random() * 6.283, r = 0.9 + Math.random() * 1.4; p.ox = Math.cos(ang) * r; p.oy = 0.5 + Math.abs(Math.sin(ang)) * 1.6; p.oz = 2 + Math.random() * 2; }
+      const back = p.oz - p.t * 6, len = 0.8 + v * 1.4;
+      const bx = s.x + rx * p.ox + fx * back, by = (s.y || 0) + p.oy, bz = s.z + rz * p.ox + fz * back;
+      a.set([bx, by, bz, bx - fx * len, by, bz - fz * len], i * 6);
+    });
+    st.g.attributes.position.needsUpdate = true;
+  }
   W.update = function (dt, s) {
     if (!renderer) return;
     dt = clamp(dt || 0, 0, 0.1);
@@ -2033,6 +2102,7 @@ window.VS_World = (() => {
       setFocus(s.x + Math.sin(h) * 12, s.z + Math.cos(h) * 12);
     }
     animate(dt, s || null);
+    stepStreaks(dt, s || null);
   };
   W.render = function () {
     if (!renderer) return;
@@ -2302,26 +2372,40 @@ window.VS_World = (() => {
     const face = c.canvasTex(64, 64, (g) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { g.fillStyle = (i + j) % 2 ? '#111111' : '#f6f4ee'; g.fillRect(i * 16, j * 16, 16, 16); } }, { aniso: 2 });
     const rim = c.track(new T.MeshLambertMaterial({ color: '#D3202F', emissive: '#4a070c' }));
     const faceM = c.track(new T.MeshLambertMaterial({ map: face, emissive: '#2a2a2a' }));
-    const mesh = new T.InstancedMesh(geo, [rim, faceM, faceM], list.length);
+    const goldIdx = [], slot = new Int32Array(list.length);
+    let nN = 0; list.forEach((ck, i) => { if (ck.gold) { slot[i] = goldIdx.length; goldIdx.push(i); } else slot[i] = nN++; });
+    const mesh = new T.InstancedMesh(geo, [rim, faceM, faceM], Math.max(1, nN)); mesh.count = nN;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = false; mesh.frustumCulled = false; c.add(mesh);
+    let gmesh = null, gHalo = null;
+    if (goldIdx.length) {
+      const gface = c.canvasTex(64, 64, (g) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { g.fillStyle = (i + j) % 2 ? '#5a3a08' : '#ffe6a0'; g.fillRect(i * 16, j * 16, 16, 16); } }, { aniso: 2 });
+      const grim = c.track(new T.MeshPhongMaterial({ color: '#d9a426', emissive: '#6a4300', specular: new T.Color('#fff2c0'), shininess: 90 }));
+      const gfaceM = c.track(new T.MeshPhongMaterial({ map: gface, color: '#ffe08a', emissive: '#4a3000', specular: new T.Color('#fff2c0'), shininess: 80 }));
+      gmesh = new T.InstancedMesh(geo, [grim, gfaceM, gfaceM], goldIdx.length);
+      gmesh.instanceMatrix.setUsage(T.DynamicDrawUsage); gmesh.castShadow = false; gmesh.frustumCulled = false; c.add(gmesh);
+      const hp = new Float32Array(goldIdx.length * 3), hg = c.track(new T.BufferGeometry()); hg.setAttribute('position', new T.BufferAttribute(hp, 3));
+      gHalo = new T.Points(hg, c.track(new T.PointsMaterial({ size: 2.2, map: haloTex(c), color: '#ffc94a', transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })));
+      gHalo.frustumCulled = false; gHalo.renderOrder = 11; c.add(gHalo);
+    }
     // chispas al juntar: un solo Points con pool fijo
     const P = 96, pos = new Float32Array(P * 3).fill(-1000), cols = new Float32Array(P * 3);
     for (let i = 0; i < P; i++) { const k = col(i % 3 ? '#ffffff' : '#ff3344'); cols.set([k.r, k.g, k.b], i * 3); }
     const pg = c.track(new T.BufferGeometry()); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('color', new T.BufferAttribute(cols, 3));
     const pts = new T.Points(pg, c.track(new T.PointsMaterial({ size: 0.45, map: haloTex(c), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })));
     pts.frustumCulled = false; pts.renderOrder = 11; c.add(pts);
-    checkers = { list, mesh, taken: new Uint8Array(list.length), pop: new Float32Array(list.length), parts: Array.from({ length: P }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), pg, next: 0 };
+    checkers = { list, mesh, gmesh, gHalo, slot, sparkT: 0, taken: new Uint8Array(list.length), pop: new Float32Array(list.length), parts: Array.from({ length: P }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), pg, next: 0 };
     stepCheckers(0, null);
   }
   const _cq = new T.Quaternion(), _cp = new T.Vector3(), _cs = new T.Vector3(), _cm = new T.Matrix4();
   function stepCheckers(dt, s) {
     if (!checkers) return;
-    const { list, mesh, taken, pop, parts, pg } = checkers, tk = s && s.checkerTaken;
+    const { list, mesh, gmesh, gHalo, slot, taken, pop, parts, pg } = checkers, tk = s && s.checkerTaken;
+    const hArr = gHalo ? gHalo.geometry.attributes.position.array : null;
     for (let i = 0; i < list.length; i++) {
       const now = tk ? !!tk[i] : (s ? false : !!taken[i] && false);
       if (now && !taken[i]) {                                                            // ¡pop!
         taken[i] = 1; pop[i] = 0.28;
-        for (let k = 0; k < 10; k++) {
+        for (let k = 0; k < (list[i].gold ? 22 : 10); k++) {
           const p = parts[checkers.next = (checkers.next + 1) % parts.length], a = Math.random() * 6.283, sp = 1.5 + Math.random() * 2.5;
           Object.assign(p, { life: 0.6 + Math.random() * 0.3, x: list[i].x, y: list[i].y, z: list[i].z, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 3, vz: Math.sin(a) * sp });
         }
@@ -2332,11 +2416,24 @@ window.VS_World = (() => {
         if (pop[i] > 0) { pop[i] = Math.max(0, pop[i] - dt); const u = 1 - pop[i] / 0.28; sc = 1 + u * 0.9; spin += u * 12; if (pop[i] === 0) sc = 0; }
         else sc = 0;
       }
+      if (ck.gold) { sc *= 1.35; spin *= 1.3; }
       _cq.setFromAxisAngle(UP, spin);
-      _cm.compose(_cp.set(ck.x, (ck.y != null ? ck.y : 1) + Math.sin(time * 2.6 + i) * 0.12, ck.z), _cq, _cs.setScalar(sc || 1e-4));
-      mesh.setMatrixAt(i, _cm);
+      const cy = (ck.y != null ? ck.y : 1) + Math.sin(time * 2.6 + i) * 0.12;
+      _cm.compose(_cp.set(ck.x, cy, ck.z), _cq, _cs.setScalar(sc || 1e-4));
+      if (ck.gold && gmesh) { gmesh.setMatrixAt(slot[i], _cm); const h = slot[i] * 3; hArr[h] = ck.x; hArr[h + 1] = taken[i] && !pop[i] ? -1000 : cy; hArr[h + 2] = ck.z; }
+      else mesh.setMatrixAt(slot[i], _cm);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (gmesh) {
+      gmesh.instanceMatrix.needsUpdate = true; gHalo.geometry.attributes.position.needsUpdate = true;
+      gHalo.material.opacity = 0.55 + Math.sin(time * 5) * 0.25; gHalo.material.size = 2 + Math.sin(time * 3.3) * 0.35;
+      checkers.sparkT -= dt;
+      if (checkers.sparkT < 0) {                                                         // destellos sueltos en las doradas visibles
+        checkers.sparkT = 0.12;
+        const gi = list.findIndex((ck, i) => ck.gold && !taken[i] && Math.random() < 0.35);
+        if (gi >= 0) { const p = parts[checkers.next = (checkers.next + 1) % parts.length], a = Math.random() * 6.283; Object.assign(p, { life: 0.45, x: list[gi].x + Math.cos(a) * 0.4, y: list[gi].y + 0.4, z: list[gi].z + Math.sin(a) * 0.4, vx: 0, vy: 1.2, vz: 0 }); }
+      }
+    }
     const arr = pg.attributes.position.array; let live = false;
     parts.forEach((p, k) => {
       if (p.life > 0) {

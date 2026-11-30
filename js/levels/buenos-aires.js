@@ -128,28 +128,27 @@ window.VS_LEVELS['buenos-aires'] = {
     { x: -4, y: 0.9, z: 55.5 },
     { x: -4, y: 1.1, z: 47 },
     { x: -4, y: 3.6, z: 38.7 },
-    { x: -42.5, y: 0.9, z: 13.3 },
-    { x: -37, y: 1.1, z: 14 },
-    { x: -28.7, y: 3.4, z: 14 },
+    { x: -45.5, y: 0.9, z: 14 },
+    { x: -37, y: 1.1, z: 15.1 },
     { x: 45.5, y: 0.9, z: -14 },
     { x: 37, y: 1.1, z: -14 },
     { x: 28.7, y: 3.4, z: -14 },
     { x: 0, y: 0.9, z: 103 },
     { x: 0, y: 1.1, z: 94.5 },
     { x: 0, y: 5.5, z: 87 },
-    { x: 0, y: 2.6, z: 78.9 },
+    { x: 0, y: 2.7, z: 78.9 },
     { x: 0, y: 0.9, z: -103 },
     { x: 0, y: 1.1, z: -94.5 },
     { x: 0, y: 5.5, z: -87 },
-    { x: 0, y: 2.6, z: -78.9 },
+    { x: 0, y: 2.7, z: -78.9 },
     { x: 97.5, y: 0.9, z: 0 },
     { x: 89, y: 1.1, z: 0 },
     { x: 81.5, y: 5.5, z: 0 },
-    { x: 74.2, y: 1, z: 0 },
+    { x: 74.2, y: 1.2, z: 0 },
     { x: -97.5, y: 0.9, z: 0 },
     { x: -89, y: 1.1, z: 0 },
     { x: -81.5, y: 5.5, z: 0 },
-    { x: -74.2, y: 1, z: 0 },
+    { x: -74.2, y: 1.2, z: 0 },
     { x: -14, y: 1.8, z: 33 },
     { x: -14, y: 1.8, z: 59 },
     { x: 14, y: 1.8, z: 33 },
@@ -180,6 +179,11 @@ window.VS_LEVELS['buenos-aires'] = {
     { x: 6, y: 0.9, z: 102 },
     { x: 20.2, y: 0.9, z: 20.2 },
     { x: -20.2, y: 0.9, z: -20.2 },
+    { x: 10, y: 0.9, z: -27, gold: true },
+    { x: 38, y: 0.9, z: 23, gold: true },
+    { x: 62, y: 0.9, z: 6, gold: true },
+    { x: -9, y: 0.9, z: 99, gold: true },
+    { x: -22, y: 0.9, z: 66, gold: true },
   ],
   // </checkers>
 
@@ -188,7 +192,7 @@ window.VS_LEVELS['buenos-aires'] = {
     { x: 4, y: 1.0, z: -53, letter: 'V' },     // al sur, justo antes del kicker K-sur
     { x: 14, y: 1.9, z: 46, letter: 'A' },     // sobre la baranda del Metrobus NE (se junta haciendo grind)
     { x: 70, y: 1.6, z: 0, letter: 'N' },      // Corrientes al este
-    { x: 0, y: 5.8, z: 86, letter: 'S' },      // alto sobre el bank norte (se salta hacia el centro)
+    { x: 0, y: 4.6, z: 86, letter: 'S' },      // alto sobre el bank norte (se salta hacia el centro)
   ],
 
   landmarks: [

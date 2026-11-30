@@ -127,7 +127,9 @@
     'sk8-hi': 'assets/ads/modelo-sk8-hi.jpg',
     'knu-skool': 'assets/ads/modelo-knu-skool.jpg'
   };
-  outfits.forEach(function (o) { o.photo = PHOTOS[o.id] || null; });
+  // Fotos de producto cuya punta mira a la IZQUIERDA (se espejan para que todas miren a la derecha).
+  var PHOTO_TOE_LEFT = { 'old-skool': true, 'knu-skool': true, 'slip-on-checker': true };
+  outfits.forEach(function (o) { o.photo = PHOTOS[o.id] || null; o.photoFlip = !!PHOTO_TOE_LEFT[o.id]; });
   outfits.forEach(function (o) {
     var p = PRODUCT_INFO[o.id];
     if (!p) return;

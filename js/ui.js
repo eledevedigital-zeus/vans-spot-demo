@@ -327,7 +327,11 @@
   function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
   /* ---------- fotos reales del producto (se les quita el fondo beige en el navegador) ---------- */
   var photos = {}, photoFail = {}, photoBusy = {};
-  function processPhoto(src) {
+  // plato giratorio CSS 3D: cara frontal = foto, cara trasera = la misma foto espejada
+  function spinHtml(url) {
+    return '<span class="spin"><img class="face front" alt="" src="' + url + '"><img class="face back" alt="" src="' + url + '"></span>';
+  }
+  function processPhoto(src, flip) {
     return new Promise(function (resolve, reject) {
       var im = new Image();
       im.onerror = function () { reject(new Error('img')); };
@@ -378,7 +382,9 @@
           if (x1 <= x0 || y1 <= y0) throw new Error('vacío');
           var pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(hh - 1, y1 + pad);
           var out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
-          out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+          var octx = out.getContext('2d');
+          if (flip) { octx.translate(out.width, 0); octx.scale(-1, 1); }
+          octx.drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
           resolve(out.toDataURL('image/png'));
         } catch (e) { reject(e); }
       };
@@ -388,9 +394,9 @@
   function queuePhoto(o) {
     if (photoBusy[o.id] || photos[o.id] || photoFail[o.id] || !o.photo) return;
     photoBusy[o.id] = true;
-    processPhoto(o.photo).then(function (url) {
+    processPhoto(o.photo, o.photoFlip).then(function (url) {
       photos[o.id] = url; photoBusy[o.id] = false;
-      ui.querySelectorAll('[data-shoeid="' + o.id + '"]').forEach(function (el) { el.innerHTML = '<img class="shoe3d photo" alt="" src="' + url + '">'; });
+      ui.querySelectorAll('[data-shoeid="' + o.id + '"]').forEach(function (el) { el.innerHTML = el.classList.contains('mini') ? '<img class="shoe3d photo" alt="" src="' + url + '">' : spinHtml(url); });
     }, function () {
       photoFail[o.id] = true; photoBusy[o.id] = false;
       if (cur === 'rider') render('rider');
@@ -405,7 +411,7 @@
   function thumbKey(o, plat) { return o.id + (plat ? ':p' : '') + ':' + o.shoeColors.upper + o.shoeColors.accent; }
   function shoeBlock(o, plat) {
     var k = thumbKey(o, plat);
-    if (photos[o.id]) return '<span class="shoewrap" data-shoeid="' + h(o.id) + '"><img class="shoe3d photo" alt="" src="' + photos[o.id] + '"></span>';
+    if (photos[o.id]) return '<span class="shoewrap" data-shoeid="' + h(o.id) + '">' + spinHtml(photos[o.id]) + '</span>';
     if (o.photo && !photoFail[o.id]) { queuePhoto(o); return '<span class="shoewrap" data-shoeid="' + h(o.id) + '">' + shoeSvg(o, plat) + '</span>'; }
     if (thumbs[k]) return '<span class="shoewrap" data-shoek="' + h(k) + '"><img class="shoe3d" alt="" src="' + thumbs[k] + '"></span>';
     if (!thumbsFailed) {
@@ -593,12 +599,13 @@
         '<p class="gd-cap">' + h(t('guide.touch.left')) + '<br>' + h(t('guide.touch.right')) + '</p>'
       : '<div class="gd gd-kb" aria-hidden="true"><div class="keys"><kbd class="up">↑</kbd><kbd class="lf">←</kbd><kbd class="dn">↓</kbd><kbd class="rt">→</kbd></div><div class="keys2"><kbd class="wide">' + (S.lang === 'es' ? 'Espacio' : 'Space') + '</kbd><span class="krow"><kbd>X</kbd><kbd>C</kbd><kbd>Z</kbd></span></div></div>' +
         '<p class="gd-cap">← ↑ ↓ → ' + h(t('guide.kb.arrows')) + ' · ' + h(t('guide.kb.space')) + ': ' + (S.lang === 'es' ? 'Espacio' : 'Space') + ' · ' + h(t('guide.kb.x')) + ': X / C / Z</p>';
-    var rows = [['guide.k.x', T.x], ['guide.k.xu', T.xu], ['guide.k.xd', T.xd], ['guide.k.c', T.c], ['guide.k.z', T.z], ['guide.hold', T.hold], ['guide.manual', T.manual], ['guide.rail', T.rail]];
+    var rows = [['guide.k.x', T.x], ['guide.k.xu', T.xu], ['guide.k.xd', T.xd], ['guide.k.c', T.c], ['guide.k.z', T.z], ['guide.hold', T.hold], ['guide.manual', T.manual], ['guide.rail', t('guide.railVal.' + veh)]];
     return '<div class="guide"><h2 class="h2">' + h(t('guide.title')) + '</h2>' + diagram +
       '<p class="note center-t">' + h(t('guide.how')) + '</p>' +
       '<h3 class="h3">' + h(t('guide.tricks', { vehicle: t(veh === 'bmx' ? 'rider.bmx' : 'rider.skate') })) + '</h3>' +
       '<table class="tricks"><tbody>' + rows.map(function (r) { return '<tr><th scope="row">' + h(t(r[0])) + '</th><td>' + h(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
-      '<p class="note center-t">' + h(t('guide.combo')) + '</p></div>';
+      '<p class="note center-t">' + h(t('guide.combo')) + '</p>' +
+      '<p class="note center-t">' + h(t('guide.boost')) + '</p></div>';
   }
 
   R.pause = function () {
@@ -947,7 +954,8 @@
   function buildHud() {
     var h1 = '<div id="hud" class="hud" hidden>' +
       '<div class="hud-top">' +
-      '<div class="hud-l"><div class="hud-box"><span class="lbl" data-t="hud.score"></span><b id="h-score">0</b></div><div id="h-combo" class="hud-combo" hidden><b id="h-mult"></b><span id="h-pend"></span></div></div>' +
+      '<div class="hud-l"><div class="hud-box"><span class="lbl" data-t="hud.score"></span><b id="h-score">0</b></div><div id="h-combo" class="hud-combo" hidden><b id="h-mult"></b><span id="h-pend"></span></div>' +
+      '<div id="h-boost" class="boost" hidden><b data-t="hud.boost"></b><i><u id="h-boostbar"></u></i></div></div>' +
       '<div class="hud-c"><div class="hud-box" id="h-timebox"><span class="lbl" data-t="hud.time"></span><b id="h-time">0:00</b></div></div>' +
       '<div class="hud-r"><div class="hud-btns"><button type="button" class="pause-btn mute-btn" data-act="mute" aria-pressed="false"></button><button type="button" class="pause-btn" id="h-pause" data-act="pause" data-tl="hud.pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>' +
       '</div>' +
@@ -971,7 +979,7 @@
     return h1 + tc + '<div id="flash" class="flash" aria-hidden="true"></div>';
   }
   function cacheHud() {
-    ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-fill', 'h-tier', 'h-live', 'h-pops', 'hud', 'touch', 'flash', 't-zone', 't-joy', 't-knob', 't-jump', 't-trick', 'h-pause', 'h-chk', 'h-chkn', 'h-comp', 'h-arr', 'h-compl', 'h-dist', 'h-legend', 't-t1', 't-t2', 't-t3', 't-h1', 't-h2', 't-h3', 'tut', 'tut-t', 'tut-p', 'tut-d'].forEach(function (id) {
+    ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-fill', 'h-tier', 'h-live', 'h-pops', 'hud', 'touch', 'flash', 't-zone', 't-joy', 't-knob', 't-jump', 't-trick', 'h-pause', 'h-chk', 'h-chkn', 'h-comp', 'h-arr', 'h-compl', 'h-dist', 'h-legend', 't-t1', 't-t2', 't-t3', 't-h1', 't-h2', 't-h3', 'tut', 'tut-t', 'tut-p', 'tut-d', 'h-boost', 'h-boostbar'].forEach(function (id) {
       hud[id] = document.getElementById(id);
     });
   }
@@ -1058,6 +1066,12 @@
       var th = st.trickHints;
       setHints(I.trick(S.lang, th.t1 || ''), I.trick(S.lang, th.t2 || ''), I.trick(S.lang, th.t3 || ''));
     }
+    var bo = st.boost > 0 ? Math.min(1, st.boost) : 0, bk = Math.round(bo * 50);
+    if (cache.boost !== bk) {
+      cache.boost = bk;
+      hud['h-boost'].hidden = bo <= 0;
+      hud['h-boostbar'].style.width = (bk * 2) + '%';
+    }
     var ct = st.checkersTotal | 0, cn = st.checkers | 0;
     var ck = ct ? cn + '/' + ct : '';
     if (cache.chk !== ck) {
@@ -1112,6 +1126,7 @@
         break;
       case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), ev.points ? '+' + fmt(ev.points) : ''); break;
       case 'letterNext': pop('letter', t('ev.nextLetter', { letter: ev.letter || '' })); break;
+      case 'boost': pop('boost', t('ev.boost')); break;
       case 'checker':
         if (hud['h-chk']) { hud['h-chk'].classList.remove('bump'); void hud['h-chk'].offsetWidth; hud['h-chk'].classList.add('bump'); }
         break;

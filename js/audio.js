@@ -689,7 +689,9 @@
 
   /* ---------- transporte de la música ---------- */
   var LOOKAHEAD = 0.28;
+  var MUSIC_ON = false;   // pedido de Lucho (29/11): sin música, solo efectos
   function startTrack(name) {
+    if (!MUSIC_ON) { setT(L.vinylG.gain, 0, 0.1); return; }
     var tr = A.tracks[name], other = A.tracks[name === 'menu' ? 'play' : 'menu'], t = now();
     if (!tr.active) { tr.active = true; tr.step = 0; tr.next = t + 0.08; }
     tr.stopAt = 0;
