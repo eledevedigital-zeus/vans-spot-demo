@@ -32,6 +32,12 @@ window.VS_LEVELS = window.VS_LEVELS || {};
     theme: {
       sky: ['#ffb36e', '#5f7fc4'], fog: '#f0b98a', sun: '#ffc27d', time: 'sunset', fogDensity: 0.0023,
       sunDir: [-0.86, 0.27, 0.08], sunWarm: 0.5, hemiSky: '#a7b4e6', hemiGround: '#d89a6a', streetTree: 'ficus',
+      // bandera de EE.UU. dibujada en canvas (13 franjas + cantón con estrellas)
+      flag: { draw: function (g, w, h) {
+        var sh = h / 13; for (var i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#b22234'; g.fillRect(0, i * sh, w, sh + 0.5); }
+        var cw = w * 0.4, ch = sh * 7; g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#ffffff';
+        for (var r = 0; r < 9; r++) for (var c = 0; c < (r % 2 ? 5 : 6); c++) { var x = (c + (r % 2 ? 1 : 0.5)) * cw / 6, y = (r + 0.5) * ch / 9; g.beginPath(); g.arc(x, y, Math.max(2, ch / 30), 0, Math.PI * 2); g.fill(); }
+      } },
     },
     spawn: { x: -46, z: -58, heading: -PI / 2 },
     session: { seconds: 90 },
@@ -203,6 +209,11 @@ window.VS_LEVELS = window.VS_LEVELS || {};
     ],
 
     decor: {
+      // mástiles con bandera: sobre las torres de guardavidas y a lo largo del Ocean Front Walk
+      flags: [
+        { x: -82, y: 5.4, z: -18.6, rot: -PI / 2 }, { x: -84, y: 5.4, z: 35.4, rot: -PI / 2 }, { x: -80, y: 5.4, z: 83.4, rot: -PI / 2 },
+        { x: -24.5, z: 0, rot: PI / 2 }, { x: -24.5, z: -62, rot: PI / 2 }, { x: -24.5, z: 62, rot: PI / 2 },
+      ],
       palms,                                   // las dibuja 'venice-beach'
       poles,                                   // idem (farolas)
       // las palmeras altas son propias; acá van árboles bajos de vereda (fichus y palmeras abanico)

@@ -2918,26 +2918,37 @@ window.VS_World = (() => {
     }
     // banderas argentinas flameando (una malla dinámica)
     const flagCfg = lv.theme && lv.theme.flag !== undefined ? lv.theme.flag : (/^ar$|argentin/i.test(lv.countryId || '') || /buenos|rosario|cordoba|córdoba|mendoza/i.test(lv.cityId || lv.id || '') ? { stripes: ['#74acdf', '#f7f7f2', '#74acdf'], sun: '#f6b40e' } : null);
+    // mástiles pedidos por el nivel: decor.flags = [{x, z, rot, y?}] (y = altura de la base; el mástil mide 4.2 m)
+    for (const fl of (lv.decor && lv.decor.flags) || []) flagSpots.unshift({ x: fl.x, y: fl.y || 0, z: fl.z, rot: fl.rot || 0 });
     if (flagSpots.length && flagCfg) {
       const spots = flagSpots.slice(0, 7), mbm = c.b('metal'), pos = [], colr = [], base = [], idx = [], info = [];
-      const STR = (flagCfg.stripes || ['#74acdf', '#f7f7f2', '#74acdf']).map(x => col(x)), SUN = flagCfg.sun ? col(flagCfg.sun) : null, NU = 8, FW = 1.9, FH = 1.2;
+      // flagCfg.draw(ctx, w, h): bandera dibujada en canvas (p. ej. EE.UU.); si no, franjas + sol por color de vértice
+      const TEXF = typeof flagCfg.draw === 'function', uvs = [];
+      const STR = TEXF ? [col('#ffffff')] : (flagCfg.stripes || ['#74acdf', '#f7f7f2', '#74acdf']).map(x => col(x)), SUN = !TEXF && flagCfg.sun ? col(flagCfg.sun) : null, NU = 8, FW = 1.9, FH = 1.2;
       for (const f of spots) {
         const F = frameAt(f.x, f.z, f.rot, f.y); rod(mbm, F, [0, 0, 0], [0, 4.2, 0], 0.04, '#d8dadb');
         const start = pos.length / 3;
         for (let band = 0; band < 3; band++) for (let v = 0; v < 2; v++) for (let u = 0; u <= NU; u++) {
           const p = lp(F, u / NU * FW, 4.1 - (band + v) / 3 * FH, 0); pos.push(...p); base.push(...p); const cc = STR[band % STR.length]; colr.push(cc.r, cc.g, cc.b);
-          info.push(u / NU, Math.cos(f.rot), -Math.sin(f.rot));
+          info.push(u / NU, Math.cos(f.rot), -Math.sin(f.rot)); uvs.push(u / NU, 1 - (band + v) / 3);
         }
         for (let band = 0; band < 3; band++) for (let u = 0; u < NU; u++) { const r0 = start + band * 2 * (NU + 1) + u, r1 = r0 + NU + 1; idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1); }
         if (!SUN) continue;
         const sStart = pos.length / 3;
-        for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = lp(F, FW / 2 + du * 0.13, 4.1 - FH / 2 + dv * 0.13, 0.01); pos.push(...p); base.push(...p); colr.push(SUN.r, SUN.g, SUN.b); info.push(0.5, Math.cos(f.rot), -Math.sin(f.rot)); }
+        for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = lp(F, FW / 2 + du * 0.13, 4.1 - FH / 2 + dv * 0.13, 0.01); pos.push(...p); base.push(...p); colr.push(SUN.r, SUN.g, SUN.b); info.push(0.5, Math.cos(f.rot), -Math.sin(f.rot)); uvs.push(0.5, 0.5); }
         idx.push(sStart, sStart + 1, sStart + 2, sStart, sStart + 2, sStart + 3);
       }
       const g = c.track(new T.BufferGeometry());
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(colr, 3)); g.setIndex(idx); g.computeVertexNormals();
       g.attributes.position.setUsage(T.DynamicDrawUsage);
-      const fm = new T.Mesh(g, c.track(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))); fm.frustumCulled = false; c.add(fm);
+      g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+      let fmap = null;
+      if (TEXF) {
+        const cv = document.createElement('canvas'); cv.width = 380; cv.height = 240;
+        try { flagCfg.draw(cv.getContext('2d'), cv.width, cv.height); } catch (e) { console.warn('[VS_World] bandera:', e); }
+        fmap = c.track(new T.CanvasTexture(cv)); fmap.colorSpace = T.SRGBColorSpace;
+      }
+      const fm = new T.Mesh(g, c.track(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: fmap }))); fm.frustumCulled = false; c.add(fm);
       life = Object.assign(life || {}, { flag: { g, base: new Float32Array(base), info: new Float32Array(info) } });
     }
     // palomas alrededor del Obelisco
