@@ -995,7 +995,7 @@
     var e = S.end || { score: 0, best: 0, eligible: [], loading: false };
     var tiers = C.couponTiers;
     var mis = e.time != null;
-    var html = '<div class="panel center mid">' + brand(true) +
+    var html = '<div class="panel center mid' + (e.loading ? '' : ' e2') + '"><div class="e-main">' + brand(true) +
       '<h1 class="h1" tabindex="-1">' + h(mis ? t(e.completed ? 'end.missionDone' : 'end.missionFail') : t('end.title')) + '</h1>' +
       (levelCheer() || e.cheer ? '<p class="cheer">' + h(levelCheer() || e.cheer) + '</p>' : '');
     if (mis) {
@@ -1030,12 +1030,40 @@
     var notDone = mis && !e.completed;
     if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
     var decided = !e.loading && (e.coupon || !(e.eligible && e.eligible.length));
-    html += '<div class="stack">' + (decided ? '<button type="button" class="btn primary big" data-act="classics">' + h(t('end.classics')) + '</button>' : '') + (notDone ? shareBlock(!decided) : '') +
+    html += '</div>' + (e.loading ? '' : carrHtml()) + '<div class="stack e-acc">' + (notDone ? shareBlock(!decided) : '') +
       '<button type="button" class="btn ' + (!decided && !notDone && !(e.eligible && e.eligible.length) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
       (notDone ? '' : shareBlock()) +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
     return html;
   };
+
+  /* ---------- carrusel de clásicos, a la vista en el resultado ---------- */
+  function carrHtml() {
+    var L2 = C.classics.map(function (m, k) { return [m, k]; });
+    L2.sort(function (a, b) { return (clMine(b[0]) ? 1 : 0) - (clMine(a[0]) ? 1 : 0) || a[1] - b[1]; });
+    return '<section class="e-carr" aria-label="' + h(t('cl.title')) + '"><span class="cl-kick">' + h(t('cl.kicker')) + '</span>' +
+      '<div class="ca-head"><h2>' + h(t('cl.title')) + '</h2><span class="ca-num" id="ca-num"></span></div>' +
+      '<div class="ca-box"><button type="button" class="cl-nav prev" data-act="caPrev" aria-label="' + h(t('cl.prev')) + '">‹</button><ul class="ca-list" id="ca-list">' +
+      L2.map(function (x) {
+        var m = x[0];
+        return '<li><a href="' + h(clUrl(m)) + '" target="_blank" rel="noopener" draggable="false" title="' + h(t('cl.new')) + '"><i><img src="' + h(m.img) + '" alt="" width="800" height="800" draggable="false">' + (clMine(m) ? '<em>' + h(t('cl.yours')) + '</em>' : '') + '</i>' +
+          '<small>' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</small><b>' + h(m.name.replace('Classic ', '')) + '</b><span class="btn primary">' + h(t('cl.shop')) + '</span></a></li>';
+      }).join('') + '</ul><button type="button" class="cl-nav next" data-act="caNext" aria-label="' + h(t('cl.next')) + '">›</button></div>' +
+      '<button type="button" class="ca-story" data-act="classics">' + h(t('end.classics')) + '</button></section>';
+  }
+  function caPasos() {
+    var u = document.getElementById('ca-list'); if (!u || !u.firstElementChild) return;
+    var w = u.firstElementChild.offsetWidth + 12, n = u.children.length, v = Math.max(1, Math.floor((u.clientWidth + 12) / w)), max = u.scrollWidth - u.clientWidth;
+    var k = u.scrollLeft > max - 8 ? n - v + 1 : Math.min(n - v + 1, Math.round(u.scrollLeft / w) + 1);
+    var box = u.parentNode; box.querySelector('.prev').disabled = u.scrollLeft < 8; box.querySelector('.next').disabled = u.scrollLeft > max - 8;
+    document.getElementById('ca-num').textContent = (v > 1 ? k + '–' + (k + v - 1) : k) + ' / ' + n;
+  }
+  function caMove(d) {
+    var u = document.getElementById('ca-list'); if (!u || !u.firstElementChild) return;
+    var w = u.firstElementChild.offsetWidth + 12, v = Math.max(1, Math.floor((u.clientWidth + 12) / w));
+    var calm = safe(function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; });
+    u.scrollTo({ left: (Math.round(u.scrollLeft / w) + d * v) * w, behavior: calm ? 'auto' : 'smooth' });
+  }
 
   /* ---------- clásicos: cierre con los modelos que hicieron historia ---------- */
   function clIndex() { var n = C.classics.length; return ((S.cl || 0) % n + n) % n; }
@@ -1045,7 +1073,7 @@
     var i = clIndex(), m = C.classics[i];
     return '<figure class="cl-fig" data-dir="' + (S.clDir || 1) + '"><span class="cl-year" aria-hidden="true">' + h(m.year) + '</span><img src="' + h(m.img) + '" alt="' + h(m.name) + '" width="800" height="800" draggable="false">' +
       (clMine(m) ? '<span class="cl-mine">' + h(t('cl.yours')) + '</span>' : '') + '</figure>' +
-      '<div class="cl-txt" aria-live="polite"><span class="cl-tag">' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</span><h2 class="cl-name">' + h(m.name) + '</h2><p>' + h(t('cl.' + m.id + '.d')) + '</p>' +
+      '<div class="cl-txt" aria-live="polite"><span class="cl-tag">' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</span><h2 class="cl-name">' + h(m.name.replace('Classic ', '')) + '</h2><p>' + h(t('cl.' + m.id + '.d')) + '</p>' +
       '<a class="btn primary big" href="' + h(clUrl(m)) + '" target="_blank" rel="noopener" title="' + h(t('cl.new')) + '">' + h(t('cl.shop')) + '</a></div>';
   }
   function clGo(i, dir) {
@@ -1289,6 +1317,8 @@
       case 'share': doShare(); break;
       case 'mute': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
       case 'classics': S.cl = 0; safe(function () { C.classics.forEach(function (m, k) { if (clMine(m)) S.cl = k; }); }); api.screen('classics'); break;
+      case 'caPrev': caMove(-1); break;
+      case 'caNext': caMove(1); break;
       case 'clPrev': clGo(clIndex() - 1, -1); break;
       case 'clNext': clGo(clIndex() + 1, 1); break;
       case 'clTo': clGo(parseInt(v, 10)); break;
@@ -1722,6 +1752,10 @@
       var sx = null, sy = 0;
       ui.addEventListener('pointerdown', function (ev) { sx = cur === 'classics' && ev.target.closest && ev.target.closest('.cl-stage') && !ev.target.closest('a,button') ? ev.clientX : null; sy = ev.clientY; });
       ui.addEventListener('pointerup', function (ev) { if (sx == null || cur !== 'classics') return; var dx = ev.clientX - sx, dy = ev.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) clGo(clIndex() + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); });
+      ui.addEventListener('scroll', function (ev) { if (ev.target && ev.target.id === 'ca-list') caPasos(); }, { capture: true, passive: true });
+      window.addEventListener('resize', caPasos);
+      new MutationObserver(caPasos).observe(secs.end, { childList: true });
+      new ResizeObserver(caPasos).observe(secs.end);
       updateMute();
       initialized = true;
       applyCountry('ar');
