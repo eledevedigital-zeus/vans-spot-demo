@@ -444,16 +444,19 @@
   function cheer(level) {
     if (!can(false)) return;
     var t = now() + 0.01, big = level >= 1, g = big ? 0.2 : 0.09;
+    /* cuanto más cerca del vallado, más fuerte, más nítida y más de ese lado */
+    var near = clamp(Math.max(crowdL, crowdR), 0, 1), k = 0.22 + 0.98 * near, side = (crowdR - crowdL) / Math.max(0.25, crowdR + crowdL);
+    g *= k;
     duck(big ? 0.3 : 0.15, big ? 1.4 : 0.7);
     var sides = [-0.7, 0.7];
     for (var i = 0; i < 2; i++) {
       var s = ctx.createBufferSource(); s.buffer = A.babble; s.loop = true;
-      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = i ? 900 : 700; f.Q.value = 0.6;
+      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = (i ? 900 : 700) * (0.6 + 0.55 * near); f.Q.value = 0.6;
       var e = ctx.createGain(); env(e.gain, t, g, 0.7, big ? 1.8 : 1.1);
-      s.connect(f); f.connect(e); route(e, A.crowd, sides[i], 0.2);
+      s.connect(f); f.connect(e); route(e, A.crowd, clamp(sides[i] * 0.7 + side * 0.6 * near, -1, 1), 0.34 - 0.2 * near);
       s.start(t, Math.random() * 3); s.stop(t + 3); track(s);
     }
-    if (big) N(t, { buf: A.clap, type: 'bandpass', f: 1400, q: 0.5, g: 0.1, a: 0.5, d: 2.0, bus: A.crowd, pan: 0.3, send: 0.2 });
+    if (big) N(t, { buf: A.clap, type: 'bandpass', f: 1400, q: 0.5, g: 0.1 * k, a: 0.5, d: 2.0, bus: A.crowd, pan: clamp(0.2 + side * 0.6, -1, 1), send: 0.34 - 0.2 * near });
   }
 
   /* =====================================================================

@@ -46,6 +46,16 @@
     }
   ];
 
+  /* Clásicos de la pantalla final, en orden de aparición. url = ficha del producto en la tienda de cada país;
+     sin ficha, el botón lleva a la tienda del país. Links y fotos verificados en vans.com.ar el 1/12/2026. */
+  var classics = [
+    { id: 'authentic', year: '1966', name: 'Authentic', img: 'assets/clasicos/authentic.jpg', url: { ar: 'https://www.vans.com.ar/Product/Detail/VN000EE3BLK' } },
+    { id: 'old-skool', year: '1977', name: 'Old Skool', img: 'assets/clasicos/old-skool.jpg', url: { ar: 'https://www.vans.com.ar/Product/Detail/VN000D3HY28' } },
+    { id: 'slip-on', year: '1977', name: 'Classic Slip-On', img: 'assets/clasicos/slip-on.jpg', url: { ar: 'https://www.vans.com.ar/Product/Detail/VN000EYEBWW' } },
+    { id: 'sk8-hi', year: '1978', name: 'Sk8-Hi', img: 'assets/clasicos/sk8-hi.jpg', url: { ar: 'https://www.vans.com.ar/Product/Detail/VN000D5IB8C' } },
+    { id: 'knu-skool', year: '1998', name: 'Knu Skool', img: 'assets/clasicos/knu-skool.jpg', url: { ar: 'https://www.vans.com.ar/Product/Detail/VN0009QC6BT' } }
+  ];
+
   var outfits = [
     {
       id: 'old-skool', shoe: 'old-skool',
@@ -211,7 +221,7 @@
     list.forEach(function (b) { couponTiers.push(b); });
   }
   function setBenefits(countryId, list, extra) {
-    if (list && list.length) {
+    if (list) {
       list = list.slice().sort(function (a, b) { return a.points - b.points; });
       benefitsByCountry[countryId] = list;
     }
@@ -235,6 +245,7 @@
     minAge: 13,
     leadsEndpoint: null,
     couponEndpoint: null,
+    classics: classics,
     storeUrl: 'https://www.vans.com.ar/',
     privacyUrl: '#',
     termsUrl: '#',

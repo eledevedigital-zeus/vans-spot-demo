@@ -313,7 +313,7 @@
     if (MAT) return MAT;
     var m = new T.MeshStandardMaterial({ map: atlas(), vertexColors: true, roughness: 1, metalness: 0 });
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.uRim = RIM; sh.uniforms.uRimK = RIMK;
+      var hd = !!(global.VS_FX && global.VS_FX.on); sh.uniforms.uRim = RIM; sh.uniforms.uRimK = hd ? { value: 0.16 } : RIMK;
       sh.vertexShader = 'attribute vec2 aPbr;\nvarying vec2 vPbr;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPbr = aPbr;');
       var f = 'varying vec2 vPbr;\nuniform vec3 uRim;\nuniform float uRimK;\n' + sh.fragmentShader;
       var uvName = (T.ShaderChunk && T.ShaderChunk.map_fragment && T.ShaderChunk.map_fragment.indexOf('vMapUv') >= 0) ? 'vMapUv' : 'vUv';
@@ -325,8 +325,26 @@
       if (f.indexOf(line) >= 0) {
         f = f.replace(line, line + '\n float rimF = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );\n rimF = rimF * rimF * rimF * ( 0.35 + 0.65 * clamp( normal.y * 0.5 + 0.5, 0.0, 1.0 ) );\n outgoingLight += uRim * ( 0.3 + 0.7 * diffuseColor.rgb ) * rimF * uRimK;\n float skF = step( vPbr.y, -0.5 );\n outgoingLight += skF * diffuseColor.rgb * vec3( 0.235, 0.078, 0.042 ) * ( 0.75 + 0.6 * ( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ) ) );');
       }
+      if (hd) {          // calidad alta: trama y arrugas en la tela, poros y rubor en la piel, mechones en el pelo
+        sh.vertexShader = sh.vertexShader.replace('attribute vec2 aPbr;', 'attribute vec2 aPbr;\nvarying vec3 vPO;').replace(' vPbr = aPbr;', ' vPbr = aPbr; vPO = position;');
+        f = f.replace('void main() {', ['varying vec3 vPO;',
+          'float rh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}',
+          'float rn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(rh(i),rh(i+vec3(1,0,0)),f.x),mix(rh(i+vec3(0,1,0)),rh(i+vec3(1,1,0)),f.x),f.y),mix(mix(rh(i+vec3(0,0,1)),rh(i+vec3(1,0,1)),f.x),mix(rh(i+vec3(0,1,1)),rh(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+          'float wr(vec3 p){float a=rn(p*vec3(15.,21.,15.)+rn(p*7.)*2.2);float b=rn(p*vec3(40.,52.,40.)+a*2.);return abs(a-.5)*1.5+b*.28;}',
+          'vec3 pert(vec3 n,float h){vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*n-g);}', 'void main() {'].join('\n'));
+        f = f.replace('#include <normal_fragment_maps>', ['#include <normal_fragment_maps>',
+          'float isSk=step(vPbr.y,-.5);float isCl=(1.-isSk)*step(.86,vPbr.x)*step(vPbr.y,1.5);float isHa=(1.-isSk)*step(abs(vPbr.x-.46),.02);float isDen=isCl*step(abs(vPbr.x-.9),.008);',
+          '{float w=wr(vPO);vec3 pd=vec3(vPO.x*8.+vPO.y*3.5,vPO.y*5.-abs(vPO.x)*9.,vPO.z*8.);float dr=rn(pd)+.45*rn(pd*2.3+4.);float weave=isDen>.5?sin((vPO.x+vPO.y*1.6+vPO.z)*1500.)*.5+.5:(sin(vPO.x*1300.)*sin(vPO.y*1300.)+sin(vPO.z*1300.)*sin(vPO.y*1300.+1.))*.5;',
+          ' float lod=1.-smoothstep(.25,1.,fwidth(vPO.y)*520.);normal=pert(normal,isCl*(mix(dr*.0095,w*.0105,isDen)+weave*.00045*lod)+isSk*rn(vPO*330.)*.00055*lod+isHa*(rn(vec3(vPO.x*300.,vPO.y*10.,vPO.z*300.))*.003));',
+          ' float fz=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);diffuseColor.rgb*=1.-isCl*mix(smoothstep(.55,.15,dr)*.10,smoothstep(.42,.05,w)*.16,isDen)+isCl*weave*.05*lod;',
+          ' diffuseColor.rgb+=isCl*diffuseColor.rgb*pow(fz,3.)*.35;',
+          ' float bl=rn(vPO*26.)-.5;diffuseColor.rgb*=1.+isSk*vec3(.10,-.03,-.06)*bl*1.6+isSk*(rn(vPO*210.)-.5)*.07;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.93,1.,1.16),isSk);',
+          ' diffuseColor.rgb*=1.+isHa*(rn(vec3(vPO.x*260.,vPO.y*7.,vPO.z*260.))-.5)*.7;roughnessFactor=mix(roughnessFactor,.52+rn(vPO*120.)*.14,isSk);}'].join('\n'));
+        f = f.replace('outgoingLight += skF * diffuseColor.rgb * vec3( 0.235, 0.078, 0.042 )', 'outgoingLight += skF * diffuseColor.rgb * vec3( 0.085, 0.026, 0.014 )');
+      }
       sh.fragmentShader = f;
     };
+    m.envMapIntensity = 0.55;
     m.customProgramCacheKey = function () { return 'vs-rider-v3'; };
     MAT = m;
     return m;
@@ -2951,7 +2969,7 @@
             if (!D.air && !bail) v3.set(sgn * 0.3 + 0.04, 0, -0.08);                                        // pie en el piso (parado)
             else v3.set((i === 0 ? P.flx : P.frx) + P.hx, P.hy + (i === 0 ? P.fly : P.fry), P.hz + (i === 0 ? P.flz : P.frz));   // pies sueltos (tailwhip, superman, no-footer)
             if (BT.whipOn && D.air) v3.y = Math.max(v3.y, vPos.y + 0.8);
-            v1.lerp(v3, 1 - pw);
+            var fs = S.footS || (S.footS = [null, null]); if (!fs[i]) fs[i] = v3.clone(); else fs[i].lerp(v3, 1 - Math.exp(-11 * dt)); v1.lerp(fs[i], 1 - pw);     // el apoyo pasa del aire al piso sin saltar
             qA.setFromEuler(eA.set(D.air ? (D.kind === 'superman' ? 1.2 : 0.5) : 0, sgn * 0.25, 0, 'YXZ')); footQ[i].slerp(qA, 1 - pw);
           }
           v2.set(0, ankL, 0).applyQuaternion(footQ[i]);
@@ -3010,7 +3028,7 @@
         var sj = i === 0 ? 1 : -1;
         v1.set(sj * HIP_X, HIP_Y, 0);
         v2.copy(ankle[i]).sub(hp).applyQuaternion(hqi);
-        ik(v1, v2, LEG, LEG, poleLeg[i], vK, vE);
+        ik(v1, v2, LEG, LEG, softPole(2 + i, poleLeg[i], dt), vK, vE); keepPole(2 + i, v1, vK, vE);
         vR.copy(vK).sub(v1).multiplyScalar(2).sub(vE).add(v1);          // dirección de la rodilla respecto de la línea cadera-tobillo
         if (vR.lengthSq() < 1e-5) vR.copy(poleLeg[i]);
         placeBone(human.thigh[i], v1, vK, vR);
@@ -3037,7 +3055,7 @@
         var cv = human.tee.clav[i], aL = ARM_U + ARM_F, upK = sstep(-0.35, 1, (hand[i].y - SH_Y) / aL);
         cv.set(-sa * 0.014 * upK, 0.034 * upK, 0.02 * clamp(hand[i].z / aL, -0.4, 1));
         v1.set(sa * SH_X, SH_Y, 0).add(cv);
-        ik(v1, hand[i], ARM_U, ARM_F, poleArm[i], vK, vE);
+        ik(v1, hand[i], ARM_U, ARM_F, softPole(i, poleArm[i], dt), vK, vE); keepPole(i, v1, vK, vE);
         vR.copy(vK).sub(v1).multiplyScalar(2).sub(vE).add(v1).negate();
         if (vR.lengthSq() < 1e-5) vR.set(0, 0, 1);
         placeBone(human.upper[i], v1, vK, vR);
@@ -3048,6 +3066,16 @@
       human.tee.apply(pi, tw, tr, clamp(human.tee.sway.rotation.x + 0.9 * P.pitch, -0.5, 0.5) * 0.2, clamp(human.tee.sway.rotation.z, -0.6, 0.6) * 0.18, torso.matrix, kneeH);
     }
 
+    // codos y rodillas: recuerdan hacia dónde apuntaban y giran de a poco, así no se dan vuelta de golpe entre movimientos
+    var poleS = [null, null, null, null], _pl = new T.Vector3();
+    function softPole(k, base, dt) {
+      var p = poleS[k]; if (!p || !S.init) return base;
+      _pl.copy(base).normalize(); return p.lerp(_pl, 1 - Math.exp(-(k > 1 ? 16 : 9) * dt));
+    }
+    function keepPole(k, a, kn, e) {
+      var p = poleS[k] || (poleS[k] = new T.Vector3()); _pl.subVectors(e, a); var L2 = Math.max(1e-6, _pl.lengthSq()), q = (kn.x - a.x) * _pl.x + (kn.y - a.y) * _pl.y + (kn.z - a.z) * _pl.z;
+      _pl.multiplyScalar(-q / L2).add(kn).sub(a); var l = _pl.length(); if (l > 0.02) p.copy(_pl).multiplyScalar(1 / l);
+    }
     var grips = [new T.Vector3(), new T.Vector3()], kneeH = [new T.Vector3(), new T.Vector3()];
     function farDist(p, tw, tr) {
       torso.rotation.set(p, tw, tr, 'YXZ'); torso.updateMatrix(); var w = 0;

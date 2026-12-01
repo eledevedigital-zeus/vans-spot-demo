@@ -189,16 +189,24 @@
       for (let k = 0; k < n; k++) {
         const x = -L / 2 + 0.6 + step * (k + 0.5), lit = rnd() < 0.3;
         c.box(sb, F, x, y + 0.9, 0.05, 1.3, 1.9, 0.1, trim);
-        fq(lit ? gb : sb, F, x - 0.5, y + 0.1, x + 0.5, y + 1.7, 0.11, lit ? '#ffd98f' : '#2a3f52');
+        if (W.windowGlass) W.windowGlass(c, F, x - 0.5, y + 0.1, x + 0.5, y + 1.7, 0.11); else fq(lit ? gb : sb, F, x - 0.5, y + 0.1, x + 0.5, y + 1.7, 0.11, lit ? '#ffd98f' : '#2a3f52');
+        if (lot.onPlay) { c.box(sb, F, x, y + 1.92, 0.12, 1.5, 0.14, 0.2, trim); c.box(sb, F, x, y - 0.02, 0.14, 1.5, 0.1, 0.24, trim); c.box(sb, F, x, y + 0.5, 0.125, 0.04, 0.8, 0.03, trim); }
         c.box(sb, F, x, y + 0.9, 0.12, 1.1, 0.06, 0.04, trim);
         if (lot.onPlay && rnd() < 0.35) { c.box(sb, F, x, y + 0.05, 0.55, 1.5, 0.1, 1.0, trim); c.box(sb, F, x, y + 0.6, 1.0, 1.5, 0.06, 0.06, '#262a2d'); }   // balconcito con baranda
       }
     }
+    // molduras de piso, pilastras, caño de bajada y medianeras con ventanas
+    for (let y = 4.55; y < H - 1; y += 3.2) c.box(sb, F, 0, y, 0.06, L, 0.12, 0.14, trim);
+    for (const sx of [-1, 1]) c.box(sb, F, sx * (L / 2 - 0.14), H / 2, 0.07, 0.28, H, 0.16, trim);
+    c.rod(c.b('metal'), F, [L / 2 - 0.5, 0.2, 0.16], [L / 2 - 0.5, H - 0.2, 0.16], 0.05, '#8d8a84');
+    if (fr.sideWin !== 0) { const al = lot.front === 'W' || lot.front === 'E';
+      for (const s of [-1, 1]) { const sx = al ? cx : (s < 0 ? r.x1 : r.x2), sz = al ? (s < 0 ? r.z1 : r.z2) : cz, SF = c.frameAt(sx, sz, al ? (s < 0 ? Math.PI : 0) : s * Math.PI / 2), SL = al ? w : d;
+        for (let y = 4.9; y + 1.9 < H - 0.4; y += 3.2) for (let x = -SL / 2 + 2; x < SL / 2 - 1.4; x += 3.4) { c.box(sb, SF, x, y + 0.8, 0.04, 1.2, 1.7, 0.1, trim); if (W.windowGlass) W.windowGlass(c, SF, x - 0.46, y + 0.08, x + 0.46, y + 1.52, 0.1); } } }
     if (!lot.onPlay) return;
     // planta baja: vidriera iluminada, toldo a rayas y cartel
     const gw = L - 1.6, hue = c.pick(rnd, ['#ffe2b0', '#ffd9a0', '#fff0c8', '#f6d6c0']);
     c.box(sb, F, 0, 2.2, 0.04, L - 0.4, 4.4, 0.08, dark);
-    fq(gb, F, -gw / 2, 0.4, gw / 2, 2.9, 0.09, hue);
+    W.shopGlass(c, F, -gw / 2, 0.4, gw / 2, 2.9, 0.09, hue);
     for (let x = -gw / 2; x <= gw / 2 + 0.01; x += 3.0) c.box(sb, F, x, 1.65, 0.12, 0.16, 2.6, 0.1, '#1c1c1c');
     const [ca, cb] = c.pick(rnd, AWN), aw = gw - 0.4, ns = Math.max(4, Math.round(aw / 0.55)), sw = aw / ns;
     for (let k = 0; k < ns; k++) { const x0 = -aw / 2 + k * sw; sb.quad(lp(F, x0, 3.35, 0.08), lp(F, x0 + sw, 3.35, 0.08), lp(F, x0 + sw, 2.8, 1.5), lp(F, x0, 2.8, 1.5), k % 2 ? cb : ca); }
@@ -216,7 +224,7 @@
     c.box(sb, F, 0, h + 0.45, 0, w * 0.6, 0.5, d * 0.6, '#c9ccc9');
     // vidrieras iluminadas con estante de zapatillas
     for (const [x0, x1] of [[-w / 2 + 0.45, -1.1], [1.1, w / 2 - 0.45]]) {
-      fq(gb, F, x0, 0.55, x1, 3.0, zf + 0.03, '#ffe2b0');
+      W.shopGlass(c, F, x0, 0.55, x1, 3.0, zf + 0.03, '#ffe2b0');
       c.box(sb, F, (x0 + x1) / 2, 1.25, zf + 0.14, x1 - x0 - 0.2, 0.05, 0.26, '#f2f0ea'); c.box(sb, F, (x0 + x1) / 2, 2.05, zf + 0.14, x1 - x0 - 0.2, 0.05, 0.26, '#f2f0ea');
       for (let x = x0 + 0.4; x < x1 - 0.3; x += 0.62) for (const [y, ch] of [[1.34, x % 2 > 1], [2.14, x % 2 < 1]]) {
         c.box(sb, F, x, y + 0.07, zf + 0.14, 0.4, 0.14, 0.2, ch ? '#f4f4f4' : '#161616'); c.box(sb, F, x, y + 0.02, zf + 0.14, 0.42, 0.04, 0.22, '#f4f4f4');
@@ -349,7 +357,7 @@
     gradTex.wrapS = gradTex.wrapT = T.ClampToEdgeWrapping;
     const wb = new c.Builder(), y = 0.05, far = -900;
     wb.quad([far, y, -900], [far, y, 900], [edge, y, 900], [edge, y, -900], '#ffffff', [[1, 0], [1, 1], [0, 1], [0, 0]]);
-    addMesh(c, wb, new T.MeshBasicMaterial({ map: gradTex }), { receive: false, renderOrder: -200 });
+    addMesh(c, wb, window.VS_FX && VS_FX.on ? new T.MeshLambertMaterial({ map: gradTex, name: 'agua' }) : new T.MeshBasicMaterial({ map: gradTex }), { receive: false, renderOrder: -200 });
     // ondas que se mueven (aditivo)
     const rip = c.canvasTex(256, 256, (g, w, h) => {
       const r = c.rng(5); g.clearRect(0, 0, w, h);

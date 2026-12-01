@@ -502,7 +502,7 @@
     R(mb, null, [-69, 2.1, -130.3], [69, 2.1, -130.3], 0.035, '#2b2e30');
     void lampSolid;
     var wtex = waterTex(c); wtex.wrapS = wtex.wrapT = T.RepeatWrapping; wtex.repeat.set(70, 24);
-    var wmat = c.track(new T.MeshLambertMaterial({ map: wtex, color: '#cfe4f4', emissive: '#16405f', emissiveIntensity: 0.55 }));
+    var wmat = c.track(new T.MeshLambertMaterial({ map: wtex, color: '#cfe4f4', emissive: '#16405f', emissiveIntensity: 0.55, name: 'agua' }));
     var wmesh = new T.Mesh(c.track(new T.PlaneGeometry(900, 300)), wmat); wmesh.rotation.x = -PI / 2; wmesh.position.set(0, 0.06, -288); wmesh.receiveShadow = false; c.add(wmesh);
     c.onUpdate(function (dt) { wtex.offset.x += (dt || 0) * 0.012; wtex.offset.y += (dt || 0) * 0.02; });
     [[70, -330, 150, 1], [-170, -410, 110, -1]].forEach(function (sh) {

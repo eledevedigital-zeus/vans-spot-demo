@@ -235,7 +235,7 @@
     }
     // --- el Paraná: agua parda hasta el horizonte (a ras, como el resto de las ciudades con río o mar)
     var wtex = waterTex(c); wtex.wrapS = wtex.wrapT = T.RepeatWrapping; wtex.repeat.set(130, 240);
-    var wmat = c.track(new T.MeshLambertMaterial({ map: wtex, color: '#c8c6c0', emissive: '#8d8778', emissiveIntensity: 0.55 }));
+    var wmat = c.track(new T.MeshLambertMaterial({ map: wtex, color: '#c8c6c0', emissive: '#8d8778', emissiveIntensity: 0.55, name: 'agua' }));
     var wmesh = new T.Mesh(c.track(new T.PlaneGeometry(1300, 2400)), wmat); wmesh.rotation.x = -PI / 2; wmesh.position.set(84.7 + 650, 0.04, 0); wmesh.receiveShadow = false; c.add(wmesh);
     c.onUpdate(function (dt) { wtex.offset.x += (dt || 0) * 0.006; wtex.offset.y += (dt || 0) * 0.012; });
     // --- muelle del otro lado de la baranda: ahí se para la hinchada (antes quedaba parada sobre el agua)

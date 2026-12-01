@@ -64,7 +64,7 @@
       var F = fr.F, L = fr.L;
       for (var y = g0 + 3.4; y < H - 4; y += 6.8) c.box(sb, F, 0, y, 0.38, L - 0.8, 0.14, 0.76, trim);                            // balcones corridos
       c.box(sb, F, 0, 1.6, 0.04, L - 0.7, 3.1, 0.08, '#1d2328');
-      c.box(c.b('glow'), F, 0, 1.6, 0.07, L - 1.0, 2.8, 0.04, c.pick(rnd, ['#e9b56a', '#f2cf8c', '#d99a55', '#f6e2b8']));
+      W.shopGlass(c, F, -(L - 1) / 2, 0.2, (L - 1) / 2, 3.0, 0.1, c.pick(rnd, ['#e9b56a', '#f2cf8c', '#d99a55', '#f6e2b8']));
       for (var x = -L / 2 + 0.45; x <= L / 2 - 0.4; x += 3.6) c.box(sb, F, x, 2.0, 0.12, 0.35, 4.0, 0.26, base);
       c.box(sb, F, 0, 3.55, 0.7, L * 0.88, 0.1, 1.4, c.pick(rnd, AWN));
     }
@@ -340,7 +340,7 @@
     var wtex = waterTex(c); wtex.wrapS = wtex.wrapT = T.RepeatWrapping;
     var wb = new c.Builder();
     SEGS.forEach(function (sg) { wb.floor(CW + 1.5, sg[0], CE - 1.5, sg[1], 0.07, '#ffffff', 6); });
-    var wm = wb.build(c.track(new T.MeshLambertMaterial({ map: wtex, color: '#b9bba8', emissive: '#23291f', emissiveIntensity: 0.3 })), { cast: false, receive: false });
+    var wm = wb.build(c.track(new T.MeshLambertMaterial({ map: wtex, color: '#b9bba8', emissive: '#23291f', emissiveIntensity: 0.3, name: 'agua' })), { cast: false, receive: false });
     if (wm) { c.track(wm.geometry); wm.renderOrder = 2; c.add(wm); c.onUpdate(function (dt) { wtex.offset.y += (dt || 0) * 0.03; wtex.offset.x += (dt || 0) * 0.004; }); }
     // puentes de arcos: parapetos de piedra con arcos ciegos, remate y bolas en las puntas
     BR.forEach(function (zc) {

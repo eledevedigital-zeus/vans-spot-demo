@@ -4,7 +4,7 @@
 
   var C = window.VS_CONFIG, I = window.VS_I18N, L = window.VS_Leads;
   var ui = null, cbs = {}, cur = '', initialized = false;
-  var MENUS = ['lang', 'lead', 'country', 'city', 'rider', 'brief', 'pause', 'end'];
+  var MENUS = ['lang', 'lead', 'country', 'city', 'rider', 'brief', 'pause', 'end', 'classics'];
   var secs = {};
   var isTouch = false;
   var copyTimer = null;
@@ -187,7 +187,8 @@
     try {
       Promise.resolve(API.config(id || 'ar')).then(function (cfg) {
         var list = normBenefits(cfg);
-        if (list && list.length) { C.setBenefits(id || 'ar', list, { site: cfg.site }); cache = {}; }
+        var site = cfg && cfg.country && cfg.country.site;
+        if (list || (cfg && Array.isArray(cfg.tiers))) { C.setBenefits(id || 'ar', list || [], { site: site }); cache = {}; }
         if (cur === 'end' || cur === 'rider') render(cur);
       }, function () { /* modo demo */ });
     } catch (e) { /* nada */ }
@@ -929,6 +930,15 @@
       '<p class="note center-t">' + h(t('guide.boost')) + '</p></div>';
   }
 
+  var MIX = [['sfx', 0.48], ['amb', 0.4], ['crowd', 0.45]];   // volumen normal de cada grupo: el control va de 0 a 200 % de ese valor
+  function mixHtml() {
+    var A = window.VS_Audio; if (!A || !A.getVolume) return '';
+    return '<fieldset class="mix"><legend>' + h(t('audio.title')) + '</legend>' + MIX.map(function (m) {
+      var p = Math.round(Math.min(2, A.getVolume(m[0]) / m[1]) * 50);
+      return '<label><span>' + h(t('audio.' + m[0])) + '</span><input type="range" name="mix-' + m[0] + '" min="0" max="100" step="5" value="' + p + '"></label>';
+    }).join('') + '</fieldset>';
+  }
+
   R.pause = function () {
     var showTilt = isTouch || ('DeviceOrientationEvent' in window && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     return '<div class="panel wide">' + brand(true) +
@@ -940,7 +950,7 @@
       shareBlock() +
       (showTilt ? '<button type="button" class="btn ghost" data-act="tilt" aria-pressed="' + S.tilt + '">' + h(S.tilt ? t('pause.tiltOff') : t('pause.tilt')) + '</button>' : '') +
       (showTilt && S.tilt ? '<button type="button" class="btn ghost small" data-act="recenter">' + h(t('pause.recenter')) + '</button>' : '') +
-      '<p class="note center-t" id="tilt-msg" role="status" aria-live="polite">' + h(S.tiltMsg) + '</p></div>' +
+      '<p class="note center-t" id="tilt-msg" role="status" aria-live="polite">' + h(S.tiltMsg) + '</p>' + mixHtml() + '</div>' +
       guideHtml() + '</div></div>';
   };
 
@@ -1019,11 +1029,41 @@
 
     var notDone = mis && !e.completed;
     if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
-    html += '<div class="stack">' + (notDone ? shareBlock(true) : '') +
-      '<button type="button" class="btn ' + (!notDone && (e.coupon || !(e.eligible && e.eligible.length)) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
+    var decided = !e.loading && (e.coupon || !(e.eligible && e.eligible.length));
+    html += '<div class="stack">' + (decided ? '<button type="button" class="btn primary big" data-act="classics">' + h(t('end.classics')) + '</button>' : '') + (notDone ? shareBlock(!decided) : '') +
+      '<button type="button" class="btn ' + (!decided && !notDone && !(e.eligible && e.eligible.length) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
       (notDone ? '' : shareBlock()) +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
     return html;
+  };
+
+  /* ---------- clásicos: cierre con los modelos que hicieron historia ---------- */
+  function clIndex() { var n = C.classics.length; return ((S.cl || 0) % n + n) % n; }
+  function clUrl(m) { return (m.url && m.url[S.countryId || 'ar']) || curSite().url; }
+  function clMine(m) { return String(S.outfitId || '').indexOf(m.id) === 0; }
+  function clBody() {
+    var i = clIndex(), m = C.classics[i];
+    return '<figure class="cl-fig" data-dir="' + (S.clDir || 1) + '"><span class="cl-year" aria-hidden="true">' + h(m.year) + '</span><img src="' + h(m.img) + '" alt="' + h(m.name) + '" width="800" height="800" draggable="false">' +
+      (clMine(m) ? '<span class="cl-mine">' + h(t('cl.yours')) + '</span>' : '') + '</figure>' +
+      '<div class="cl-txt" aria-live="polite"><span class="cl-tag">' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</span><h2 class="cl-name">' + h(m.name) + '</h2><p>' + h(t('cl.' + m.id + '.d')) + '</p>' +
+      '<a class="btn primary big" href="' + h(clUrl(m)) + '" target="_blank" rel="noopener" title="' + h(t('cl.new')) + '">' + h(t('cl.shop')) + '</a></div>';
+  }
+  function clGo(i, dir) {
+    S.clDir = dir || (i > clIndex() ? 1 : -1); S.cl = i;
+    var b = document.getElementById('cl-body'); if (!b) return;
+    b.innerHTML = clBody();
+    secs.classics.querySelectorAll('.cl-line button').forEach(function (x, k) { x.setAttribute('aria-current', String(k === clIndex())); });
+    safe(function () { if (window.VS_Audio && VS_Audio.ui) VS_Audio.ui('tap'); });
+  }
+  R.classics = function () {
+    var c = S.end && S.end.coupon, cityN = '';
+    safe(function () { var ct = (C.countries || []).filter(function (x) { return x.id === S.countryId; })[0]; var ci = ct.cities.filter(function (x) { return x.id === S.cityId; })[0]; cityN = loc(ci.name); });
+    return '<div class="panel cl">' + '<header class="cl-head"><span class="cl-kick">' + h(t('cl.kicker')) + '</span><h1 class="h1" tabindex="-1">' + h(t('cl.title')) + '</h1>' +
+      (cityN ? '<p class="note">' + h(t('cl.intro', { city: cityN })) + '</p>' : '') +
+      (c ? '<button type="button" class="cl-code" data-act="copy">' + h(t('cl.code')) + ' <b>' + h(c.code) + '</b></button><span id="cp-copy" class="cl-ok" role="status"></span><span id="cp-msg" hidden></span>' : '') + '</header>' +
+      '<div class="cl-stage"><button type="button" class="cl-nav prev" data-act="clPrev" aria-label="' + h(t('cl.prev')) + '">‹</button><div id="cl-body">' + clBody() + '</div><button type="button" class="cl-nav next" data-act="clNext" aria-label="' + h(t('cl.next')) + '">›</button></div>' +
+      '<nav class="cl-line" aria-label="' + h(t('cl.title')) + '">' + C.classics.map(function (m, k) { return '<button type="button" data-act="clTo" data-v="' + k + '" aria-current="' + (k === clIndex()) + '"><i></i><b>' + h(m.year) + '</b><span>' + h(m.name.replace('Classic ', '')) + '</span></button>'; }).join('') + '</nav>' +
+      '<div class="cl-foot"><button type="button" class="btn" data-act="retry">' + h(t('end.retry')) + '</button><button type="button" class="btn ghost" data-act="clBack">' + h(t('cl.back')) + '</button></div></div>';
   };
 
   function doClaim() {
@@ -1248,6 +1288,11 @@
       case 'copy': copyCode(); break;
       case 'share': doShare(); break;
       case 'mute': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
+      case 'classics': S.cl = 0; safe(function () { C.classics.forEach(function (m, k) { if (clMine(m)) S.cl = k; }); }); api.screen('classics'); break;
+      case 'clPrev': clGo(clIndex() - 1, -1); break;
+      case 'clNext': clGo(clIndex() + 1, 1); break;
+      case 'clTo': clGo(parseInt(v, 10)); break;
+      case 'clBack': api.screen('end'); break;
       case 'tutSkip': tutEnd(); break;
       case 'copyLink': copyLink(); break;
     }
@@ -1256,6 +1301,7 @@
   function onInput(e) {
     var el = e.target;
     if (!el || !el.name) return;
+    if (el.name.indexOf('mix-') === 0) { MIX.forEach(function (m) { if (el.name === 'mix-' + m[0]) safe(function () { VS_Audio.setVolume(m[0], el.value / 50 * m[1]); }); }); return; }
     var f = S.form;
     if (el.name === 'name' || el.name === 'email' || el.name === 'age') {
       if (el.name === 'age') { var cleaned = el.value.replace(/\D/g, '').slice(0, 3); if (cleaned !== el.value) el.value = cleaned; }
@@ -1672,6 +1718,10 @@
       window.addEventListener('blur', resetTouch);
       document.addEventListener('visibilitychange', function () { if (document.hidden) resetTouch(); });
       window.addEventListener('audiochange', updateMute);
+      window.addEventListener('keydown', function (ev) { if (cur === 'classics' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); clGo(clIndex() + (ev.key === 'ArrowRight' ? 1 : -1), ev.key === 'ArrowRight' ? 1 : -1); } });
+      var sx = null, sy = 0;
+      ui.addEventListener('pointerdown', function (ev) { sx = cur === 'classics' && ev.target.closest && ev.target.closest('.cl-stage') && !ev.target.closest('a,button') ? ev.clientX : null; sy = ev.clientY; });
+      ui.addEventListener('pointerup', function (ev) { if (sx == null || cur !== 'classics') return; var dx = ev.clientX - sx, dy = ev.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) clGo(clIndex() + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); });
       updateMute();
       initialized = true;
       applyCountry('ar');
