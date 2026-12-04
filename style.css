@@ -663,3 +663,62 @@ kbd.wide { min-width: 130px; }
 @media (min-width: 900px) and (min-height: 521px) { .e2 .e-carr { --cw: 226px; } .e2 .ca-list b { font-size: 28px; } .e2 .ca-list small { min-height: 42px; } .e2 .ca-list i { aspect-ratio: 1; } }
 @media (max-width: 899px) and (min-height: 521px) { .e2 .ca-head h2 { font-size: 21px; } .e2 .coupon .row { flex-wrap: wrap; } .e2 .coupon .row .btn { flex: 1 1 100%; min-height: 46px; font-size: 13px; } .e2 .coupon .note { margin: 4px 0 0; } .e2 .brand.small { transform: scale(.8); margin: -8px 0 4px; } .e2 .cp-label, .e2 .cp-code { margin-top: 2px; margin-bottom: 4px; } }
 @media (max-height: 520px) { .e2 .ca-list .btn { font-size: 11px; letter-spacing: .02em; padding: 4px; } }
+
+/* ---------- v2.4: orden de pantallas y celular horizontal ---------- */
+/* opciones del rider: etiqueta arriba, botones parejos debajo */
+.rinfo { align-items: stretch; min-width: 0; flex: 1 1 auto; }
+.rinfo > .cname { text-align: left; }
+.optrow { display: flex; flex-direction: column; gap: 6px; }
+.optlbl { font: 700 12px var(--head); letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
+.optrow .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 340px; }
+.optrow .seg button { min-width: 0; font-size: 18px; padding: 0 10px; white-space: nowrap; }
+.rinfo .btn.small { align-self: flex-start; }
+@media (max-width: 560px) {
+  .rider-card { flex-direction: column; align-items: stretch; text-align: center; }
+  .rider-card .tt-host { align-self: center; }
+  .rinfo > .cname { text-align: center; }
+  .optrow { align-items: center; }
+  .optrow .seg { max-width: none; }
+  .rinfo .btn.small { align-self: center; }
+}
+/* el crédito del pie solo en la primera pantalla: en las demás tapaba botones */
+#ui:not(:has([data-screen="lang"]:not([hidden]))) .foot { display: none; }
+/* botón de jugar fijo abajo en horizontal: más bajo para no tapar */
+@media (max-height: 520px) {
+  .startbtn, [data-screen="rider"] .btn.primary.big { min-height: 46px; padding-top: 8px; padding-bottom: 8px; font-size: 18px; }
+}
+/* partida en celular horizontal: el centro queda libre para ver el juego */
+@media (max-height: 520px) {
+  .hud-mid { top: calc(var(--sat) + 54px); gap: 4px; }
+  .hud .slots span { width: 30px; height: 34px; font-size: 22px; }
+  .chk { height: 28px; padding: 2px 8px 2px 3px; }
+  .tut { top: calc(var(--sat) + 64px); left: calc(var(--sal) + 10px); right: auto; width: min(34vw, 290px); align-items: stretch; gap: 6px; }
+  .tut-card { width: auto; padding: 8px 12px 8px; text-align: left; background: rgba(0, 0, 0, .62); border-width: 1px; }
+  .tut-card b { font-size: 16px; }
+  .tut-card p { font-size: 12px; margin: 2px 0 6px; }
+  .tut-dots { justify-content: flex-start; }
+  .tut-skip { align-self: flex-start; min-height: 34px; padding: 4px 14px; font-size: 12px; }
+  .pops { top: 22%; }
+  .pop b { font-size: clamp(24px, 5vw, 38px); }
+  .pop span { font-size: clamp(14px, 3vw, 20px); }
+  .pop em { font-size: 14px; }
+  .live { top: 20%; font-size: 20px; }
+}
+@media (max-height: 520px) { .tier { width: min(320px, 40vw); } .tier-lbl { white-space: nowrap; font-size: 10.5px; } }
+@media (max-height: 400px) {
+  .tut { top: calc(var(--sat) + 58px); width: min(28vw, 240px); }
+  .tut-card { padding: 6px 10px; }
+  .tut-card b { font-size: 14px; }
+  .tut-card p { font-size: 11px; line-height: 1.25; margin: 1px 0 4px; }
+  .tut-skip { min-height: 28px; padding: 2px 12px; font-size: 11px; }
+}
+/* títulos de sección centrados y tarjeta del rider pareja */
+.panel .h2 { text-align: center; }
+.rider-card { justify-content: center; gap: 28px; }
+.rinfo { flex: 0 1 380px; }
+/* carrusel del final: encabezado centrado, contador debajo */
+.e-carr .cl-kick { display: block; text-align: center; }
+.ca-head { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; }
+/* pasos de la misión: caja centrada y pareja */
+.msteps { max-width: 440px; margin: 0 auto 16px; padding: 12px 16px 12px 36px; border-radius: 12px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); }
+.e-carr .ca-story { display: block; margin-left: auto; margin-right: auto; }

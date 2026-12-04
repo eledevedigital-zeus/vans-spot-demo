@@ -79,7 +79,9 @@
     repFactor: 0.7, repFloor: 0.2, repRecover: 0.02,
     bucketCap: 800, bucketRate: 60,
     // grind
-    grindTol: 0.6, grindMin: 3.5, grindDrag: 0.7, grindBase: 60, grindRate: 90, grindSlideBonus: 1.25,
+    grindTol: 0.6, grindMin: 3.5,
+    // imán del grind: distancia al costado (sin botón / con botón), margen en las puntas, altura por arriba y por abajo, tirón lateral en el aire
+    grindMagLat: 1.15, grindMagLatHeld: 1.7, grindMagEnds: 1.3, grindMagUp: 0.14, grindMagDown: 0.55, grindPullUp: 1.5, grindPull: 6, grindAutoVy: 1.5, grindEase: 16, grindNoGrab: 0.8, grindSideOut: 0.55, grindDrag: 0.7, grindBase: 60, grindRate: 90, grindSlideBonus: 1.25,
     grindPopEnd: 2.2, grindPopRelease: 0.6, grindJump: 0.85, grindCooldown: 0.35,
     // manual (BMX)
     manualMinSpeed: 2.2, manualMin: 0.6, manualBase: 30, manualRate: 40, manualCap: 500, manualDrag: 0.35,
@@ -184,6 +186,21 @@
         P.grinds.push({ id: f.id, type: f.type, x1: f.x1, z1: f.z1, ux: ux, uz: uz, len: len, h: f.h, w: f.w || 0.1, ob: ob });
       }
     }
+    // tramos de cada pieza de grind tapados por algo más alto (árbol, farol, espalda de una rampa): ahí el grind corta solo
+    var bc = level.__vsBlk;   // se calcula una sola vez por nivel
+    if (!bc) { bc = []; try { Object.defineProperty(level, '__vsBlk', { value: bc, enumerable: false, configurable: true }); } catch (_) { } }
+    for (i = 0; i < P.grinds.length; i++) {
+      var gg = P.grinds[i], blk = [], cur = null, st = 0.1, m = 0.45;
+      if (bc[i]) { gg.blk = bc[i]; continue; }
+      for (var a = 0; a <= gg.len + 1e-6; a += st) {
+        var bx = gg.x1 + gg.ux * a, bz = gg.z1 + gg.uz * a, hit = false, j;
+        for (j = 0; j < P.circles.length && !hit; j++) { var cc = P.circles[j]; if (cc.h > gg.h + 0.2 && Math.hypot(cc.x - bx, cc.z - bz) < cc.r + m) hit = true; }
+        for (j = 0; j < P.obbs.length && !hit; j++) { var oo = P.obbs[j]; if (oo === gg.ob || oo.h <= gg.h + 0.2) continue; var ox = bx - oo.cx, oz = bz - oo.cz; if (Math.abs(ox * oo.ax + oz * oo.az) < oo.hx + m && Math.abs(ox * oo.bx + oz * oo.bz) < oo.hy + m) hit = true; }
+        for (j = 0; j < P.ramps.length && !hit; j++) { var rp = P.ramps[j], ru = (bx - rp.x) * rp.fx + (bz - rp.z) * rp.fz, rv = (bx - rp.x) * rp.lx + (bz - rp.z) * rp.lz; if (Math.abs(rv) < rp.hw + m && ru > -rp.hl - m && ru < rp.hl + m + 0.5 && rampH(rp, ru) > gg.h + 0.15) hit = true; }
+        if (hit) { if (cur) cur[1] = a; else { cur = [a, a]; blk.push(cur); } } else cur = null;
+      }
+      gg.blk = bc[i] = blk;
+    }
     var ck = level.checkers || [];
     for (i = 0; i < ck.length; i++) P.checkers.push({ x: ck[i].x, y: ck[i].y, z: ck[i].z, gold: !!ck[i].gold });
     var pk = level.pickups || [];
@@ -211,7 +228,8 @@
       dir: sp.heading || 0, sup: null, grind: null,
       _P: build(level), _air: null, _pj: false, _pt: false, _p1: false, _p2: false, _p3: false, _th: false, _th1: false, _jh: false, _rep: {}, _bucket: 800,
       _hit: false, _nsx: 0, _nsz: 1, _blockT: 0, _jb: 0, _tq: 0, _tqKey: 'kickflip', _st: 0, _dT: 0, _coyote: 0, _bailT: 0, _grindCd: 0, _fakieT: 0, _manT: 0, _comboT: 0, _lastKey: '', _time: 0,
-      _picked: {}, _landT: -9, _gy: 0, _curbT: 0
+      _picked: {}, _landT: -9, _gy: 0, _curbT: 0,
+      lift: 0, _liftX: 0, fit: false, bailN: null, hint: null, hintReady: false, _impT: -9, _inx: 0, _inz: 0, _noGrab: null, _noGrabT: 0, _ghost: null, _ghostT: 0
     };
     for (var ci = 0; ci < s.checkersTotal; ci++) s.checkerTaken.push(false);
     s.surface = surfaceAt(s, s.x, s.z);
@@ -268,6 +286,7 @@
     if (o.id) {
       if (s.sup && s.sup.id === o.id) return false;
       if (s.grind && s.grind.id === o.id) return false;
+      if (s._ghostT > 0 && s._ghost === o.id) return false;
     }
     return s.y < o.h - 0.03;
   }
@@ -390,7 +409,7 @@
         sumx += nx; sumz += nz;
         s.x += nx * pen; s.z += nz * pen; p1x += nx * pen; p1z += nz * pen; p2x += nx * pen; p2z += nz * pen; any = true;
         var vn = vx * nx + vz * nz;
-        if (vn < 0) { var k1 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k1 * vn * nx; vz -= k1 * vn * nz; if (-vn > imp) imp = -vn; changed = true; }
+        if (vn < 0) { var k1 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k1 * vn * nx; vz -= k1 * vn * nz; if (-vn > imp) { imp = -vn; s._inx = nx; s._inz = nz; s._impT = s._time; } changed = true; }
       }
       for (i = 0; i < P.circles.length; i++) {
         var c = P.circles[i];
@@ -400,7 +419,7 @@
         sumx += cnx; sumz += cnz;
         s.x += cnx * cpen; s.z += cnz * cpen; p1x += cnx * cpen; p1z += cnz * cpen; p2x += cnx * cpen; p2z += cnz * cpen; any = true;
         var cvn = vx * cnx + vz * cnz;
-        if (cvn < 0) { var k2 = (-cvn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k2 * cvn * cnx; vz -= k2 * cvn * cnz; if (-cvn > imp) imp = -cvn; changed = true; }
+        if (cvn < 0) { var k2 = (-cvn > tuning.bounceMin) ? 1 + tuning.bounce : 1; vx -= k2 * cvn * cnx; vz -= k2 * cvn * cnz; if (-cvn > imp) { imp = -cvn; s._inx = cnx; s._inz = cnz; s._impT = s._time; } changed = true; }
       }
       if (!any) break;
     }
@@ -437,6 +456,11 @@
         }
       }
       var q = rampLocal(r, x0, z0), nx, nz;
+      if (Math.abs(q.v) <= r.hw && q.u >= -r.hl && q.u <= r.hl && Math.abs(p.v) <= r.hw && p.u <= r.hl) {
+        if (s.y >= H - 0.02) continue;   // va por arriba de la superficie: sólo la punta rozaría, no es choque
+        if (s.grounded) { s.sup = r; s.y = H; } else landOn(s, { h: H, ref: r });
+        continue;
+      }
       if (Math.abs(q.v) > r.hw) { var sv = q.v >= 0 ? 1 : -1; nx = sv * r.lx; nz = sv * r.lz; }
       else if (q.u < -r.hl) { nx = -r.fx; nz = -r.fz; }
       else { nx = r.fx; nz = r.fz; }
@@ -449,7 +473,7 @@
       else push = Math.max(0, r.hl + Mu - pp.u);
       if (push > 0) { s.x += nx * (push + 1e-3); s.z += nz * (push + 1e-3); }
       var vx = Math.sin(s.dir) * s.speed, vz = Math.cos(s.dir) * s.speed, vn = vx * nx + vz * nz;
-      if (vn < 0) { var k3 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; if (-vn > imp) imp = -vn; setVel(s, vx - k3 * vn * nx, vz - k3 * vn * nz); }
+      if (vn < 0) { var k3 = (-vn > tuning.bounceMin) ? 1 + tuning.bounce : 1; if (-vn > imp) { imp = -vn; s._inx = nx; s._inz = nz; s._impT = s._time; } setVel(s, vx - k3 * vn * nx, vz - k3 * vn * nz); }
     }
     return imp;
   }
@@ -470,8 +494,11 @@
     for (i = 0; i < P.ramps.length; i++) {
       var r = P.ramps[i], p = rampLocal(r, s.x, s.z);
       if (Math.abs(p.u) > r.hl || Math.abs(p.v) > r.hw) continue;
-      var H = rampH(r, p.u);
-      if (H > best.h && prevY >= H - 0.35) best = { h: H, ref: r };
+      var H = rampH(r, p.u), Ht = H, wk = WHEEL[s.vehicle], wx = Math.sin(s.heading) * wk, wz = Math.cos(s.heading) * wk;
+      // toca cuando la primera rueda llega a la superficie (así ni la punta ni la cola se hunden en la rampa)
+      for (var sg = -1; sg <= 1; sg += 2) { var pw = rampLocal(r, s.x + sg * wx, s.z + sg * wz); if (Math.abs(pw.v) <= r.hw && Math.abs(pw.u) <= r.hl) Ht = Math.max(Ht, rampH(r, pw.u)); }
+      Ht = Math.min(Ht, H + 0.5);
+      if (Ht > best.h && prevY >= H - 0.35) best = { h: Ht, ref: r, hc: H };
     }
     return best;
   }
@@ -513,6 +540,7 @@
     var c = s.combo;
     c.count = 0; c.multiplier = 1; c.pending = 0; c.window = 0; s._comboT = 0; s._lastKey = '';
     s._bailT = 1e-4 + 1 / 60; s.bail = s._bailT / tuning.bailTime;
+    s.bailN = s._time - s._impT < 0.3 ? { x: s._inx, z: s._inz } : null;
     s.trick = null; s.manual = false; s._manT = 0; s.spin = 0; s._air = null; s._tq = 0; s.grabbing = false;
     s.speed *= tuning.bailSlow;
     s.stats.bails++;
@@ -631,7 +659,7 @@
   /* ---------- aterrizaje ---------- */
   function landOn(s, sp) {
     var T = tuning, bailing = s._bailT > 0;
-    s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref;
+    s.y = sp.hc != null ? sp.hc : sp.h; s._liftX = sp.hc != null ? sp.h - sp.hc : 0; s.vy = 0; s.grounded = true; s.sup = sp.ref;
     s._gy = sp.ref ? groundH(s._P.level, s.x, s.z) : sp.h;
     var dd = Math.abs(wrap(s.heading - s.dir));
     var atol = T.tiltAlignTol;   // aterrizaje permisivo para todos
@@ -661,65 +689,117 @@
     bmx: { 1: ['pegs', 'Double Peg Grind', 'grindpegs', 1.0], 2: ['feeble', 'Feeble Grind', 'grindfeeble', 1.25], 3: ['icepick', 'Icepick', 'grindicepick', 1.35] }
   };
 
-  function tryGrind(s) {
-    var P = s._P, T = tuning, best = null, bl = 1e9;
+  // Pieza de grind más cercana dentro de un margen lateral (medido desde el borde de la pieza). Deja el detalle en _gn.
+  var _gn = { sa: 0, lat: 0, al: 0 };
+  function grindNear(s, latMax, ends) {
+    var P = s._P, best = null, bl = 1e9;
     for (var i = 0; i < P.grinds.length; i++) {
-      var g = P.grinds[i];
-      var dx = s.x - g.x1, dz = s.z - g.z1;
-      var sa = dx * g.ux + dz * g.uz, lat = Math.abs(-dx * g.uz + dz * g.ux);
-      var tol = Math.max(T.grindTol, (g.type === 'ledge' ? g.w / 2 : 0) + 0.35);
-      if (lat > tol || sa < -0.4 || sa > g.len + 0.4) continue;
-      if (s.y > g.h + 0.3 || s.y < g.h - 0.35 || s.vy > 1.0) continue;
-      if (lat < bl) { bl = lat; best = { g: g, sa: sa }; }
+      var g = P.grinds[i], dx = s.x - g.x1, dz = s.z - g.z1;
+      var sa = dx * g.ux + dz * g.uz;
+      if (sa < -ends || sa > g.len + ends) continue;
+      var lat = -dx * g.uz + dz * g.ux, al = Math.abs(lat) - (g.type === 'ledge' ? g.w / 2 : 0);
+      if (al < 0) al = 0;
+      if (al > latMax || al >= bl) continue;
+      bl = al; best = g; _gn.sa = sa; _gn.lat = lat; _gn.al = al;
     }
-    if (!best) return false;
-    var g2 = best.g, air = s._air, tr = s.trick;
+    return best;
+  }
+
+  function grindBlocked(g, a, m) { var b = g.blk; if (b) for (var i = 0; i < b.length; i++) if (a > b[i][0] - m && a < b[i][1] + m) return true; return false; }
+
+  function grindSlot(s) {
+    return (s._lastSlot === 1 && s._p1) || (s._lastSlot === 2 && s._p2) || (s._lastSlot === 3 && s._p3) ? s._lastSlot : (s._p1 ? 1 : s._p2 ? 2 : s._p3 ? 3 : 1);
+  }
+
+  // Imán: en el aire, cerca de una baranda / banco / cordón, el rider se acerca solo y engancha al caer encima
+  // (sin apretar nada). Con un botón de truco el margen es más amplio y elige el tipo de grind.
+  function tryGrind(s, sdt) {
+    var T = tuning, held = s._th;
+    var g2 = grindNear(s, held ? T.grindMagLatHeld : T.grindMagLat, T.grindMagEnds);
+    if (!g2) return false;
+    if (s.vy > T.grindAutoVy) return false;
+    if (!held && s._noGrabT > 0 && s._noGrab === g2.id) return false;
+    if (s.y < g2.h - T.grindMagDown) return false;
+    var sa = _gn.sa, lat = _gn.lat;
+    if (grindBlocked(g2, clamp(sa, 0, g2.len), 0.5)) return false;
+    if (s.y > g2.h + T.grindMagUp) {
+      // todavía arriba: se va arrimando a la línea de la pieza
+      if (s.y < g2.h + T.grindPullUp && sdt) {
+        var mv = Math.min(Math.abs(lat), T.grindPull * sdt) * (lat > 0 ? 1 : -1);
+        s.x += g2.uz * mv; s.z -= g2.ux * mv;
+      }
+      return false;
+    }
+    var air = s._air, tr = s.trick;
     if (isGrab(tr)) endGrab(s);
     else if (tr && !tr.done && tr.t >= T.tiltLandTol && air && tr.kind !== 'grind') completeFlip(s);
-    var flipped = !!(air && air.list.some(function (it) { return it.kind !== 'grab' && it.kind !== 'nofooter'; }));
     if (air) { if (Math.abs(s.spin) < 0.8 * PI) s.spin = 0; commitAir(s); }
-    var sa2 = clamp(best.sa, 0, g2.len);
+    var sa2 = clamp(sa, 0, g2.len);
     var along = Math.sin(s.dir) * g2.ux + Math.cos(s.dir) * g2.uz;
     var sgn = along > 0.05 ? 1 : along < -0.05 ? -1 : (sa2 < g2.len / 2 ? 1 : -1);
-    var slot = (s._lastSlot === 1 && s._p1) || (s._lastSlot === 2 && s._p2) || (s._lastSlot === 3 && s._p3) ? s._lastSlot : (s._p1 ? 1 : s._p2 ? 2 : 3);
-    var gdef = GRINDS[s.vehicle][slot], name = gdef[1], key = gdef[2];
-    s.grind = { id: g2.id, f: g2, pos: sa2, sgn: sgn, pts: 0, time: 0, name: name, key: key, type: gdef[0], mult: gdef[3] };
+    var gdef = GRINDS[s.vehicle][grindSlot(s)], name = gdef[1], key = gdef[2];
+    // off/dy/ds: lo que faltaba para estar justo encima; se achica solo en un instante (sin salto brusco)
+    s.grind = { id: g2.id, f: g2, pos: sa2, sgn: sgn, pts: 0, time: 0, name: name, key: key, type: gdef[0], mult: gdef[3], off: lat, dy: s.y - g2.h, ds: sa - sa2, auto: !held };
     s.grinding = { featureId: g2.id, t: sa2 / g2.len, grindType: gdef[0] };
     s.speed = Math.max(T.grindMin, s.speed * Math.max(Math.abs(along), 0.7));
-    s.x = g2.x1 + g2.ux * sa2; s.z = g2.z1 + g2.uz * sa2; s.y = g2.h; s.vy = 0;
+    s.vy = 0;
     s.dir = Math.atan2(sgn * g2.ux, sgn * g2.uz);
     s.trick = { name: name, kind: 'grind', key: key, grindType: gdef[0], t: 0, el: 0, dur: 0.25, done: false, doneT: 0 };
     s._air = null; s.spin = 0; s.grounded = false; s.sup = null; s.grabbing = false; s._tq = 0;
+    grindPlace(s);
+    emit(s, { type: 'grindStart', name: name, id: g2.id, auto: !held });
     return true;
   }
+  function grindPlace(s) {
+    var g = s.grind, f = g.f, a = g.pos + g.ds;
+    s.x = f.x1 + f.ux * a - f.uz * g.off; s.z = f.z1 + f.uz * a + f.ux * g.off; s.y = f.h + g.dy;
+  }
 
-  function exitGrind(s, how) {
+  function exitGrind(s, how, side) {
     var T = tuning, g = s.grind; if (!g) return;
     var pts = Math.round((T.grindBase + g.pts) * g.mult * repMul(s, g.key));
     addCombo(s, g.name, 'grind', pts, g.key);
+    g.off = 0; g.dy = 0; g.ds = 0; grindPlace(s);
     s.grind = null; s.grinding = null; s.trick = null;
     var vy = how === 'jump' ? T.jump[s.vehicle] * T.grindJump : how === 'end' ? T.grindPopEnd : T.grindPopRelease;
     releaseToAir(s, how !== 'jump');
     s.vy = vy; s._grindCd = T.grindCooldown;
+    // salida limpia: la pieza no traba la cola al bajar; si sale doblando, se abre hacia ese lado y no vuelve a enganchar sola
+    s._ghost = g.id; s._ghostT = 0.7;
+    if (side) s.dir = wrap(s.dir + side * T.grindSideOut);
+    if (how !== 'jump' || side) { s._noGrab = g.id; s._noGrabT = T.grindNoGrab; }
   }
 
-  function grindStep(s, jp, dt) {
+  function grindStep(s, jp, steer, pr, dt) {
     var T = tuning, g = s.grind, f = g.f;
     g.time += dt;
-    if (jp) { exitGrind(s, 'jump'); return; }
-    if (!s._th) { exitGrind(s, 'release'); return; }
+    if (jp) { exitGrind(s, 'jump', Math.abs(steer) > 0.35 ? (steer > 0 ? 1 : -1) : 0); return; }
+    // equilibrio asistido: no se cae solo ni hace falta mantener nada; otro botón de truco cambia el tipo de grind
+    if (pr) {
+      var gd = GRINDS[s.vehicle][s._lastSlot] || GRINDS[s.vehicle][1];
+      if (gd[2] !== g.key) {
+        g.name = gd[1]; g.key = gd[2]; g.type = gd[0]; g.mult = Math.max(g.mult, gd[3]);
+        s.trick = { name: g.name, kind: 'grind', key: g.key, grindType: g.type, t: 0, el: 0, dur: 0.25, done: false, doneT: 0 };
+        s.grinding.grindType = g.type;
+        emit(s, { type: 'grindStart', name: g.name, id: g.id, auto: false });
+      }
+    }
+    var k = Math.exp(-T.grindEase * dt);
+    g.off *= k; g.dy *= k; g.ds *= k;
+    if (Math.abs(g.off) < 0.004) g.off = 0; if (Math.abs(g.dy) < 0.004) g.dy = 0; if (Math.abs(g.ds) < 0.004) g.ds = 0;
     g.pos += g.sgn * s.speed * dt;
     s.speed = Math.max(T.grindMin, s.speed - T.grindDrag * dt);
     g.pts += T.grindRate * dt;
     if (g.pos < 0 || g.pos > f.len) {
       g.pos = clamp(g.pos, 0, f.len);
-      s.x = f.x1 + f.ux * g.pos; s.z = f.z1 + f.uz * g.pos;
       exitGrind(s, 'end'); return;
     }
-    s.x = f.x1 + f.ux * g.pos; s.z = f.z1 + f.uz * g.pos; s.y = f.h;
+    if (grindBlocked(f, g.pos + g.sgn * 0.5, 0.05)) { exitGrind(s, 'end', s._steer > 0.2 ? 1 : s._steer < -0.2 ? -1 : (g.id.length & 1 ? 1 : -1)); return; }
+    grindPlace(s);
     s.heading = approachAngle(s.heading, s.dir, T.headEase * dt);
     s.trick.el += dt; s.trick.t = Math.min(1, s.trick.el / s.trick.dur);
     s.grinding.t = g.pos / f.len;
+    g.live = Math.round((T.grindBase + g.pts) * g.mult);
   }
 
   /* ---------- manual ---------- */
@@ -738,6 +818,34 @@
     if (s.sup && s.sup.kind === 'ramp') { var rr = s.sup, G = root.VS_Ground, pl = rampLocal(rr, s.x, s.z); target = G && G.rampD ? Math.atan(G.rampD((pl.u + rr.hl) / (2 * rr.hl)) * Math.tan(rr.angle)) : rr.angle; }
     else if (!s.grounded) target = clamp(s.vy * 0.03, -0.35, 0.35);
     s.pitch += (target - s.pitch) * Math.min(1, 12 * dt);
+  }
+
+  // Apoyo del rodado: altura de la superficie bajo la rueda de adelante y la de atrás. Con eso el rider queda siempre
+  // apoyado sobre la rampa (nunca hundido): lift = cuánto sube el dibujo respecto de s.y, pitch = inclinación exacta.
+  var WHEEL = { skate: 0.3, bmx: 0.5 };
+  function wheelH(s, x, z) {
+    var P = s._P, sup = s.sup;
+    for (var i = 0; i < P.ramps.length; i++) {
+      var r = P.ramps[i], p = rampLocal(r, x, z);
+      if (Math.abs(p.v) > r.hw + 0.2) continue;
+      if (sup === r) {
+        if (p.u < -r.hl) return groundH(P.level, x, z);
+        if (p.u > r.hl) { var G = root.VS_Ground; return r.h + (G && G.rampD ? G.rampD(1) : 1) * (r.h - r.y0) / (2 * r.hl) * (p.u - r.hl); }
+        return rampH(r, p.u);
+      }
+      if (!sup && Math.abs(p.v) <= r.hw && p.u >= -r.hl && p.u <= -r.hl + 1.3) return Math.max(s.y, rampH(r, p.u));
+    }
+    return null;
+  }
+  function rampFit(s, dt) {
+    if (!s.grounded || s.grind || (s.sup && s.sup.kind !== 'ramp')) { s.lift += (0 - s.lift) * Math.min(1, 16 * dt); if (Math.abs(s.lift) < 0.002) s.lift = 0; s.fit = false; return false; }
+    var k = WHEEL[s.vehicle], hx = Math.sin(s.heading) * k, hz = Math.cos(s.heading) * k;
+    var hf = wheelH(s, s.x + hx, s.z + hz), hr = wheelH(s, s.x - hx, s.z - hz);
+    if (hf === null && hr === null) { s.lift += (0 - s.lift) * Math.min(1, 16 * dt); if (Math.abs(s.lift) < 0.002) s.lift = 0; s.fit = false; return false; }
+    if (hf === null) hf = s.y; if (hr === null) hr = s.y;
+    s._liftX = s._liftX > 0.004 ? s._liftX * Math.exp(-16 * dt) : 0;
+    s.lift = Math.max(0, (hf + hr) / 2 - s.y) + s._liftX; s.pitch = Math.atan2(hf - hr, 2 * k); s.fit = true;
+    return true;
   }
 
   function launch(s, r) {
@@ -842,7 +950,7 @@
         else if (p.u < -r.hl) { s.sup = null; s.y = s._gy = groundH(s._P.level, s.x, s.z); }
         else s.y = rampH(r, p.u);
       } else if (!insideOb(r.ob, s.x, s.z, T.ledgeKeep)) {
-        s.vy = 0; releaseToAir(s, true);
+        s.vy = 0; releaseToAir(s, true); s._noGrab = r.id; s._noGrabT = T.grindNoGrab;
       } else s.y = r.h;
     } else {
       // piso: sigue la altura del terreno; sube/baja con una rampita corta (sin saltos secos)
@@ -933,16 +1041,20 @@
       s.x += Math.sin(s.dir) * s.speed * sdt; s.z += Math.cos(s.dir) * s.speed * sdt;
       if (s.y > air.maxY) air.maxY = s.y;
 
-      if (s._th && s._grindCd <= 0 && !bailing && tryGrind(s)) return;
+      if (s._grindCd <= 0 && !bailing && tryGrind(s, sdt)) return;
 
       var sp = supportAt(s, prevY);
-      if (s.vy <= 0 && s.y <= sp.h) { landOn(s, sp); clampArea(s); resolveObstacles(s); return; }
-      if (s.vy > 0 && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h) {
-        s.y = sp.h; s.vy = 0; s.grounded = true; s.sup = sp.ref; s.trick = null; s.spin = 0; s._air = null; s.grabbing = false;
+      // la rampa «lo alcanza» subiendo (salto bajito sobre la rampa, con un truco a medias): sigue rodando, no es caída
+      var soft = s.vy <= 0 && s.vy > -3.5 && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h && !bailing && s.trick && !s.trick.done && !isGrab(s.trick) && s.trick.t < T.tiltLandTol &&
+        Math.sin(s.dir) * sp.ref.fx + Math.cos(s.dir) * sp.ref.fz > 0.3;
+      if (s.vy <= 0 && s.y <= sp.h && !soft) { landOn(s, sp); clampArea(s); resolveObstacles(s); return; }
+      if ((s.vy > 0 || soft) && sp.ref && sp.ref.kind === 'ramp' && s.y <= sp.h) {
+        s.y = sp.hc != null ? sp.hc : sp.h; s._liftX = sp.hc != null ? sp.h - sp.hc : 0; s.vy = 0; s.grounded = true; s.sup = sp.ref; s.trick = null; s.spin = 0; s._air = null; s.grabbing = false;
         return;
       }
 
       var aimp = rampCollide(s, x0, z0);
+      if (s.grounded) { clampArea(s); resolveObstacles(s); return; }
       clampArea(s);
       var aimp2 = resolveObstacles(s);
       if (aimp2 > aimp) aimp = aimp2;
@@ -990,11 +1102,19 @@
     }
 
     s._hit = false;
-    if (s.grind) grindStep(s, jp, dt);
+    if (s._noGrabT > 0) s._noGrabT -= dt;
+    if (s._ghostT > 0) s._ghostT -= dt;
+    if (s.grind) grindStep(s, jp, steer, pr1 || pr2 || pr3, dt);
     else if (s.grounded) groundStep(s, steer, drive, dt);
     else airStep(s, steer, dt);
 
-    updatePitch(s, dt);
+    if (!rampFit(s, dt)) updatePitch(s, dt);
+    // aviso para el dibujo: pieza de truco a tiro (hint) y si ya engancharía al caer (hintReady)
+    s.hint = null; s.hintReady = false;
+    if (!s.grind && s._bailT <= 0) {
+      var hg = grindNear(s, 2.4, 3.5);
+      if (hg && !(s._noGrabT > 0 && s._noGrab === hg.id)) { s.hint = hg.id; s.hintReady = !s.grounded && _gn.al <= (s._th ? T.grindMagLatHeld : T.grindMagLat) && s.y >= hg.h - T.grindMagDown; }
+    } else if (s.grind) { s.hint = s.grind.id; s.hintReady = true; }
     var lt = (s._bailT > 0 || !s.grounded) ? 0 : s._st * Math.min(1, Math.abs(s.speed) / 6);
     s.lean += (lt - s.lean) * Math.min(1, 10 * dt);
 

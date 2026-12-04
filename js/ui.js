@@ -25,6 +25,8 @@
     runPromise: null,
     simHints: false,
     gender: 'male',
+    platform: false,
+    platChosen: false,
     character: null,
     tilt: false,
     tiltMsg: '',
@@ -99,12 +101,19 @@
       S.character = ch || fallbackSkater(S.seed, S.gender);
       S.character.gender = S.gender;
     }
+    S.character.platform = S.platform;
     return S.character;
   }
   function setGender(g) {
     S.gender = g === 'female' ? 'female' : 'male';
     safe(function () { window.localStorage.setItem('vansspot.gender', S.gender); });
+    if (!S.platChosen) S.platform = S.gender === 'female';
     S.character = null;
+  }
+  function setPlatform(on) {
+    S.platform = !!on; S.platChosen = true;
+    safe(function () { window.localStorage.setItem('vansspot.platform', S.platform ? '1' : '0'); });
+    if (S.character) S.character.platform = S.platform;
   }
   function newSeed() { S.seed = Math.floor(Math.random() * 4294967295) + 1; S.character = null; }
 
@@ -824,7 +833,7 @@
       host.innerHTML = '';
       host.appendChild(TT.canvas);
       var ch = ensureChar();
-      var key2 = [S.vehicle, S.gender, S.outfitId, ch && (ch.id || ch.seed)].join('|');
+      var key2 = [S.vehicle, S.gender, S.platform ? 'p' : 's', S.outfitId, ch && (ch.id || ch.seed)].join('|');
       if (key2 !== TT.key || !TT.rider) {
         ttDisposeRider();
         TT.rider = R3.create(TT.scene, { vehicle: S.vehicle, outfitId: S.outfitId, character: ch, helmet: false });
@@ -859,20 +868,23 @@
   R.rider = function () {
     var ch = ensureChar();
     var bmx = S.vehicle === 'bmx';
-    var fem = !bmx && S.gender === 'female';
+    var fem = !bmx && S.gender === 'female', plat = !bmx && S.platform;
     var outfits = C.outfits.map(function (o) {
       var sel = o.id === S.outfitId;
       return '<button type="button" class="card outfit' + (sel ? ' sel' : '') + '" role="radio" aria-checked="' + sel + '" data-act="outfit" data-v="' + o.id + '">' +
-        shoeBlock(o, fem) +
-        '<span class="cname">' + h(fem ? t('outfit.f.' + o.id) : loc(o.name)) + '</span>' +
-        (o.tag ? '<span class="ptag">' + h(loc(fem ? o.tagF : o.tag)) + '</span>' : '') +
+        shoeBlock(o, plat) +
+        '<span class="cname">' + h(plat ? t('outfit.f.' + o.id) : loc(o.name)) + '</span>' +
+        (o.tag ? '<span class="ptag">' + h(loc(plat ? o.tagF : o.tag)) + '</span>' : '') +
         '<span class="dots" aria-hidden="true"><i style="background:' + o.clothes.top + '"></i><i style="background:' + o.clothes.pants + '"></i><i style="background:' + o.clothes.cap + '"></i></span>' +
         '</button>';
     }).join('');
-    var cur_o = C.findOutfit(S.outfitId), capTxt = loc(fem ? cur_o.infoF : cur_o.info);
-    var seg = bmx ? '' : '<div class="seg" role="radiogroup" aria-label="' + h(t('rider.who')) + '">' +
-      '<button type="button" role="radio" aria-checked="' + fem + '" title="' + h(t('rider.female')) + '" aria-label="' + h(t('rider.female')) + '" data-act="gender" data-v="female">F</button>' +
-      '<button type="button" role="radio" aria-checked="' + !fem + '" title="' + h(t('rider.male')) + '" aria-label="' + h(t('rider.male')) + '" data-act="gender" data-v="male">M</button></div>';
+    var cur_o = C.findOutfit(S.outfitId), capTxt = loc(plat ? cur_o.infoF : cur_o.info);
+    var seg = bmx ? '' : '<div class="optrow"><span class="optlbl">' + h(t('rider.who')) + '</span><div class="seg" role="radiogroup" aria-label="' + h(t('rider.who')) + '">' +
+      '<button type="button" role="radio" aria-checked="' + fem + '" data-act="gender" data-v="female">' + h(t('rider.female')) + '</button>' +
+      '<button type="button" role="radio" aria-checked="' + !fem + '" data-act="gender" data-v="male">' + h(t('rider.male')) + '</button></div></div>' +
+      '<div class="optrow"><span class="optlbl">' + h(t('rider.sole')) + '</span><div class="seg" role="radiogroup" aria-label="' + h(t('rider.sole')) + '">' +
+      '<button type="button" role="radio" aria-checked="' + !plat + '" data-act="sole" data-v="std">' + h(t('rider.soleStd')) + '</button>' +
+      '<button type="button" role="radio" aria-checked="' + plat + '" data-act="sole" data-v="plat">' + h(t('rider.solePlat')) + '</button></div></div>';
     return '<div class="panel wide">' + backBtn('city') + brand(true) +
       '<h1 class="h1" tabindex="-1">' + h(t('rider.title')) + '</h1>' +
       '<p class="mission-line">' + h(t('mission.short')) + '</p>' +
@@ -1296,6 +1308,7 @@
         S.cityId = v; api.screen('rider'); break;
       case 'vehicle': S.vehicle = v; render('rider', '[data-act="vehicle"][data-v="' + v + '"]'); break;
       case 'gender': setGender(v); render('rider', '[data-act="gender"][data-v="' + v + '"]'); break;
+      case 'sole': setPlatform(v === 'plat'); render('rider', '[data-act="sole"][data-v="' + v + '"]'); break;
       case 'reroll': newSeed(); render('rider', '[data-act="reroll"]'); break;
       case 'outfit': S.outfitId = v; render('rider', '[data-act="outfit"][data-v="' + v + '"]'); break;
       case 'play': api.screen('brief'); break;
@@ -1719,6 +1732,8 @@
       S.lead = L.current();
       if (S.lead && S.lead.lang && !safe(function () { return window.localStorage.getItem('vansspot.lang'); })) setLang(S.lead.lang);
       S.gender = safe(function () { return window.localStorage.getItem('vansspot.gender'); }) === 'female' ? 'female' : 'male';
+      var sp0 = safe(function () { return window.localStorage.getItem('vansspot.platform'); });
+      S.platChosen = sp0 === '1' || sp0 === '0'; S.platform = S.platChosen ? sp0 === '1' : S.gender === 'female';
       newSeed();
       var coarse = safe(function () { return window.matchMedia('(pointer: coarse)').matches; });
       isTouch = !!coarse || (navigator.maxTouchPoints > 0 && !safe(function () { return window.matchMedia('(pointer: fine)').matches; }));

@@ -2400,7 +2400,7 @@
     var ch = normChar(o.character, outfit, vehicle);
     if (o.helmet === false && ch.hat === 'helmet') { ch.hat = 'cap'; ch.hatColor = '#0e0e10'; ch.capBack = false; }   // menús / giratorio: gorra negra con la M
     ch._shoe = outfit.shoe;
-    ch._platform = ch.gender === 'female' && !isB;
+    ch._platform = (ch.platform != null ? !!ch.platform : ch.gender === 'female') && !isB;
     ch._shoeOpts = { color: outfit.shoeColor, accent: outfit.shoeAccent };
     var rnd = rng(hashStr(String(ch.id || ch.name || 'rider') + '|' + vehicle));
 
@@ -2505,8 +2505,15 @@
       if (d.bail > 0 && S.bailPrev <= 0) {
         var sp = Math.sqrt(S.vx * S.vx + S.vz * S.vz), fx = Math.sin(hd), fz = Math.cos(hd);
         if (sp > 0.8) { S.bailDirX = S.vx / sp; S.bailDirZ = S.vz / sp; } else { var sg = d.speed < 0 ? -1 : 1; S.bailDirX = fx * sg; S.bailDirZ = fz * sg; }
+        var vv = Math.max(sp, d.speedAbs), bn = st.bailN;
+        if (bn && (bn.x || bn.z)) {
+          // chocó contra algo: la rodada rebota hacia afuera del obstáculo (nunca termina metido en la rampa o la pared)
+          var bvx = S.bailDirX * vv, bvz = S.bailDirZ * vv, bdn = bvx * bn.x + bvz * bn.z;
+          if (bdn < 0) { bvx -= 1.45 * bdn * bn.x; bvz -= 1.45 * bdn * bn.z; }
+          bvx += bn.x * 1.2; bvz += bn.z * 1.2;
+          var bl = Math.sqrt(bvx * bvx + bvz * bvz) || 1; S.bailDirX = bvx / bl; S.bailDirZ = bvz / bl; vv = Math.min(vv, 1.7);
+        }
         S.bailYaw = angDiff(hd, Math.atan2(S.bailDirX, S.bailDirZ));
-        var vv = Math.max(sp, d.speedAbs);
         S.bailD = clamp(vv * 0.85, 0.3, 2.4); S.bailFast = vv > 1.5 ? 1 : 0;
         S.bailSide = rnd() < 0.5 ? -1 : 1; S.bailVar = (st.bailVar != null ? st.bailVar : (rnd() < 0.4 ? 1 : 0));
         S.bailAx = x + (S.offX || 0); S.bailAz = z + (S.offZ || 0);
@@ -3150,14 +3157,14 @@
       derive(st, dt);
       var d = D, first = !S.init, hd = st.heading || 0;
 
-      root.position.set(st.x || 0, st.y || 0, st.z || 0);
+      root.position.set(st.x || 0, (st.y || 0) + (st.lift || 0), st.z || 0);   // lift: apoyo exacto de las ruedas sobre la rampa (sim.js rampFit)
       root.rotation.y = hd;
       var tp = -(st.pitch || 0);
       if (d.air) tp += -clamp(d.vy * 0.025, -0.2, 0.2) * (d.kind ? 0.35 : 1) * (isB ? 0 : 1);
       var trr = -d.lean * (isB ? 0.36 : 0.3) * clamp(d.speedAbs / 3, 0, 1);
       if (d.grind) { tp = -(st.pitch || 0); trr *= 0.3; }
       if (d.bail > 0) { tp = 0; trr = 0; }
-      if (first) { S.tPitch = tp; S.tRoll = trr; } else { S.tPitch = damp(S.tPitch, tp, 13, dt); S.tRoll = damp(S.tRoll, trr, 9, dt); }
+      if (first) { S.tPitch = tp; S.tRoll = trr; } else { S.tPitch = damp(S.tPitch, tp, st.fit ? 60 : 13, dt); S.tRoll = damp(S.tRoll, trr, 9, dt); }
       // marco visual: corrimiento de la caída + retraso del despegue
       var sh = Math.sin(hd), chd = Math.cos(hd), wy = sstep(0, 0.14, S.bailU) * (1 - sstep(0.78, 0.98, S.bailU));
       tilt.position.set(S.offX * chd - S.offZ * sh, -S.lagY, S.offX * sh + S.offZ * chd);
