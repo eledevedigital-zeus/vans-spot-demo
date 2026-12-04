@@ -246,6 +246,16 @@
     leadsEndpoint: null,
     couponEndpoint: null,
     classics: classics,
+    /* Premio único de la campaña: el mismo cupón para todos, sin importar el puntaje.
+       Para cambiar el código o la fecha, se edita SOLO este bloque. */
+    coupon: {
+      code: 'VANS-GAME',
+      benefit: { es: 'Envío gratis', en: 'Free shipping' },
+      note: { es: 'Acumulable con los beneficios del sitio', en: 'Stacks with other offers on the site' },
+      validUntil: { es: 'Válido hasta el 1 de febrero', en: 'Valid until February 1' },
+      site: 'www.vans.com.ar',
+      url: 'https://www.vans.com.ar/'
+    },
     storeUrl: 'https://www.vans.com.ar/',
     privacyUrl: '#',
     termsUrl: '#',

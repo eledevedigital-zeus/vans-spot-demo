@@ -87,7 +87,7 @@
     data = data || {};
     var email = data.email || (currentLead() && currentLead().email);
     if (!email) return Promise.resolve({ demo: true, error: 'no_lead' });
-    var body = { email: email, country: data.country, levelId: data.levelId, vehicle: data.vehicle };
+    var body = { email: email, country: data.country, levelId: data.levelId, vehicle: data.vehicle, avatar: data.avatar || null };
     var go = function () {
       return request('POST', '/run/start', body, email).then(function (res) {
         if (res && res.runId) runEmail[res.runId] = email;

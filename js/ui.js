@@ -202,11 +202,16 @@
       }, function () { /* modo demo */ });
     } catch (e) { /* nada */ }
   }
+  /* lo que eligió para su personaje: se guarda en la ficha del jugador */
+  function avatarData() {
+    var ch = S.vehicle === 'bmx' ? null : S.character;
+    return { gender: S.vehicle === 'bmx' ? 'maligno' : S.gender, sole: S.vehicle === 'bmx' ? null : (S.platform ? 'plataforma' : 'clasica'), shoe: S.outfitId, rider: ch ? String(ch.id || ch.seed || S.seed) : 'maligno' };
+  }
   function startRun() {
     var API = window.VS_API;
     S.runId = null;
     if (API && typeof API.runStart === 'function') {
-      S.runPromise = Promise.resolve(API.runStart({ email: S.lead && S.lead.email, country: S.countryId, levelId: S.levelId, vehicle: S.vehicle }))
+      S.runPromise = Promise.resolve(API.runStart({ email: S.lead && S.lead.email, country: S.countryId, levelId: S.levelId, vehicle: S.vehicle, avatar: avatarData() }))
         .then(function (r) { S.runId = (r && r.runId) || null; return r; }, function () { return null; });
     } else S.runPromise = Promise.resolve(null);
   }
@@ -1021,29 +1026,12 @@
     }
     if (e.score > 0 && e.score >= e.best) html += '<div class="newbest">' + h(t('end.newBest')) + '</div>';
 
-    var top = 0, i;
-    if (e.loading) {
-      html += '<p class="intro">' + h(t('end.validating')) + '</p>';
-    } else if (e.coupon) {
-      html += couponHtml(e);
-      top = 99;
-    } else if (e.eligible && e.eligible.length) {
-      html += chooseHtml(e);
-      top = Math.max.apply(null, e.eligible);
-    } else if (tiers.length) {
-      html += '<div class="coupon miss"><p class="intro">' + h(t('end.missing', { n: fmt(Math.max(0, tiers[0].points - e.score)), name: benefitName(tiers[0]) })) + '</p></div>';
-    }
-    if (!e.loading && !e.coupon) {
-      var next = null;
-      for (i = 0; i < tiers.length; i++) if (tiers[i].points > e.score) { next = tiers[i]; break; }
-      if (next && e.eligible && e.eligible.length) html += '<p class="note center-t">' + h(t('end.next', { n: fmt(next.points - e.score), name: benefitName(next) })) + '</p>';
-    }
+    html += '<p class="note center-t prize-line">' + h(t('end.prizeLine')) + '</p>';
 
     var notDone = mis && !e.completed;
     if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
-    var decided = !e.loading && (e.coupon || !(e.eligible && e.eligible.length));
-    html += '</div>' + (e.loading ? '' : carrHtml()) + '<div class="stack e-acc">' + (notDone ? shareBlock(!decided) : '') +
-      '<button type="button" class="btn ' + (!decided && !notDone && !(e.eligible && e.eligible.length) ? 'primary big' : '') + '" data-act="retry">' + h(t('end.retry')) + '</button>' +
+    html += '</div>' + carrHtml() + '<div class="stack e-acc">' + (notDone ? shareBlock(false) : '') +
+      '<button type="button" class="btn" data-act="retry">' + h(t('end.retry')) + '</button>' +
       (notDone ? '' : shareBlock()) +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
     return html;
@@ -1061,7 +1049,18 @@
         return '<li><a href="' + h(clUrl(m)) + '" target="_blank" rel="noopener" draggable="false" title="' + h(t('cl.new')) + '"><i><img src="' + h(m.img) + '" alt="" width="800" height="800" draggable="false">' + (clMine(m) ? '<em>' + h(t('cl.yours')) + '</em>' : '') + '</i>' +
           '<small>' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</small><b>' + h(m.name.replace('Classic ', '')) + '</b><span class="btn primary">' + h(t('cl.shop')) + '</span></a></li>';
       }).join('') + '</ul><button type="button" class="cl-nav next" data-act="caNext" aria-label="' + h(t('cl.next')) + '">›</button></div>' +
-      '<button type="button" class="ca-story" data-act="classics">' + h(t('end.classics')) + '</button></section>';
+      '<button type="button" class="ca-story" data-act="classics">' + h(t('end.classics')) + '</button>' + ticketHtml() + '</section>';
+  }
+  /* ---------- cupón único: ticket plateado debajo del carrusel ---------- */
+  function ticketHtml() {
+    var cp = C.coupon;
+    return '<div class="ticket" role="group" aria-label="' + h(t('tk.aria')) + '">' +
+      '<div class="tk-l"><span class="tk-kick">' + h(t('tk.kicker')) + '</span><b class="tk-ben">' + h(loc(cp.benefit)) + '</b>' +
+      '<span class="tk-sub">' + h(loc(cp.note)) + '</span><span class="tk-date">' + h(loc(cp.validUntil)) + ' · ' + h(cp.site) + '</span></div>' +
+      '<div class="tk-r"><span class="tk-lbl">' + h(t('tk.code')) + '</span><b class="tk-code" id="cp-code">' + h(cp.code) + '</b>' +
+      '<div class="tk-btns"><button type="button" class="btn tk-copy" id="cp-copy" data-act="copy">' + h(t('end.copy')) + '</button>' +
+      '<a class="btn primary tk-go" href="' + h(cp.url) + '" target="_blank" rel="noopener">' + h(t('tk.go', { site: cp.site.replace(/^www[.]/, '') })) + '</a></div>' +
+      '<span class="tk-msg" id="cp-msg" role="status"></span></div></div>';
   }
   function caPasos() {
     var u = document.getElementById('ca-list'); if (!u || !u.firstElementChild) return;
@@ -1196,7 +1195,7 @@
   /* ---------- validación del formulario ---------- */
   function validateField(name, silent) {
     var f = S.form, msg = '';
-    if (name === 'name') { if (!f.name.trim()) msg = t('lead.err.name'); }
+    if (name === 'name') { if (f.name.trim().split(/\s+/).filter(Boolean).length < 2) msg = t('lead.err.name'); }
     else if (name === 'email') { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) msg = t('lead.err.email'); }
     else if (name === 'age') {
       var a = parseInt(f.age, 10);
@@ -1236,7 +1235,7 @@
 
   /* ---------- copiar ---------- */
   function copyCode() {
-    var code = S.end && S.end.coupon && S.end.coupon.code;
+    var code = C.coupon && C.coupon.code;
     if (!code) return;
     var done = function (ok) {
       var btn = $('#cp-copy'), msg = $('#cp-msg');
@@ -1499,7 +1498,10 @@
     var tk = nt ? nt.points + ':' + Math.floor(score / 10) : 'done';
     if (cache.tier !== tk) {
       cache.tier = tk;
-      if (nt) {
+      if (C.coupon) {
+        hud['h-fill'].style.width = '100%';
+        hud['h-tier'].textContent = t('hud.prize');
+      } else if (nt) {
         var base = 0, tiers = C.couponTiers;
         for (var j = 0; j < tiers.length; j++) if (tiers[j].points < nt.points) base = tiers[j].points;
         hud['h-fill'].style.width = (clamp((score - base) / Math.max(1, nt.points - base), 0, 1) * 100).toFixed(1) + '%';
