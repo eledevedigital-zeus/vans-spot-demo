@@ -797,3 +797,10 @@ kbd.wide { min-width: 130px; }
 .rhint { font: 500 12px var(--body); color: rgba(255, 255, 255, .7); max-width: 34ch; line-height: 1.35; }
 .rinfo .btn.small + .rhint { margin-top: -4px; }
 @media (max-width: 560px) { .rhint { align-self: center; text-align: center; } }
+/* sin completar VANS: invitación a reintentar, sin cupón */
+.prize.miss { background: linear-gradient(160deg, #2a2b2f, #17181b); border: 2px dashed rgba(255, 255, 255, .45); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+.prize.miss .pz-kick { color: #ff6b76; }
+.prize.miss .pz-t { font-size: clamp(22px, 3.2vw, 28px); }
+.pz-sub { font: 500 13px var(--body); color: rgba(255, 255, 255, .8); max-width: 36ch; line-height: 1.35; }
+.prize.miss .pz-btn { background: var(--red); color: #fff; border-color: var(--red); }
+.mprize { margin: 0 auto 12px; max-width: 440px; padding: 10px 14px; border-radius: 12px; background: rgba(200, 16, 46, .18); border: 1px solid rgba(255, 107, 118, .5); font-weight: 700; text-align: center; }

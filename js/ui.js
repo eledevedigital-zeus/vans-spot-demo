@@ -924,6 +924,7 @@
       slotsHtml('big on-all') +
       (cheerTxt ? '<p class="cheer">' + h(cheerTxt) + '</p>' : '') +
       '<p class="intro mission-txt">' + h(t('mission.body')) + '</p>' +
+      '<p class="mprize">' + h(t('mission.prize')) + '</p>' +
       '<ol class="msteps"><li>' + h(t('mission.step1')) + '</li><li>' + h(t('mission.step2')) + '</li><li>' + h(t('mission.step3')) + '</li></ol>' +
       '<p class="note center-t">' + h(t('mission.looks', { site: site })) + '</p>' +
       '<p class="note center-t">' + h(t('mission.invite')) + '</p>' +
@@ -1026,20 +1027,25 @@
     }
     if (e.score > 0 && e.score >= e.best) html += '<div class="newbest">' + h(t('end.newBest')) + '</div>';
 
-    html += '<div class="prize"><span class="pz-kick">' + h(t('end.prizeKick')) + '</span><b class="pz-t">' + h(t('end.prizeLine')) + '</b>' +
+    // regla de la campaña: el cupón es solo para quien completa VANS dentro del tiempo
+    var win = !!e.completed;
+    if (win) html += '<div class="prize"><span class="pz-kick">' + h(t('end.prizeKick')) + '</span><b class="pz-t">' + h(t('end.prizeLine')) + '</b>' +
       '<button type="button" class="btn pz-btn" data-act="toTicket">' + h(t('end.prizeBtn')) + ' <span aria-hidden="true">↓</span></button></div>';
+    else html += '<div class="prize miss"><span class="pz-kick">' + h(t('end.missKick')) + '</span><b class="pz-t">' + h(t('end.missLine')) + '</b>' +
+      '<span class="pz-sub">' + h(t('end.missSub')) + '</span>' +
+      '<button type="button" class="btn pz-btn" data-act="retry">' + h(t('end.retry')) + '</button></div>';
 
     var notDone = mis && !e.completed;
     if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
-    html += '</div>' + carrHtml() + '<div class="stack e-acc">' + (notDone ? shareBlock(false) : '') +
-      '<button type="button" class="btn" data-act="retry">' + h(t('end.retry')) + '</button>' +
+    html += '</div>' + carrHtml(win) + '<div class="stack e-acc">' + (notDone ? shareBlock(false) : '') +
+      (win ? '<button type="button" class="btn" data-act="retry">' + h(t('end.retry')) + '</button>' : '') +
       (notDone ? '' : shareBlock()) +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button></div></div>';
     return html;
   };
 
   /* ---------- carrusel de clásicos, a la vista en el resultado ---------- */
-  function carrHtml() {
+  function carrHtml(win) {
     var L2 = C.classics.map(function (m, k) { return [m, k]; });
     L2.sort(function (a, b) { return (clMine(b[0]) ? 1 : 0) - (clMine(a[0]) ? 1 : 0) || a[1] - b[1]; });
     return '<section class="e-carr" aria-label="' + h(t('cl.title')) + '"><span class="cl-kick">' + h(t('cl.kicker')) + '</span>' +
@@ -1050,7 +1056,7 @@
         return '<li><a href="' + h(clUrl(m)) + '" target="_blank" rel="noopener" draggable="false" title="' + h(t('cl.new')) + '"><i><img src="' + h(m.img) + '" alt="" width="800" height="800" draggable="false">' + (clMine(m) ? '<em>' + h(t('cl.yours')) + '</em>' : '') + '</i>' +
           '<small>' + h(m.year) + ' · ' + h(t('cl.' + m.id + '.t')) + '</small><b>' + h(m.name.replace('Classic ', '')) + '</b><span class="btn primary">' + h(t('cl.shop')) + '</span></a></li>';
       }).join('') + '</ul><button type="button" class="cl-nav next" data-act="caNext" aria-label="' + h(t('cl.next')) + '">›</button></div>' +
-      '<button type="button" class="ca-story" data-act="classics">' + h(t('end.classics')) + '</button>' + ticketHtml() + '</section>';
+      '<button type="button" class="ca-story" data-act="classics">' + h(t('end.classics')) + '</button>' + (win ? ticketHtml() : '') + '</section>';
   }
   /* ---------- cupón único: ticket plateado debajo del carrusel ---------- */
   function ticketHtml() {
