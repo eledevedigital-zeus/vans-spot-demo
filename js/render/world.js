@@ -628,6 +628,32 @@ window.VS_World = (() => {
     g.fillStyle = '#3fa66b'; g.beginPath(); g.ellipse(64, 30, 14, 6, -0.4, 0, 7); g.fill();
     g.restore();
   }
+  // Cartel de comercio. Se dibuja pre-compensado para el cuadro donde va (NAME_AR = ancho/alto en metros): la letra conserva su proporción.
+  // El texto se mide en el canvas y se achica hasta entrar; fondo con luz interior (cartel retroiluminado), doble borde y sombra.
+  const NAME_AR = 3.6, SERIF = "Georgia,'Times New Roman',serif";
+  function fitFont(g, text, face, size, maxW, weight = '') { let s = size; for (; s > 10; s -= 2) { g.font = `${weight}${s}px ${face}`; if (g.measureText(text).width <= maxW) break; } return s; }
+  function shopSign(g, x, y, w, h, text, o) {
+    const dw = h * NAME_AR;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.scale(w / dw, 1);
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, o.bg2 || o.bg); gr.addColorStop(1, o.bg); g.fillStyle = gr; g.fillRect(0, 0, dw, h);
+    const rg = g.createRadialGradient(dw / 2, h * 0.45, h * 0.1, dw / 2, h * 0.45, dw * 0.55); rg.addColorStop(0, 'rgba(255,255,255,.26)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, dw, h);
+    g.lineJoin = 'round'; g.strokeStyle = o.line || o.fg; g.lineWidth = h * 0.05; g.strokeRect(h * 0.075, h * 0.075, dw - h * 0.15, h - h * 0.15);
+    g.globalAlpha = 0.5; g.lineWidth = h * 0.016; g.strokeRect(h * 0.15, h * 0.15, dw - h * 0.3, h - h * 0.3); g.globalAlpha = 1;
+    const pad = o.icon ? h * 0.92 : h * 0.36;
+    fitFont(g, text, o.face || FONT, Math.round(h * (o.size || 0.56)), dw - pad * 2, o.weight || '');
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = o.shadow || 'rgba(0,0,0,.32)'; g.fillText(text, dw / 2 + h * 0.022, h * 0.53 + h * 0.028);
+    g.fillStyle = o.fg; g.fillText(text, dw / 2, h * 0.53);
+    if (o.icon === 'cross') for (const cx of [h * 0.56, dw - h * 0.56]) { g.fillRect(cx - h * 0.17, h / 2 - h * 0.058, h * 0.34, h * 0.116); g.fillRect(cx - h * 0.058, h / 2 - h * 0.17, h * 0.116, h * 0.34); }
+    if (o.icon === 'flag') for (const [k, cx] of [[0, h * 0.2], [1, dw - h * 0.2 - h * 0.3]]) ['#1e8449', '#f4f1ea', '#c0392b'].forEach((cc, q) => { g.fillStyle = cc; g.fillRect(cx + q * h * 0.1, h * 0.3, h * 0.1, h * 0.4); });
+    g.restore();
+  }
+  const SHOP_SIGNS = {
+    vans: ['VANS STORE', { bg: '#c81a29', bg2: '#e2303f', fg: '#ffffff' }], cafe: ['CAFÉ', { bg: '#ecdcb6', bg2: '#f8efd6', fg: '#4a2c1d', face: SERIF, weight: 'italic 700 ', size: 0.62, shadow: 'rgba(74,44,29,.2)' }],
+    farmacia: ['FARMACIA', { bg: '#eef5f0', bg2: '#ffffff', fg: '#0f7a45', icon: 'cross', shadow: 'rgba(15,122,69,.2)' }], pizzeria: ['PIZZERÍA', { bg: '#6b1218', bg2: '#8c1d24', fg: '#ffd98f', icon: 'flag' }],
+    skate: ['SKATE SHOP', { bg: '#c81a29', bg2: '#e2303f', fg: '#ffffff' }], libreria: ['LIBRERÍA', { bg: '#eedfb9', bg2: '#f8efd6', fg: '#22324f', face: SERIF, weight: '700 ', size: 0.54, shadow: 'rgba(34,50,79,.2)' }],
+    kiosco: ['KIOSCO', { bg: '#ecbb35', bg2: '#f8d86a', fg: '#8a1f2b', shadow: 'rgba(138,31,43,.22)' }],
+  };
   function signsAtlas() {
     return canvasTex(1024, 2048, (g) => {
       SIGN_ROWS.forEach((t, i) => {
@@ -687,10 +713,7 @@ window.VS_World = (() => {
         else { g.fillStyle = '#ffffff'; g.font = 'bold 34px Arial, Helvetica, sans-serif'; g.fillText(SITE, k * 256 + 128, y + 66, 240); }
       }
     } else if (i === 14) { // nombres de locales en cuartos
-      [['VANS STORE', '#D3202F', '#fff'], ['CAFÉ', '#2f5d3a', '#f6ecd2'], ['FARMACIA', '#f4f1e8', '#1e7a3c'], ['PIZZERÍA', '#6b1d24', '#ffd98f']].forEach(([n, bg, fg], k) => {
-        g.fillStyle = bg; g.fillRect(k * 256, y, 256, 128); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 6; g.strokeRect(k * 256 + 3, y + 3, 250, 122);
-        g.fillStyle = fg; g.font = `62px ${FONT}`; g.fillText(n, k * 256 + 128, y + 66, 230);
-      });
+      ['vans', 'cafe', 'farmacia', 'pizzeria'].forEach((id, k) => shopSign(g, k * 256, y, 256, 128, SHOP_SIGNS[id][0], SHOP_SIGNS[id][1]));
     }
   }
 
@@ -700,14 +723,23 @@ window.VS_World = (() => {
     return canvasTex(512, 512, (g) => {
       MARQUEE_WORDS.forEach((wd, i) => {
         const y = i * 64, hue = [356, 20, 210, 330, 45, 280, 150, 5][i];
-        g.fillStyle = `hsl(${hue},70%,22%)`; g.fillRect(0, y, 512, 64);
+        const gr = g.createLinearGradient(0, y, 0, y + 64); gr.addColorStop(0, `hsl(${hue},72%,27%)`); gr.addColorStop(1, `hsl(${hue},70%,17%)`); g.fillStyle = gr; g.fillRect(0, y, 512, 64);
         g.fillStyle = '#ffe9a8'; for (let k = 0; k < 32; k++) { g.beginPath(); g.arc(8 + k * 16, y + 6, 3, 0, 7); g.arc(8 + k * 16, y + 58, 3, 0, 7); g.fill(); }
-        g.fillStyle = '#fff3d6'; g.font = `46px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.shadowColor = '#ffb347'; g.shadowBlur = 10; g.fillText(wd, 256, y + 33, 470); g.shadowBlur = 0;
+        g.fillStyle = `hsl(${hue},60%,10%)`; g.fillRect(48, y + 13, 416, 38); g.strokeStyle = '#ffd98a'; g.lineWidth = 2; g.strokeRect(49, y + 14, 414, 36);     // tablero de letras
+        fitFont(g, wd, FONT, 34, 384); g.fillStyle = '#fff3d6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.shadowColor = '#ffb347'; g.shadowBlur = 9; g.fillText(wd, 256, y + 34); g.shadowBlur = 0;
       });
     }, { text: true });
   }
-  const marqueeUV = (i) => { const r = i % MARQUEE_WORDS.length, v1 = 1 - r / 8, v0 = 1 - (r + 1) / 8; return [[0, v0], [1, v0], [1, v1], [0, v1]]; };
+  const marqueeUV = (i, u0 = 0, u1 = 1) => { const r = i % MARQUEE_WORDS.length, v1 = 1 - r / 8, v0 = 1 - (r + 1) / 8; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
+  // Frente de marquesina sin estirar la letra: el tablero va al centro con su proporción (8:1) y los costados se completan con tramos de lamparitas.
+  function marqueeFront(b, F, mw, y0, y1, z, word) {
+    const cw = (y1 - y0) * 8;
+    if (mw <= cw) { const u = Math.max(0.42, mw / cw / 2); fquad(b, F, -mw / 2, y0, mw / 2, y1, z, '#ffffff', marqueeUV(word, 0.5 - u, 0.5 + u)); return; }
+    fquad(b, F, -cw / 2, y0, cw / 2, y1, z, '#ffffff', marqueeUV(word));
+    const ws = (mw - cw) / 2, n = Math.max(1, Math.round(ws / (cw / 16))), sw = ws / n, uv = marqueeUV(word, 0, 1 / 16);
+    for (const sx of [-1, 1]) for (let i = 0; i < n; i++) { const x = sx * (cw / 2 + i * sw + sw / 2); fquad(b, F, x - sw / 2, y0, x + sw / 2, y1, z, '#ffffff', uv); }
+  }
 
   function makeContext(lv) {
     const M = makeMaterials(), bs = {};
@@ -1121,18 +1153,27 @@ window.VS_World = (() => {
     });
   }
 
+  // Toldo de lona a rayas: caída curva con sombreado hacia el borde, faldón festoneado con ribete, cajón contra la pared, barra de frente y brazos.
   function awning(c, F, w, colr, y = 3.42, out = 1.35) {
-    const sb = c.b('solid'), N = 6, P = (k) => { const a = k / N * Math.PI / 2; return [y - (1 - Math.cos(a)) * 0.5, 0.06 + Math.sin(a) * out]; }, c2 = new T.Color(col(colr)).lerp(col('#f4f1ea'), 0.82), m = Math.max(4, Math.round(w / 0.55)), sw = w / m;
+    const sb = c.b('solid'), mb = c.b('metal'), N = 6, DL = detailLevel(c), P = (k) => { const a = k / N * Math.PI / 2; return [y - (1 - Math.cos(a)) * 0.5, 0.06 + Math.sin(a) * out]; };
+    const c1 = new T.Color(col(colr)), c2 = c1.clone().lerp(col('#f4f1ea'), 0.82), dk = c1.clone().multiplyScalar(0.62), m = Math.max(4, Math.round(w / 0.55)), sw = w / m;
+    const sh = [c1, c2].map(q => { const o = []; for (let k = 0; k <= N; k++) o.push(q.clone().multiplyScalar(1.04 - 0.24 * k / N)); return o; });
+    const e = P(N), q = (x, yy, dz = 0.004) => lp(F, x, yy, e[1] + dz);
     for (let j = 0; j < m; j++) {
-      const x0 = -w / 2 + j * sw, x1 = x0 + sw, cc = j % 2 ? c2 : col(colr);
-      for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1); sb.quad(lp(F, x0, b[0], b[1]), lp(F, x1, b[0], b[1]), lp(F, x1, a[0], a[1]), lp(F, x0, a[0], a[1]), cc); }
-      const e = P(N), xm = (x0 + x1) / 2, q = (x, yy) => lp(F, x, yy, e[1] + 0.004);
+      const x0 = -w / 2 + j * sw, x1 = x0 + sw, S = sh[j % 2];
+      for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1); sb.quad(lp(F, x0, b[0], b[1]), lp(F, x1, b[0], b[1]), lp(F, x1, a[0], a[1]), lp(F, x0, a[0], a[1]), S[k]); }
+      const xm = (x0 + x1) / 2, cc = S[N];
       sb.quad(q(x0, e[0] - 0.16), q(x1, e[0] - 0.16), q(x1, e[0]), q(x0, e[0]), cc); sb.tri(q(x0, e[0] - 0.16), q(xm, e[0] - 0.27), q(x1, e[0] - 0.16), cc);
+      if (DL > 0) sb.tri(q(x0 + sw * 0.16, e[0] - 0.175, 0.007), q(xm, e[0] - 0.235, 0.007), q(x1 - sw * 0.16, e[0] - 0.175, 0.007), j % 2 ? c1 : c2);   // festón con el color cruzado
     }
-    const e = P(N); for (const sx of [-1, 1]) rod(c.b('metal'), F, [sx * w * 0.47, y - 0.55, 0.05], [sx * w * 0.47, e[0], e[1]], 0.02, '#8d9599', G.cyl6);
-    if (detailLevel(c) > 1) {                                                                           // grosor de la tela, varilla del borde y faldón lateral
-      const dk = new T.Color(col(colr)).multiplyScalar(0.72);
-      for (const sx of [-1, 1]) for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1), x = sx * w / 2; sb.tri(lp(F, x, a[0], a[1]), lp(F, x, b[0], b[1]), lp(F, x, y + 0.02 - k * 0.0, 0.06), dk); }
+    sb.quad(q(-w / 2, e[0] - 0.165, 0.007), q(w / 2, e[0] - 0.165, 0.007), q(w / 2, e[0] - 0.135, 0.007), q(-w / 2, e[0] - 0.135, 0.007), dk);                    // ribete del faldón
+    sb.quad(q(-w / 2, e[0] - 0.022, 0.007), q(w / 2, e[0] - 0.022, 0.007), q(w / 2, e[0] + 0.004, 0.007), q(-w / 2, e[0] + 0.004, 0.007), dk);
+    for (const sx of [-1, 1]) rod(mb, F, [sx * w * 0.47, y - 0.55, 0.05], [sx * w * 0.47, e[0], e[1]], 0.02, '#8d9599', G.cyl6);
+    if (DL > 0) box(sb, F, 0, y + 0.05, 0.1, w + 0.08, 0.12, 0.16, dk);                                                                              // cajón
+    if (DL > 1) {                                                                                         // laterales de lona, barra de frente y brazo del medio
+      for (const sx of [-1, 1]) for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1), x = sx * w / 2; sb.tri(lp(F, x, a[0], a[1]), lp(F, x, b[0], b[1]), lp(F, x, y + 0.02, 0.06), dk); }
+      rod(mb, F, [-w / 2, e[0] - 0.01, e[1] - 0.02], [w / 2, e[0] - 0.01, e[1] - 0.02], 0.018, '#aab1b5', G.cyl6);
+      if (w > 5) rod(mb, F, [0, y - 0.55, 0.05], [0, e[0], e[1]], 0.018, '#8d9599', G.cyl6);
     }
   }
   const flatQ = (b, F, x0, y0, x1, y1, z, hex) => b.quad(lp(F, x0, y0, z), lp(F, x1, y0, z), lp(F, x1, y1, z), lp(F, x0, y1, z), hex);
@@ -1148,7 +1189,16 @@ window.VS_World = (() => {
     if (o.check) { const n = Math.max(6, Math.round(w / 0.2)); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) flatQ(sb, F, -w / 2 + w * i / n, y - h / 2 + j * 0.1, -w / 2 + w * (i + 1) / n, y - h / 2 + (j + 1) * 0.1, zf + 0.008, (i + j) & 1 ? '#f4f1ea' : '#111111'); }
     return zf;
   }
-  const MARQ = { cafe: { body: '#4a2c1d', trim: '#d8b071', spots: 1 }, farmacia: { body: '#0f5c3c', trim: '#e9f3ec', light: '#d8ffe6', spots: 1 }, libreria: { body: '#22324f', trim: '#caa765', spots: 1 }, kiosco: { body: '#8a1f2b', trim: '#f0c64a', bulbs: 1 }, skate: { body: '#0d0d0d', trim: '#f4f1ea', check: 1, h: 1.06, y: 3.86 }, vans: { body: '#0d0d0d', trim: '#D3202F', check: 1, h: 1.06, y: 3.86 } };
+  // Cartel sobre la marquesina: cuadro de proporción fija (NAME_AR) con chapa de respaldo y filete luminoso alrededor.
+  function nameQuad(c, b, F, mw, yc, zm, uv, o) {
+    const w = Math.min(2.6, mw - 0.36), h = w / NAME_AR, x = w / 2, y0 = yc - h / 2, y1 = yc + h / 2, z = zm + 0.014;
+    fquad(b, F, -x, y0, x, y1, z, '#fff', uv);
+    if (detailLevel(c) < 1) return;
+    const gb = c.b('glow'), t = 0.024, lt = (o && o.light) || '#ffe7b8';
+    flatQ(gb, F, -x - t, y1, x + t, y1 + t, z, lt); flatQ(gb, F, -x - t, y0 - t, x + t, y0, z, lt); flatQ(gb, F, -x - t, y0, -x, y1, z, lt); flatQ(gb, F, x, y0, x + t, y1, z, lt);
+    box(c.b('solid'), F, 0, yc, zm + 0.004, w + 0.14, h + 0.14, 0.012, (o && o.trim) || '#c9a25a');
+  }
+  const MARQ = { cafe: { body: '#4a2c1d', trim: '#d8b071', spots: 1 }, farmacia: { body: '#0f5c3c', trim: '#e9f3ec', light: '#d8ffe6', spots: 1 }, libreria: { body: '#22324f', trim: '#caa765', spots: 1 }, pizzeria: { body: '#22352a', trim: '#e6c46a', bulbs: 1 }, kiosco: { body: '#8a1f2b', trim: '#f0c64a', bulbs: 1 }, skate: { body: '#0d0d0d', trim: '#f4f1ea', check: 1, h: 1.06, y: 3.86 }, vans: { body: '#0d0d0d', trim: '#D3202F', check: 1, h: 1.06, y: 3.86 } };
   // vidriera: en calidad alta se ve el interior con profundidad; en celular, un panel luminoso liso
   W.shopGlass = function (c, F, x0, y0, x1, y1, z, color) {
     const b = c.b('interior'), n = Math.max(1, Math.round((x1 - x0) / 2.6)), o = Math.floor(Math.abs(F.elements[12] * 3 + F.elements[14] * 5)); b.phase = LIGHT.steady;
@@ -1164,8 +1214,8 @@ window.VS_World = (() => {
     let kind = rnd(); const sg = c.b('signs'), half = L >= 9 ? 1 : 0.5, u0 = rnd() < 0.5 ? 0 : 1 - half;
     box(sb, F, 0, 1.6, 0.04, L - 0.7, 3.1, 0.08, '#1d2328');                                        // marco
     if ((lot.front === 'W' || lot.front === 'E') && lot.onPlay && avenueShop(c, lot, fr, base, rnd)) kind = 2;
-    if (kind < 0.3) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(10, u0, u0 + half, 2)); const zm = marquee(c, F, Math.min(L - 0.5, L * 0.6 + 1.2), MARQ.skate); fquad(sg, F, -Math.min(2.4, L * 0.3), 3.64, Math.min(2.4, L * 0.3), 4.22, zm + 0.014, '#fff', signUV(14, 0, 0.25)); }
-    else if (kind < 0.6) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(12, u0, u0 + half, 2)); const q = 1 + Math.floor(rnd() * 3), zm = marquee(c, F, Math.min(L - 0.5, L * 0.56 + 1.2), [MARQ.cafe, MARQ.cafe, MARQ.farmacia, MARQ.libreria][q]); fquad(sg, F, -Math.min(2.2, L * 0.28), 3.62, Math.min(2.2, L * 0.28), 4.2, zm + 0.014, '#fff', signUV(14, q * 0.25, q * 0.25 + 0.25)); }
+    if (kind < 0.3) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(10, u0, u0 + half, 2)); const mw = Math.min(L - 0.5, L * 0.6 + 1.2), zm = marquee(c, F, mw, MARQ.skate); nameQuad(c, sg, F, mw, 3.97, zm, signUV(14, 0, 0.25), MARQ.skate); }
+    else if (kind < 0.6) { fquad(sg, F, -(L - 0.9) / 2, 0.12, (L - 0.9) / 2, 3.08, 0.09, '#fff', signUV(12, u0, u0 + half, 2)); const q = 1 + Math.floor(rnd() * 3), mq = [MARQ.cafe, MARQ.cafe, MARQ.farmacia, MARQ.pizzeria][q], mw = Math.min(L - 0.5, L * 0.56 + 1.2), zm = marquee(c, F, mw, mq); nameQuad(c, sg, F, mw, 3.92, zm, signUV(14, q * 0.25, q * 0.25 + 0.25), mq); }
     else if (kind < 0.85) W.shopGlass(c, F, -(L - 0.9) / 2, 0.1, (L - 0.9) / 2, 3.1, 0.14, pick(rnd, ['#e9b56a', '#f2cf8c', '#d99a55', '#f6e2b8', '#c9dbe6']));
     else if (kind < 1) box(sb, F, 0, 1.6, 0.06, L - 0.9, 3.0, 0.14, '#2a333a');
     if (lot.h > 9) for (let x = -L / 2 + 1.8; x < L / 2 - 1; x += 3.6) if (rnd() < 0.22) {           // aire acondicionado bajo una ventana
@@ -1212,7 +1262,7 @@ window.VS_World = (() => {
     const r = (x0, y0, x1, y1) => [[x0 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y1 / 512], [x1 / 1024, 1 - y0 / 512], [x0 / 1024, 1 - y0 / 512]];
     if (kind === 'logo') return r(0, 0, 512, 226); if (kind === 'hours') return r(512, 0, 1024, 226);
     if (kind === 'otw') return r(512, 226, 1024, 256);
-    if (kind === 'streak') return r(0, 256, 256, 512); return r(256 + i * 256, 256, 512 + i * 256, 512);
+    if (kind === 'streak') return r(0, 256, 256, 512); return r(261 + i * 256, 301, 507 + i * 256, 467);
   }
   function vinylAtlas() {
     return canvasTex(1024, 512, (g) => {
@@ -1222,10 +1272,7 @@ window.VS_World = (() => {
       g.fillText('LUN A SÁB  10 A 20 H', 768, 70, 480); g.fillText('DOM  12 A 19 H', 768, 140, 480); g.font = 'bold 34px Arial, sans-serif'; g.fillText(SITE, 768, 192, 480);
       g.font = `28px ${FONT}`; g.fillText('O F F   T H E   W A L L', 768, 242, 500);
       const gr = g.createLinearGradient(0, 256, 256, 512); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,.22)'); gr.addColorStop(0.42, 'rgba(255,255,255,.05)'); gr.addColorStop(0.6, 'rgba(255,255,255,.16)'); gr.addColorStop(0.66, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 256, 256, 256);
-      [['SKATE SHOP', '#D3202F'], ['LIBRERÍA', '#24533a'], ['KIOSCO', '#1f3b73']].forEach(([t, bg], i) => {
-        const x = 256 + i * 256; g.fillStyle = bg; g.fillRect(x + 4, 300, 248, 168); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(x + 14, 310, 228, 148);
-        g.fillStyle = '#fff'; g.font = `56px ${FONT}`; g.fillText(t, x + 128, 386, 220);
-      });
+      ['skate', 'libreria', 'kiosco'].forEach((id, i) => shopSign(g, 260 + i * 256, 300, 248, 168, SHOP_SIGNS[id][0], SHOP_SIGNS[id][1]));
     }, { text: true });
   }
   // Vidriera completa (frente sobre la avenida): fondo iluminado, estantes y plintos con zapatillas 3D (instanciadas),
@@ -1277,7 +1324,7 @@ window.VS_World = (() => {
       awning(c, F, L * 0.88, '#111111', 3.42, 0.9);
       fquad(sg, F, -L * 0.44, 2.78, L * 0.44, 2.92, 0.975, '#fff', signUV(15));
       if (type === 'vans' || type === 'flagship') { box(sb, F, 0, 3.92, 0.22, Math.min(L - 0.4, 7.4), 0.72, 0.1, '#0d0d0d'); fquad(pb, F, -Math.min(L - 0.6, 7.2) / 2, 3.6, Math.min(L - 0.6, 7.2) / 2, 4.25, 0.28, '#fff', promoUV('store')); }
-      else { const zm = marquee(c, F, Math.min(L - 0.4, 4.6), MARQ.skate); fquad(vb, F, -1.3, 3.66, 1.3, 4.31, zm + 0.014, '#fff', vinUV('name', 0)); }
+      else { const mw = Math.min(L - 0.4, 4.6), zm = marquee(c, F, mw, MARQ.skate); nameQuad(c, vb, F, mw, 3.97, zm, vinUV('name', 0), MARQ.skate); }
       if (type === 'flagship') {                                                            // flagship: pilares de damero y logo gigante
         for (const sx of [-1, 1]) for (let j = 0; j < 8; j++) box(sb, F, sx * (L / 2 - 0.25), 0.28 + j * 0.52, 0.3, 0.45, 0.52, 0.12, j % 2 ? '#111' : '#f4f1ea');
         { const lw = Math.min(L - 1.2, 4.4), lh = lw * LOGO_AR; box(sb, F, 0, 4.95 + lh / 2, 0.25, lw + 0.5, lh + 0.4, 0.12, '#0d0d0d'); fquad(vb, F, -lw / 2, 4.95, lw / 2, 4.95 + lh, 0.32, '#fff', vinUV('logo')); }
@@ -1298,9 +1345,8 @@ window.VS_World = (() => {
       }
       if (type === 'farmacia') { const gb2 = c.b('glow'); box(gb2, F, x1 - 0.3, 4.75, 0.35, 0.6, 0.2, 0.06, '#2ecc71'); box(gb2, F, x1 - 0.3, 4.75, 0.35, 0.2, 0.6, 0.06, '#2ecc71'); }
       const nm = { cafe: [14, 1], farmacia: [14, 2], libreria: ['v', 1], kiosco: ['v', 2] }[type];
-      const zm = nm ? marquee(c, F, Math.min(L - 0.4, 4.8), MARQ[type] || MARQ.cafe) : 0.2;
-      if (nm && nm[0] === 'v') fquad(vb, F, -1.3, 3.56, 1.3, 4.26, zm + 0.014, '#fff', vinUV('name', nm[1]));
-      else if (nm) fquad(sg, F, -1.6, 3.62, 1.6, 4.2, zm + 0.014, '#fff', signUV(14, nm[1] * 0.25, nm[1] * 0.25 + 0.25));
+      const mq = MARQ[type] || MARQ.cafe, mw = Math.min(L - 0.4, 4.8), zm = nm ? marquee(c, F, mw, mq) : 0.2;
+      if (nm) nameQuad(c, nm[0] === 'v' ? vb : sg, F, mw, 3.92, zm, nm[0] === 'v' ? vinUV('name', nm[1]) : signUV(14, nm[1] * 0.25, nm[1] * 0.25 + 0.25), mq);
       awning(c, F, L * 0.88, pick(rnd, PALETTE.awnings), 3.42, 0.9);
     }
     for (let x = x0; x <= x1 + 0.01; x += Wd / Math.max(1, Math.round(Wd / 2.2))) bevelBox(sb, F, x, 1.62, 0.5, 0.08, 2.95, 0.09, 0.02, '#1b1f22');   // carpintería
@@ -1450,16 +1496,18 @@ window.VS_World = (() => {
     screenT += dt; if (screenT < 5) return; screenT = 0;
     screenSlide = (screenSlide + 1) % 4; screenTex.offset.y = 0.75 - screenSlide * 0.25;
   }
-  function vansStore(c, lot, fr, rnd, flagship) {
+  // o.wall: color del frente (por defecto negro). o.lite: todo lo impreso sale del atlas del local (sin vinilos, vidrio, afiche de vereda ni cartelito),
+  // para no sumar mallas en una ciudad que no las tenía. Lo usa el local de Venice, que llama a esta misma función desde su modelo.
+  function vansStore(c, lot, fr, rnd, flagship, o = {}) {
     lot.vansStore = true;
     (W.vansStores = W.vansStores || []).push({ x: fr.x, z: fr.z, nx: fr.n[0], nz: fr.n[1], L: fr.L, flagship: !!flagship });
     const F = fr.F, L = fr.L, sb = c.b('solid'), mb = c.b('metal'), gb = c.b('glow'), st = c.b('store'), gl = c.b('glass'), vb = c.b('vinyl'), sg = c.b('signs'), pb = c.b('promo'), sh = c.b('shows');
-    const D = 0.85, BLK = '#141516', PLY = '#c8935a', RED = '#D3202F', DL = detailLevel(c);
+    const D = 0.85, BLK = '#141516', WALL = o.wall || BLK, lite = !!o.lite, PLY = '#c8935a', RED = '#D3202F', DL = detailLevel(c);
     const dw = Math.min(2.6, L * 0.3), dx1 = L / 2 - 0.5, dx0 = dx1 - dw, wx0 = -L / 2 + 0.4, wx1 = dx0 - 0.3, wc = (wx0 + wx1) / 2, ww = wx1 - wx0, ec = (dx0 + dx1) / 2;
     // ---- fachada de paneles negros con remate y juntas
-    box(sb, F, 0, 4.4, D / 2, L, 1.6, D + 0.05, BLK);
+    box(sb, F, 0, 4.4, D / 2, L, 1.6, D + 0.05, WALL);
     box(sb, F, 0, 5.24, D / 2 + 0.03, L + 0.08, 0.09, D + 0.14, '#232527'); box(sb, F, 0, 3.78, D + 0.035, L - 0.3, 0.025, 0.02, '#f4f1ea');
-    for (let x = -L / 2 + 1.5; x < L / 2; x += 1.5) box(mb, F, x, 4.5, D + 0.03, 0.02, 1.4, 0.01, '#0a0a0a');
+    for (let x = -L / 2 + 1.5; x < L / 2; x += 1.5) box(mb, F, x, 4.5, D + 0.03, 0.02, 1.4, 0.01, o.wall ? '#b9ad94' : '#0a0a0a');
     // ---- alero: losa negra con frente de damero, filete rojo, luz por debajo y tensores
     { const out = 0.95, n = Math.max(8, Math.round((L - 0.1) / 0.15)), w = L - 0.1;
       box(sb, F, 0, 3.66, D + out / 2, w, 0.1, out, '#111111'); box(sb, F, 0, 3.6, D + out - 0.03, w, 0.3, 0.06, '#111111');
@@ -1469,7 +1517,7 @@ window.VS_World = (() => {
       if (DL > 0) for (let x = -L / 2 + 0.9; x < L / 2 - 0.5; x += 1.3) { cyl(mb, F, x, 3.585, D + out * 0.5, 0.07, 0.03, '#1b1d1f', G.cyl6); box(gb, F, x, 3.565, D + out * 0.5, 0.09, 0.012, 0.09, '#fff6e0'); }   // spots embutidos
       for (const sx of [-1, 1]) rod(mb, F, [sx * L * 0.4, 4.95, D + 0.04], [sx * L * 0.4, 3.72, D + out - 0.1], 0.018, '#2b2e30', G.cyl6); }
     // ---- pilares, zócalo y dintel
-    box(sb, F, -L / 2 + 0.2, 1.8, D / 2, 0.4, 3.6, D, BLK); box(sb, F, L / 2 - 0.25, 1.8, D / 2, 0.5, 3.6, D, BLK); box(sb, F, dx0 - 0.15, 1.8, D / 2, 0.3, 3.6, D, BLK);
+    box(sb, F, -L / 2 + 0.2, 1.8, D / 2, 0.4, 3.6, D, WALL); box(sb, F, L / 2 - 0.25, 1.8, D / 2, 0.5, 3.6, D, WALL); box(sb, F, dx0 - 0.15, 1.8, D / 2, 0.3, 3.6, D, WALL);
     box(sb, F, wc, 0.15, D / 2, ww, 0.3, D, BLK); box(mb, F, wc, 0.31, D - 0.01, ww, 0.025, 0.03, '#8d9599');
     // ---- cartel: placa roja con el logo blanco (se lee de lejos), sobre la entrada o centrado en el flagship; y bandera lateral
     { const lw = Math.min(flagship ? 2.85 : 2.6, L * 0.4), lh = lw * 196 / 376, cx = clamp(flagship ? 0 : ec - 0.2, -L / 2 + lw / 2 + 0.25, L / 2 - lw / 2 - 0.25);
@@ -1477,11 +1525,11 @@ window.VS_World = (() => {
       fquad(st, F, cx - lw / 2, 4.5 - lh / 2, cx + lw / 2, 4.5 + lh / 2, D + 0.125, '#fff', stUV('F'));
       if (DL > 0) for (const k of [-0.32, 0.32]) { rod(mb, F, [cx + k * lw, 5.2, D + 0.05], [cx + k * lw, 5.34, D + 0.5], 0.014, '#1b1d1f', G.cyl6); cyl(mb, F, cx + k * lw, 5.31, D + 0.52, 0.055, 0.12, '#1b1d1f', G.cyl6); }
       const ox = flagship ? wx0 + 0.2 : wc, tw = Math.min(ww - 0.6, 3.6);
-      if (!flagship && tw > 1.6) fquad(vb, F, ox - tw / 2, 4.5 - tw * 15 / 512, ox + tw / 2, 4.5 + tw * 15 / 512, D + 0.04, '#fff', vinUV('otw'));
+      if (!flagship && !o.wall && tw > 1.6) fquad(vb, F, ox - tw / 2, 4.5 - tw * 15 / 512, ox + tw / 2, 4.5 + tw * 15 / 512, D + 0.04, '#fff', vinUV('otw'));
       const bx = -L / 2 + 0.12, Fb = new T.Matrix4().multiplyMatrices(F, frameAt(bx, D + 0.62, Math.PI / 2));
       rod(mb, F, [bx, 4.86, D], [bx, 4.86, D + 1.0], 0.022, '#2b2e30', G.cyl6); rod(mb, F, [bx, 4.02, D], [bx, 4.02, D + 1.0], 0.022, '#2b2e30', G.cyl6);
       box(sb, F, bx, 4.44, D + 0.62, 0.07, 0.8, 0.72, RED);
-      for (const R of [Fb, new T.Matrix4().multiplyMatrices(Fb, new T.Matrix4().makeRotationY(Math.PI))]) fquad(vb, R, -0.3, 4.44 - 0.3 * LOGO_AR, 0.3, 4.44 + 0.3 * LOGO_AR, 0.037, '#fff', vinUV('logo')); }
+      for (const R of [Fb, new T.Matrix4().multiplyMatrices(Fb, new T.Matrix4().makeRotationY(Math.PI))]) { if (lite) fquad(st, R, -0.33, 4.44 - 0.172, 0.33, 4.44 + 0.172, 0.037, '#fff', stUV('F')); else fquad(vb, R, -0.3, 4.44 - 0.3 * LOGO_AR, 0.3, 4.44 + 0.3 * LOGO_AR, 0.037, '#fff', vinUV('logo')); } }
     // ---- interior: fondo de multilaminado, cielorraso con riel de spots, tira LED y piso claro
     box(sb, F, 0, 1.78, 0.11, L - 0.5, 3.4, 0.04, PLY);
     box(sb, F, 0, 3.57, D / 2, L - 0.4, 0.06, D, '#1c1d1f'); box(sb, F, wc, 0.31, D / 2 - 0.05, ww, 0.02, D - 0.2, '#d8d2c6');
@@ -1519,11 +1567,11 @@ window.VS_World = (() => {
       }
       const mw = Math.min(ww - 0.5, 4.2); fquad(st, F, wc - mw / 2, 3.0, wc + mw / 2, 3.0 + mw / 4 * 0.55, D - 0.01, '#fff', stUV('A'));
       // vidrio, carpintería negra y reflejo suave arriba (no tapa las zapatillas)
-      box(gl, F, wc, 1.92, D - 0.03, ww, 3.2, 0.03, '#fff');
+      if (!lite) box(gl, F, wc, 1.92, D - 0.03, ww, 3.2, 0.03, '#fff');
       box(mb, F, wc, 3.52, D - 0.03, ww, 0.07, 0.07, BLK);
       { const np = Math.max(1, Math.round(ww / 2.6)); for (let i = 0; i <= np; i++) box(mb, F, wx0 + ww * i / np, 1.92, D - 0.02, 0.06, 3.2, 0.07, BLK);
-        if (DL > 1) for (let i = 0; i < np; i++) { const a = wx0 + ww * i / np, b = a + ww / np; fquad(vb, F, a + (b - a) * 0.5, 2.3, b - 0.05, 3.5, D - 0.008, '#fff', vinUV('streak')); } }
-      if (DL > 1) fquad(vb, F, wx1 - 1.25, 0.42, wx1 - 0.15, 0.9, D - 0.008, '#fff', vinUV('hours')); }
+        if (DL > 1 && !lite) for (let i = 0; i < np; i++) { const a = wx0 + ww * i / np, b = a + ww / np; fquad(vb, F, a + (b - a) * 0.5, 2.3, b - 0.05, 3.5, D - 0.008, '#fff', vinUV('streak')); } }
+      if (DL > 1 && !lite) fquad(vb, F, wx1 - 1.25, 0.42, wx1 - 0.15, 0.9, D - 0.008, '#fff', vinUV('hours')); }
     // ---- entrada: portal, hojas de vidrio corridas, pared de suela waffle con zapatillas, estantes con LED, damero
     { fquad(st, F, ec - 0.7, 0.35, ec + 0.7, 3.15, 0.14, '#fff', stUV('D'));
       for (let r = 0; r < 4; r++) for (const sx of [-0.33, 0.33]) {
@@ -1539,13 +1587,13 @@ window.VS_World = (() => {
       fquad(st, F, dx0 + 0.1, 3.0, dx1 - 0.1, 3.0 + (dw - 0.2) / 4 * 0.66, 0.15, '#fff', stUV('B'));
       box(mb, F, ec, 3.52, D - 0.03, dw, 0.07, 0.07, BLK);
       { const lw2 = dw * 0.26; for (const sd of [-1, 1]) { const x = ec + sd * (dw / 2 - lw2 / 2 - 0.02);                           // hojas corridas a los costados
-          box(gl, F, x, 1.76, D - 0.06, lw2, 3.44, 0.025, '#fff'); for (const e of [-1, 1]) box(mb, F, x + e * lw2 / 2, 1.76, D - 0.06, 0.045, 3.44, 0.05, BLK);
+          if (!lite) box(gl, F, x, 1.76, D - 0.06, lw2, 3.44, 0.025, '#fff'); for (const e of [-1, 1]) box(mb, F, x + e * lw2 / 2, 1.76, D - 0.06, 0.045, 3.44, 0.05, BLK);
           box(mb, F, x, 0.07, D - 0.06, lw2, 0.1, 0.05, BLK); rod(mb, F, [x - sd * (lw2 / 2 - 0.12), 0.95, D], [x - sd * (lw2 / 2 - 0.12), 1.65, D], 0.02, '#c9ced1', G.cyl6); }
-        if (DL > 0) fquad(sh, F, ec + dw / 2 - lw2 + 0.04, 1.75, ec + dw / 2 - 0.08, 1.75 + (lw2 - 0.12) * 0.25, D - 0.04, '#fff', showsUV('abierto')); }
+        if (DL > 0 && !lite) fquad(sh, F, ec + dw / 2 - lw2 + 0.04, 1.75, ec + dw / 2 - 0.08, 1.75 + (lw2 - 0.12) * 0.25, D - 0.04, '#fff', showsUV('abierto')); }
       // piso de damero que sale a la vereda, felpudo con el logo y panel de damero en el lateral
       for (let i = 0; i * 0.3 < dw - 0.01; i++) for (let j = 0; j < 5; j++) box(sb, F, dx0 + i * 0.3 + 0.15, 0.006, j * 0.3 + 0.15, 0.3, 0.012, 0.3, (i + j) % 2 ? '#111111' : '#f4f1ea');
       box(sb, F, ec, 0.016, D + 1.02, Math.min(1.5, dw - 0.5), 0.03, 0.7, '#161616');
-      { const a = lp(F, ec - 0.5, 0.034, D + 1.24), b = lp(F, ec + 0.5, 0.034, D + 1.24), d = lp(F, ec + 0.5, 0.034, D + 1.24 - LOGO_AR), e = lp(F, ec - 0.5, 0.034, D + 1.24 - LOGO_AR); vb.quad(a, b, d, e, '#fff', vinUV('logo')); }
+      if (!lite) { const a = lp(F, ec - 0.5, 0.034, D + 1.24), b = lp(F, ec + 0.5, 0.034, D + 1.24), d = lp(F, ec + 0.5, 0.034, D + 1.24 - LOGO_AR), e = lp(F, ec - 0.5, 0.034, D + 1.24 - LOGO_AR); vb.quad(a, b, d, e, '#fff', vinUV('logo')); }
       for (let j = 0; j < 11; j++) for (let i = 0; i < 2; i++) box(sb, F, L / 2 - 0.4 + i * 0.25, 0.17 + j * 0.31, D + 0.005, 0.25, 0.31, 0.01, (i + j) % 2 ? '#111111' : '#f4f1ea'); }
     // ---- vereda del local: macetas negras con plantas, banco de multilaminado y cartel de vereda (pegados al frente)
     if (DL > 0) {
@@ -1554,12 +1602,13 @@ window.VS_World = (() => {
       PL(wx0 - 0.02); PL(dx0 - 0.15);
       if (ww > 5) { const bxc = wx0 + 1.25;                                                                                    // banco
         bevelBox(sb, F, bxc, 0.44, D + 0.34, 1.5, 0.07, 0.4, 0.02, '#d9b17c'); for (const sx of [-0.6, 0.6]) box(sb, F, bxc + sx, 0.2, D + 0.34, 0.06, 0.4, 0.36, '#17181a'); box(sb, F, bxc, 0.408, D + 0.535, 1.5, 0.012, 0.012, RED); }
-      if (ww > 5) { const ax = dx0 - 0.15 - 0.85, Fa = new T.Matrix4().multiplyMatrices(F, frameAt(ax, D + 0.5, -0.25));                       // cartel de vereda
+      if (ww > 5 && !lite) { const ax = dx0 - 0.15 - 0.85, Fa = new T.Matrix4().multiplyMatrices(F, frameAt(ax, D + 0.5, -0.25));                       // cartel de vereda
         for (const sd of [-1, 1]) { const Fs = new T.Matrix4().multiplyMatrices(Fa, place(null, 0, 0, sd * 0.19, 1, 1, 1, sd < 0 ? Math.PI : 0, 0.19));
           box(sb, Fs, 0, 0.5, 0, 0.6, 0.98, 0.035, '#151515'); fquad(pb, Fs, -0.26, 0.3, 0.26, 0.82, 0.02, '#fff', promoUV('poster', (Math.abs(Math.round(fr.x + fr.z)) + (sd > 0 ? 1 : 0)) % 4)); fquad(vb, Fs, -0.13, 0.845, 0.13, 0.845 + 0.26 * LOGO_AR, 0.02, '#fff', vinUV('logo')); } }
     }
     { const p = lp(F, ec, 3.2, D + 0.5); c.halo(p[0], p[1], p[2], '#ffe9c4'); }
   }
+  W.vansStore = vansStore;
   // Una malla instanciada por modelo de zapatilla (detalle alto de VS_Riders si está disponible).
   // Simplifica por agrupamiento de vértices (celda en metros): para lo que se ve chico y repetido.
   function decimate(c, geo, cell) {
@@ -1876,11 +1925,12 @@ window.VS_World = (() => {
     if (!lot.onPlay) return;
     const barCfg = (W.cityLife[c.level.id] || {}).bar;
     if (barCfg && Math.hypot(fr.x - barCfg.x, fr.z - barCfg.z) < barCfg.L / 2 + fr.L / 2) return;   // el bar notable ocupa esa fachada
+    if (lot.vansStore) return;                                                        // el local Vans ocupa la planta baja: sin marquesina que le tape el cartel
     const F = fr.F, L = fr.L, sb = c.b('solid'), gb = c.b('glow'), mb = c.b('marquee');
     const mw = Math.min(L * 0.82, 12), word = Math.floor(rnd() * 8);
     box(sb, F, 0, 4.75, 1.3, mw, 0.75, 2.6, '#5a1f22');                               // marquesina
     box(sb, F, 0, 5.2, 1.3, mw + 0.2, 0.12, 2.8, '#c9a24a');
-    fquad(mb, F, -mw / 2, 4.38, mw / 2, 5.12, 2.62, '#ffffff', marqueeUV(word));
+    marqueeFront(mb, F, mw, 4.38, 5.12, 2.62, word);
     const bulb = '#ffe6a3';
     let k = 0;
     for (let x = -mw / 2 + 0.2; x <= mw / 2 - 0.2; x += 0.45, k++) { gb.phase = k * 0.25; box(gb, F, x, 4.33, 2.62, 0.13, 0.13, 0.13, bulb); gb.phase = 0.5 - k * 0.25; box(gb, F, x, 5.17, 2.62, 0.13, 0.13, 0.13, bulb); }

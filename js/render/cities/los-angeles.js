@@ -217,28 +217,28 @@
   });
 
   // ------------------------------------------------------------------ modelos de colliders
+  // Local Vans del Boardwalk: el mismo frente que el resto de las ciudades (W.vansStore: cartel rojo Off The Wall, vidriera con zapatillas,
+  // entrada con pared waffle) sobre una casita de Venice: revoque claro, franja roja, deck de madera, tablas de surf y guirnalda de luces.
   W.models['vans-popup'] = safe('vans-popup', function (c, k) {
-    const A = LA(c), F = c.frameAt(k.x, k.z, k.rot || 0), sb = c.b('solid'), gb = c.b('glow'), w = k.w, d = k.d, h = k.h, zf = d / 2;
-    c.box(sb, F, 0, h / 2, 0, w, h, d, '#17181a');
-    c.box(sb, F, 0, h + 0.1, 0, w + 0.5, 0.2, d + 0.5, '#d3202f');
-    c.box(sb, F, 0, h + 0.45, 0, w * 0.6, 0.5, d * 0.6, '#c9ccc9');
-    // vidrieras iluminadas con estante de zapatillas
-    for (const [x0, x1] of [[-w / 2 + 0.45, -1.1], [1.1, w / 2 - 0.45]]) {
-      W.shopGlass(c, F, x0, 0.55, x1, 3.0, zf + 0.03, '#ffe2b0');
-      c.box(sb, F, (x0 + x1) / 2, 1.25, zf + 0.14, x1 - x0 - 0.2, 0.05, 0.26, '#f2f0ea'); c.box(sb, F, (x0 + x1) / 2, 2.05, zf + 0.14, x1 - x0 - 0.2, 0.05, 0.26, '#f2f0ea');
-      for (let x = x0 + 0.4; x < x1 - 0.3; x += 0.62) for (const [y, ch] of [[1.34, x % 2 > 1], [2.14, x % 2 < 1]]) {
-        c.box(sb, F, x, y + 0.07, zf + 0.14, 0.4, 0.14, 0.2, ch ? '#f4f4f4' : '#161616'); c.box(sb, F, x, y + 0.02, zf + 0.14, 0.42, 0.04, 0.22, '#f4f4f4');
-      }
-      for (const xx of [x0, x1]) c.box(sb, F, xx, 1.8, zf + 0.06, 0.1, 2.6, 0.08, '#0c0c0c');
-    }
-    fq(sb, F, -0.95, 0.1, 0.95, 2.9, zf + 0.04, '#0f1c24'); fq(gb, F, -0.8, 0.3, 0.8, 2.7, zf + 0.05, '#d9f1ff');
-    c.box(sb, F, 0, 1.4, zf + 0.07, 0.05, 2.6, 0.05, '#0c0c0c');
-    fq(A.shop, F, -w / 2 + 0.3, 3.35, w / 2 - 0.3, 4.35, zf + 0.05, '#ffffff', sUV(15));                         // cartel VANS · VENICE BEACH
-    for (let i = 0, n = Math.round(w / 0.5); i < n; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) fq(sb, F, -w / 2 + i * w / n, j * 0.28, -w / 2 + (i + 1) * w / n, (j + 1) * 0.28, zf + 0.06, '#ffffff'); // damero al pie
-    for (let i = 0, n = 10; i < n; i++) { const x0 = -w / 2 - 0.1 + i * (w + 0.2) / n, x1 = x0 + (w + 0.2) / n; sb.quad(lp(F, x0, 3.3, zf + 0.05), lp(F, x1, 3.3, zf + 0.05), lp(F, x1, 2.9, zf + 1.3), lp(F, x0, 2.9, zf + 1.3), i % 2 ? '#ffffff' : '#d3202f'); } // toldo
+    const A = LA(c), F = c.frameAt(k.x, k.z, k.rot || 0), sb = c.b('solid'), gb = c.b('glow'), w = k.w, d = k.d, zf = d / 2, D = 0.85, H = 5.2, WALL = '#efe6d2', RED = '#d3202f';
+    c.box(sb, F, 0, H / 2, -D / 2, w, H, d - D, WALL);                                                              // cuerpo (el frente lo arma vansStore)
+    c.box(sb, F, 0, 4.25, -D / 2 - 0.02, w + 0.05, 0.42, d - D + 0.06, RED);                                        // franja roja que da la vuelta
+    c.box(sb, F, 0, H + 0.06, -D / 2, w + 0.3, 0.12, d - D + 0.3, '#2a2c2e'); c.box(sb, F, -w * 0.2, H + 0.4, -0.6, w * 0.3, 0.6, d * 0.3, '#c9ccc9');
+    const Fs = new T.Matrix4().multiplyMatrices(F, new T.Matrix4().makeTranslation(0, 0, zf - D)), p0 = lp(Fs, 0, 0, 0), p1 = lp(Fs, 0, 0, 1);
+    if (W.vansStore) W.vansStore(c, { rnd: c.rng(4242) }, { F: Fs, L: w, x: p0[0], z: p0[2], n: [p1[0] - p0[0], p1[2] - p0[2]] }, c.rng(4243), false, { wall: WALL, lite: true });
     c.box(sb, F, 0, 0.04, zf + 0.9, w + 1.0, 0.08, 1.7, '#7a5638');                                                // deck de madera
-    for (const sx of [-1, 1]) { const p = lp(F, sx * (w / 2 - 1.2), 2.2, zf + 0.3); c.halo(p[0], p[1], p[2], '#ffe2b0'); }
-    const p2 = lp(F, 0, 3.9, zf + 0.4); c.halo(p2[0], p2[1], p2[2], '#ff5a5a');
+    for (let i = 0; i <= 4; i++) c.box(sb, F, -w / 2 - 0.5 + i * (w + 1.0) / 4, 0.085, zf + 0.9, 0.03, 0.01, 1.7, '#5f4129');
+    for (const sx of [-1, 1]) {                                                                                    // cartel VANS · VENICE BEACH en los dos laterales
+      const Fb = new T.Matrix4().multiplyMatrices(F, c.frameAt(sx * (w / 2 + 0.03), -D / 2, sx * PI / 2));
+      c.box(sb, Fb, 0, 3.2, 0, 4.5, 0.66, 0.04, '#17181a'); fq(A.shop, Fb, -2.16, 2.93, 2.16, 3.47, 0.03, '#ffffff', sUV(15));
+    }
+    [['#f2c230', '#d3202f'], ['#1f6f8b', '#f4f1e8'], ['#f4f1e8', '#111111']].forEach(([a, b], i) => {                  // tablas de surf contra el lateral
+      const z = zf - 1.5 - i * 0.62, x = w / 2 + 0.1 + i * 0.015;
+      c.box(sb, F, x, 1.2, z, 0.07, 2.0, 0.46, a); c.box(sb, F, x, 2.32, z, 0.07, 0.26, 0.32, a); c.box(sb, F, x + 0.005, 1.2, z, 0.075, 2.0, 0.07, b);
+    });
+    for (let i = 0, n = Math.round(w / 0.55); i <= n; i++) { const t = i / n, x = -w / 2 + t * w, sag = Math.sin((t * 3 % 1) * PI) * 0.16;   // guirnalda de luces
+      c.box(gb, F, x, 3.93 - sag * 0.5, zf + 0.9, 0.075, 0.075, 0.075, i % 3 ? '#ffe9a8' : '#ff8a7a'); }
+    const p2 = lp(F, 0, 4.6, zf + 0.5); c.halo(p2[0], p2[1], p2[2], '#ff5a5a');
   });
 
   W.models.lifeguard = safe('lifeguard', function (c, k) {
