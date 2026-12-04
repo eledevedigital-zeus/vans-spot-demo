@@ -212,7 +212,9 @@
     'end.newBest': '¡Nuevo récord!',
     'end.code': 'Tu código',
     'end.copy': 'Copiar código',
-    'end.prizeLine': 'Ganaste tu cupón de envío gratis: lo tenés abajo, debajo de los clásicos.',
+    'end.prizeKick': 'Premio para vos',
+    'end.prizeLine': '¡Ganaste envío gratis!',
+    'end.prizeBtn': 'Ver mi cupón',
     'tk.aria': 'Tu cupón de descuento',
     'tk.kicker': 'Tu premio Vans Spot',
     'tk.code': 'Código',
@@ -464,7 +466,9 @@
     'end.newBest': 'New record!',
     'end.code': 'Your code',
     'end.copy': 'Copy code',
-    'end.prizeLine': 'You won a free shipping coupon: see it below the classics.',
+    'end.prizeKick': 'Your prize',
+    'end.prizeLine': 'You won free shipping!',
+    'end.prizeBtn': 'See my coupon',
     'tk.aria': 'Your discount coupon',
     'tk.kicker': 'Your Vans Spot prize',
     'tk.code': 'Code',
@@ -527,7 +531,6 @@
   };
 
   var esMX = {
-    'end.prizeLine': 'Ganaste tu cupón de envío gratis: lo tienes abajo, debajo de los clásicos.',
     'hud.prize': 'Al terminar te llevas un cupón de envío gratis',
     'lead.err.name': 'Escribe tu nombre y tu apellido.',
     'lang.tagline': 'Patina la ciudad, haz trucos y gana beneficios.',

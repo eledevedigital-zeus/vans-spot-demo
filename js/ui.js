@@ -1026,7 +1026,8 @@
     }
     if (e.score > 0 && e.score >= e.best) html += '<div class="newbest">' + h(t('end.newBest')) + '</div>';
 
-    html += '<p class="note center-t prize-line">' + h(t('end.prizeLine')) + '</p>';
+    html += '<div class="prize"><span class="pz-kick">' + h(t('end.prizeKick')) + '</span><b class="pz-t">' + h(t('end.prizeLine')) + '</b>' +
+      '<button type="button" class="btn pz-btn" data-act="toTicket">' + h(t('end.prizeBtn')) + ' <span aria-hidden="true">↓</span></button></div>';
 
     var notDone = mis && !e.completed;
     if (notDone) html += '<div class="sharecall"><p>' + h(t('end.shareCall')) + '</p></div>';
@@ -1326,6 +1327,7 @@
       case 'tilt': toggleTilt(); break;
       case 'recenter': if (typeof Motion !== 'undefined') safe(function () { Motion.recenter(); }); break;
       case 'copy': copyCode(); break;
+      case 'toTicket': safe(function () { var tk = document.querySelector('.ticket'); if (tk) { tk.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); tk.classList.remove('flash-tk'); void tk.offsetWidth; tk.classList.add('flash-tk'); } }); break;
       case 'share': doShare(); break;
       case 'mute': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
       case 'classics': S.cl = 0; safe(function () { C.classics.forEach(function (m, k) { if (clMine(m)) S.cl = k; }); }); api.screen('classics'); break;

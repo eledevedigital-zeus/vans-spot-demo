@@ -758,3 +758,39 @@ kbd.wide { min-width: 130px; }
 .ticket { box-sizing: border-box; width: 100%; max-width: 100%; }
 .tk-btns { grid-template-columns: 1fr; }
 .tk-r { padding-left: 16px; padding-right: 16px; }
+
+/* ---------- v2.5.1: ticket centrado, plateado cepillado y brillo ---------- */
+.ticket { grid-template-columns: 1fr 1fr; align-items: stretch; min-height: 190px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, rgba(0, 0, 0, .035) 1px 3px),
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(160deg, #f4f6f8 0%, #c3c8ce 22%, #eef0f2 40%, #9fa5ad 58%, #dfe2e6 78%, #aeb3ba 100%);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -2px 0 rgba(70, 75, 82, .35), inset 0 0 0 6px rgba(255, 255, 255, .18); }
+.ticket::before { background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, .85) 48%, rgba(255, 255, 255, .25) 52%, transparent 60%); mix-blend-mode: soft-light; width: 100%; animation: tkShine 5s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
+@keyframes tkShine { 0%, 62% { transform: translateX(-110%); } 100% { transform: translateX(110%); } }
+.ticket::after { left: calc(50% - 12px); }
+.tk-l, .tk-r { align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px 18px; }
+.tk-kick { font-size: 10.5px; letter-spacing: .22em; color: #4a4f57; }
+.tk-ben { font-size: clamp(32px, 3.6vw, 44px); color: #0e0f11; text-shadow: 0 1px 0 rgba(255, 255, 255, .8), 0 -1px 0 rgba(0, 0, 0, .15); }
+.tk-sub { font-size: 13px; color: #33373d; max-width: 22ch; line-height: 1.3; }
+.tk-date { margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(200, 16, 46, .1); border: 1px solid rgba(200, 16, 46, .35); font-size: 11.5px; line-height: 1.3; }
+.tk-code { margin: 0 0 4px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .18); }
+.tk-btns { max-width: 220px; }
+.ticket.flash-tk { animation: tkPulse .9s ease-out; }
+@keyframes tkPulse { 0% { transform: scale(1); } 35% { transform: scale(1.035); box-shadow: 0 0 0 4px rgba(255, 255, 255, .85), 0 14px 30px rgba(0, 0, 0, .5); } 100% { transform: scale(1); } }
+@media (max-width: 640px) { .ticket::after { display: none; } .tk-l { padding-bottom: 14px; } .tk-btns { max-width: none; } }
+
+/* «¡Ganaste envío gratis!» bien resaltado */
+.prize { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 12px auto 6px; padding: 14px 18px 16px; max-width: 420px; border-radius: 14px; text-align: center;
+  background: linear-gradient(160deg, #e01c3a, #a90d26); box-shadow: 0 8px 22px rgba(200, 16, 46, .45), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.pz-kick { font: 700 11px var(--head); letter-spacing: .2em; text-transform: uppercase; color: rgba(255, 255, 255, .85); }
+.pz-t { font: 400 clamp(26px, 4vw, 34px)/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.pz-btn { margin-top: 4px; min-height: 40px; padding: 6px 18px; background: #fff; color: #a90d26; border-color: #fff; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ticket.flash-tk { animation: none; } }
+.tk-ben { font-size: clamp(28px, 2.7vw, 36px); white-space: nowrap; }
+.tk-code { white-space: nowrap; }
+@media (max-width: 640px) {
+  .ticket { grid-template-columns: 1fr; }
+  .tk-r { border-left: 0; border-top: 2px dashed rgba(40, 44, 50, .45); }
+  .tk-ben { font-size: 36px; }
+}
