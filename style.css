@@ -794,3 +794,6 @@ kbd.wide { min-width: 130px; }
   .tk-r { border-left: 0; border-top: 2px dashed rgba(40, 44, 50, .45); }
   .tk-ben { font-size: 36px; }
 }
+.rhint { font: 500 12px var(--body); color: rgba(255, 255, 255, .7); max-width: 34ch; line-height: 1.35; }
+.rinfo .btn.small + .rhint { margin-top: -4px; }
+@media (max-width: 560px) { .rhint { align-self: center; text-align: center; } }

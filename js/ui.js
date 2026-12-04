@@ -900,7 +900,7 @@
       '</div>' +
       '<div class="rider-card"><div class="tt-host" id="tt-host">' + riderSvg(ch, S.vehicle) + '</div>' +
       '<div class="rinfo"><span class="cname">' + h(bmx ? C.characters.maligno.name : t('rider.random')) + '</span>' + seg +
-      (bmx ? '' : '<button type="button" class="btn ghost small" data-act="reroll"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('rider.reroll')) + '</button>') +
+      (bmx ? '' : '<button type="button" class="btn ghost small" data-act="reroll"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + h(t('rider.reroll')) + '</button><span class="rhint">' + h(t('rider.rerollHint')) + '</span>') +
       '</div></div>' +
       (capTxt ? '<div class="pcap" id="pcap">' + (cur_o.photo && !photoFail[cur_o.id] ? photoBlock(cur_o) : '') + '<p>' + h(capTxt) + '</p></div>' : '') +
       '<h2 class="h2">' + h(t('rider.outfit')) + '</h2>' +
